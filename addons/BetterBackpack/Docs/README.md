@@ -1,5 +1,7 @@
 # BetterBackpack
 
+New here? Read the guide: [GUIDE.md](GUIDE.md) / [GUIDE.cs.md](GUIDE.cs.md)
+
 Category-lane bags for **World of Warcraft Forever** (Interface 16001) with combat-safe item use.
 
 ## Install
@@ -22,7 +24,7 @@ Items are grouped into lanes: Junk, Consumables, Recipes, Materials, Gems, Gear,
 ### Junk lane and selling
 
 - Junk holds grey items plus anything you drag into it. The lane is always visible, even when empty, so you can drop items on it.
-- **Plain right-click** on an item at a vendor sells it; at a mailbox it attaches the item. (Auction house selling is not supported by this client's API.)
+- **Plain right-click** on an item at a vendor sells it; at a mailbox it attaches the item. (At the auction house a right-click tries to put the item into the sell slot of the classic auction window; this is not verified on this client. There is no bulk move to the auction house.)
 - **Shift+right-click** on a stacked icon at a vendor or mailbox moves **all** physical stacks of that item.
 - **Sell button:** while a vendor window is open (and not in combat) the Junk lane header has a small **Sell** button. It does the same as Ctrl+Shift+right-click on the header; its tooltip shows what it sells and the value.
 - **Ctrl+Shift+right-click** on a lane header at a vendor, mailbox or bank moves the whole lane. The **Junk** lane sells everything in it, whatever its quality. Other lanes keep a safety filter (quest items, green or better, unknown quality are skipped). The **Trash** lane is never sold.

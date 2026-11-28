@@ -6,7 +6,7 @@ local Config = Wayfarer.Config
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.4.0"
+Config.VERSION = "0.4.1"
 
 local function ProfileDefaults()
   return {

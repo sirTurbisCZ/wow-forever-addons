@@ -1,5 +1,9 @@
 # ForeverErrorLog changelog
 
+## Release 0.4.1 — player guides (#66)
+
+- New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.
+
 ## Release 0.4.0 — blink, addon filter, issue text (#63)
 
 - **Minimap blink:** the button glows for about 2 seconds (a glow texture with an animation, nothing per frame) when a new error is recorded while the error window is closed; it stops as soon as the window opens. Repeats of a known error do not blink. `/felog blink on` / `/felog blink off` (default on, saved).

@@ -1,5 +1,9 @@
 # Plateband changelog
 
+## Release 0.9.1 — player guides (#66)
+
+- New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.
+
 ## Release 0.9.0 — easier to understand and to report (#63)
 
 - **Preview strip** in the settings window: three fake icons with the real border colours and one line each saying what the colour means (red debuff, green helpful effect on a friendly unit, gold enemy buff you can dispel or steal). Plain textures, no AuraContainer, nothing runs per frame.

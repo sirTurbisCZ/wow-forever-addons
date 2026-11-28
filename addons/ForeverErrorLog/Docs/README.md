@@ -1,5 +1,7 @@
 # Forever Error Log
 
+New here? Read the guide: [GUIDE.md](GUIDE.md) / [GUIDE.cs.md](GUIDE.cs.md)
+
 Captures Lua errors from **all** addons into SavedVariables so you can share them without fighting the Blizzard error popup queue.
 
 ## Install
@@ -8,7 +10,7 @@ Captures Lua errors from **all** addons into SavedVariables so you can share the
 2. Extract it to `World of Warcraft/_forever_/Interface/AddOns/ForeverErrorLog`.
 3. Enable the addon at character select. A newly installed addon needs a full game restart (`/reload` is not enough).
 
-Expect `[ForeverErrorLog] v0.4.0 · /felog` in chat (`· capture OFF (/felog on)` when capture is disabled).
+Expect `[ForeverErrorLog] v0.4.1 · /felog` in chat (`· capture OFF (/felog on)` when capture is disabled).
 
 ## Commands
 

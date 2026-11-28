@@ -1,5 +1,7 @@
 # Plateband
 
+New here? Read the guide: [GUIDE.md](GUIDE.md) / [GUIDE.cs.md](GUIDE.cs.md)
+
 Aura row for **World of Warcraft Forever** nameplates: one clean row of the effects that matter, directly above the unit name.
 
 ## Install

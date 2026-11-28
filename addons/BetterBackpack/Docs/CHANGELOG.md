@@ -1,5 +1,9 @@
 # BetterBackpack changelog
 
+## Release 1.6.1 — player guides (#66)
+
+- New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.
+
 ## Release 1.6.0 — easier to use: Sell button, lane rules list, hints, settings footer (#60)
 
 - **New (#60):** a small **Sell** button on the right of the Junk lane header, only while a vendor window is open and never in combat. One click sells the Junk lane, exactly like Ctrl+Shift+right-click on the header (same `BulkTransfer.TransferLane`, same guards and the same `Sold N items for ...` summary); the hidden gesture keeps working. The button tooltip says what it sells and shows the `Sell value`; the Junk header tooltip names the button. New module `Modules/HeaderSell.lua`: four events, each only shows or hides the button, no per-frame work, nothing protected.
