@@ -1,5 +1,7 @@
 # Seekwell Locations (Classic spawns)
 
+Player guide (install, what the data covers): see the Seekwell guide, `Seekwell/Docs/GUIDE.md` ([Czech](../../Seekwell/Docs/GUIDE.cs.md)).
+
 Optional, load-on-demand data addon for **Seekwell**. It ships original Classic mob spawn points
 (about 3 770 npcs in 44 zones, ~400 KB) so Seekwell's map and minimap pins can show where a mob
 lives even if you never looted it.

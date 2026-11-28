@@ -1,5 +1,9 @@
 # Wayfarer changelog
 
+## Release 0.4.1 — player guides (#66)
+
+- New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.
+
 ## Release 0.4.0 — pick your own procs, tooltips, footer (#61)
 
 - **Procs: "Buffs I can see now"** (Settings > Procs): one row per buff you have right now (icon, name, checkbox **Show as proc**). Tick a buff and its icon is shown while the buff is on you, in and out of combat (saved; the combat container follows the id from then on, changes made in combat are applied when it ends). Untick to remove it. Your class's built-in procs are shown ticked and locked; ticked buffs that are not on you at the moment stay listed so you can remove them. The list is read out of combat only (in combat it says so and keeps the last list); it refreshes when the section is shown and when your buffs change. Works for every class, also those without built-in procs. `/wf proc add <spellId>` and `/wf proc ids` use the same storage (`procHUD.learnedIds`, plus the new `procHUD.userIds` for the ticks that can be removed again).

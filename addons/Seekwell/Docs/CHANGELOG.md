@@ -1,5 +1,9 @@
 # Seekwell changelog
 
+## Release 0.7.1 — player guides (#66)
+
+- New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.
+
 ## Release 0.7.0 — a settings window you can read (#62)
 
 - **Data sources page.** Settings > Data sources has one row each for Tnny's Mob Loot, forever-db data (ForeverDBData), Seekwell_Locations and ForeverDungeonJournal: a green check (loaded) or a grey cross, what it gives, and one sentence how to install or enable it when it is missing (for forever-db: about 60-100 MB of memory once loaded, off with `/sw fdb off`). The state comes from cheap checks only (`C_AddOns.DoesAddOnExist` / `GetAddOnInfo`, `IsAddOnLoaded`, the bridges' `Available()` / `Loaded()`); showing the page never loads an addon or touches the data tables. New: `Seekwell.DataSources`, `Window.RegisterSection{refresh = fn}`.

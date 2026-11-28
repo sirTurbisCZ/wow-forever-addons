@@ -1,5 +1,7 @@
 # Seekwell
 
+New here? Read the guide: [GUIDE.md](GUIDE.md) / [GUIDE.cs.md](GUIDE.cs.md).
+
 An addon for **World of Warcraft Forever** that answers "what drops from this mob, and where do I find this item?". Press a key with a mob in target and you get its drop table. Item tooltips show the best sources. Seekwell also learns from your own loot as you play.
 
 ## Install

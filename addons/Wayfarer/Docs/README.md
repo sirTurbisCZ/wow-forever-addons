@@ -1,3 +1,5 @@
+New here? Read the guide: [GUIDE.md](GUIDE.md) / [GUIDE.cs.md](GUIDE.cs.md)
+
 # Wayfarer
 
 One addon for **World of Warcraft Forever** with one button at the minimap and one settings window. It collects small tools that make the field easier to read and play.
