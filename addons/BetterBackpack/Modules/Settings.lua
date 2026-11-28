@@ -12,6 +12,8 @@ BetterBackpack.Modules.Settings = Settings
 
 local Config = BetterBackpack.Config
 local Layout = BetterBackpack.Modules.Layout
+local T = BetterBackpack.Lang.T
+local N = BetterBackpack.Lang.N
 
 local PANEL_W, PANEL_H = 580, 460
 local NAV_W = 132
@@ -19,13 +21,15 @@ local PAD = 10
 local TOP = 36
 local ROW_H = 24
 local CONTENT_W = PANEL_W - NAV_W - PAD * 3 - 26 -- 26px reserved for the Blizzard scroll bar (arrows + track)
+local FOOT_H = 30 -- footer strip (version, reset, report) under the nav and the content
+local VIEW_H = PANEL_H - TOP - PAD - FOOT_H
 
 local SECTIONS = {
-  { id = "lanes", label = "Lanes" },
-  { id = "custom", label = "Custom lanes" },
-  { id = "trash", label = "Trash" },
-  { id = "learned", label = "Learned" },
-  { id = "features", label = "Features" },
+  { id = "lanes", label = N("Lanes") },
+  { id = "custom", label = N("Custom lanes") },
+  { id = "trash", label = N("Trash") },
+  { id = "learned", label = N("Lane rules") },
+  { id = "features", label = N("Features") },
 }
 
 local panel
@@ -115,6 +119,9 @@ local function HideAll()
     if panel.learnedFs then
       panel.learnedFs:Hide()
     end
+    if panel.langBtn then
+      panel.langBtn:Hide()
+    end
   end
 end
 
@@ -152,8 +159,8 @@ end
 
 -- Item names come from the client cache: ask for uncached items and repaint when they arrive.
 local nameWatcher
-local function ItemNameOrRequest(T, id)
-  local name = T and T.ItemName and T.ItemName(id)
+local function ItemNameOrRequest(TrashMod, id)
+  local name = TrashMod and TrashMod.ItemName and TrashMod.ItemName(id)
   if name and name ~= ("item:" .. tostring(id)) then
     return name
   end
@@ -180,7 +187,7 @@ local function ItemNameOrRequest(T, id)
       end)
     end)
   end
-  return "Loading item…"
+  return T("Loading item…")
 end
 
 local function RowHighlight(row)
@@ -193,6 +200,27 @@ local function RowHighlight(row)
   hl:SetBlendMode("ADD")
   hl:SetAlpha(0.35)
   row._bbRowHl = hl
+end
+
+-- Option tooltips: row._bbTip = one sentence (or a function returning it); the row and its check button both show it.
+local function ShowTip(self)
+  local owner = self._bbTipOwner or self
+  local text = owner._bbTip
+  if type(text) == "function" then
+    text = text()
+  end
+  if not text or text == "" or not GameTooltip then
+    return
+  end
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:SetText(text, 1, 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
+local function HideTip()
+  if GameTooltip then
+    GameTooltip:Hide()
+  end
 end
 
 local function CheckRow(pool, i)
@@ -212,6 +240,11 @@ local function CheckRow(pool, i)
   check:SetSize(ROW_H, ROW_H)
   check:SetPoint("LEFT", 0, 0)
   row.check = check
+  check._bbTipOwner = row
+  check:SetScript("OnEnter", ShowTip)
+  check:SetScript("OnLeave", HideTip)
+  row:SetScript("OnEnter", ShowTip)
+  row:SetScript("OnLeave", HideTip)
   local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   label:SetPoint("LEFT", check, "RIGHT", 4, 0)
   label:SetJustifyH("LEFT")
@@ -228,13 +261,17 @@ local function CheckRow(pool, i)
   return row
 end
 
+local smallButtons = {} -- every SmallButton, to re-label them when the language changes (#64)
+
 local function SmallButton(parent, text, w)
   local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
   if not ok or not b then
     b = CreateFrame("Button", nil, parent)
   end
   b:SetSize(w, 22)
-  b:SetText(text)
+  b._bbSrc = text
+  smallButtons[#smallButtons + 1] = b
+  b:SetText(T(text))
   pcall(b.SetNormalFontObject, b, GameFontNormalSmall)
   pcall(b.SetHighlightFontObject, b, GameFontHighlightSmall)
   pcall(b.SetDisabledFontObject, b, GameFontDisableSmall)
@@ -243,13 +280,13 @@ end
 
 local function LearnedLabel(n)
   if n == 1 then
-    return "1 item"
+    return T("1 item")
   end
-  return n .. " items"
+  return string.format(T("%d items"), n)
 end
 
 local function PaintLanes(y)
-  y = Note(1, "Unchecked lanes spill into Other — nothing is hidden from the bag.", y)
+  y = Note(1, T("Unchecked lanes spill into Other — nothing is hidden from the bag."), y)
   local order = BuiltInOrder()
   local p = Profile()
   if type(p.categories) ~= "table" then
@@ -263,13 +300,20 @@ local function PaintLanes(y)
     row:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
     row:Show()
     row.laneKey = key
-    row.label:SetText(CategoryLabel(key) .. (key == "trash" and "  |cffff5050(auto-destroy)|r" or ""))
+    if key == "other" then
+      row._bbTip = T("The catch-all lane for everything that fits no other lane; it is always on.")
+    elseif key == "trash" then
+      row._bbTip = T("Adds the Trash lane, where dropped items are destroyed; it is off by default.")
+    else
+      row._bbTip = string.format(T("Shows the %s lane in the bag; when off, its items go to Other."), CategoryLabel(key))
+    end
+    row.label:SetText(CategoryLabel(key) .. (key == "trash" and T("  |cffff5050(auto-destroy)|r") or ""))
     local learned = CC and CC.CountLaneRules and CC.CountLaneRules(key) or 0
     row.extra:SetText(learned > 0 and LearnedLabel(learned) or "")
     if key == "other" then
       row.check:SetChecked(true)
       row.check:Disable()
-      row.label:SetText(CategoryLabel(key) .. "  |cff808080(always)|r")
+      row.label:SetText(CategoryLabel(key) .. T("  |cff808080(always)|r"))
       row.label:SetTextColor(0.7, 0.7, 0.7)
       row.check:SetScript("OnClick", nil)
     else
@@ -331,9 +375,9 @@ local function CustomRow(i)
   label:SetWidth(200)
   label:SetWordWrap(false)
   row.label = label
-  row.del = SmallButton(row, DELETE or "Delete", 58)
+  row.del = SmallButton(row, N("Delete"), 58)
   row.del:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-  row.ren = SmallButton(row, "Rename", 62)
+  row.ren = SmallButton(row, N("Rename"), 62)
   row.ren:SetPoint("RIGHT", row.del, "LEFT", -4, 0)
   customRows[i] = row
   return row
@@ -341,10 +385,10 @@ end
 
 local function PaintCustom(y)
   local CC = Feat("CustomCategories")
-  y = Note(2, "Create and rename lanes here only. Drop an item on a row or on a lane header in the bag to teach it.", y)
+  y = Note(2, T("Create and rename lanes here only. Drop an item on a row or on a lane header in the bag to teach it."), y)
   local add = panel.addBtn
   if not add then
-    add = SmallButton(Content(), "New lane", 96)
+    add = SmallButton(Content(), N("New lane"), 96)
     add:SetScript("OnClick", function()
       if CC and CC.PromptNew then
         CC.PromptNew(nil)
@@ -375,7 +419,7 @@ local function PaintCustom(y)
     y = y + ROW_H + 2
   end
   if #list == 0 then
-    y = Note(3, "No custom lanes yet — use New lane above.", y)
+    y = Note(3, T("No custom lanes yet — use New lane above."), y)
   end
   return y
 end
@@ -403,7 +447,7 @@ local function TrashRow(i)
   local extra = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   extra:SetPoint("LEFT", label, "RIGHT", 4, 0)
   row.extra = extra
-  row.forget = SmallButton(row, "Keep", 58)
+  row.forget = SmallButton(row, N("Keep"), 58)
   row.forget:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   row:SetScript("OnEnter", function(self)
     if self.itemID and GameTooltip.SetItemByID then
@@ -419,58 +463,59 @@ local function TrashRow(i)
   return row
 end
 
-local function TrashStatus(T)
-  local r = T.TestResult and T.TestResult()
+local function TrashStatus(TrashMod)
+  local r = TrashMod.TestResult and TrashMod.TestResult()
   if r and r.click == false then
-    return "|cffff5050/bb trashtest: this client blocks destroying — Trash can't work.|r"
+    return T("|cffff5050/bb trashtest: this client blocks destroying — Trash can't work.|r")
   end
-  return "New loot waits in Trash (red) and is destroyed on your next click in the bag."
+  return T("New loot waits in Trash (red) and is destroyed on your next click in the bag.")
 end
 
 local function PaintTrash(y)
-  local T = Feat("Trash")
-  if not T then
+  local TrashMod = Feat("Trash")
+  if not TrashMod then
     return y
   end
-  y = Note(4, "Trash |cffff6666(destroy)|r is not Junk (sell). Rules are per character. Drop an item on the Trash header — it is destroyed (with confirmation) and future loot of it too. The list below shows what this character auto-destroys; Keep removes an item from it.", y)
-  y = Note(5, TrashStatus(T), y)
+  y = Note(4, T("Trash |cffff6666(destroy)|r is not Junk (sell). Rules are per character. Drop an item on the Trash header — it is destroyed (with confirmation) and future loot of it too. The list below shows what this character auto-destroys; Keep removes an item from it."), y)
+  y = Note(5, TrashStatus(TrashMod), y)
   local row = CheckRow(trashChecks, 1)
   row:ClearAllPoints()
   row:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
   row:Show()
-  row.label:SetText("Don't ask again (skip all destroy confirms)")
+  row._bbTip = T("Skips the confirmation before an item is destroyed; destroyed items cannot be recovered.")
+  row.label:SetText(T("Don't ask again (skip all destroy confirms)"))
   row.label:SetTextColor(1, 1, 1)
   row.extra:SetText("")
   row.check:Enable()
-  row.check:SetChecked(T.DontAskAgain and T.DontAskAgain() or false)
+  row.check:SetChecked(TrashMod.DontAskAgain and TrashMod.DontAskAgain() or false)
   row.check:SetScript("OnClick", function(self)
     local raw = self:GetChecked()
     local dontAsk = raw == true or raw == 1
-    if T.SetDontAskAgain then
-      T.SetDontAskAgain(dontAsk)
+    if TrashMod.SetDontAskAgain then
+      TrashMod.SetDontAskAgain(dontAsk)
     else
-      T.SetConfirm(not dontAsk)
+      TrashMod.SetConfirm(not dontAsk)
     end
   end)
   y = y + ROW_H + 6
-  local ids = T.TaughtIDs()
+  local ids = TrashMod.TaughtIDs()
   for i = 1, #ids do
     local id = ids[i]
     local r = TrashRow(i)
     r.itemID = id
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
-    r.icon:SetTexture(T.ItemIcon(id))
-    r.label:SetText(ItemNameOrRequest(T, id))
+    r.icon:SetTexture(TrashMod.ItemIcon(id))
+    r.label:SetText(ItemNameOrRequest(TrashMod, id))
     r.extra:SetText("")
     r.forget:SetScript("OnClick", function()
-      T.Forget(id)
+      TrashMod.Forget(id)
     end)
     r:Show()
     y = y + ROW_H
   end
   if #ids == 0 then
-    y = Note(6, "Nothing is auto-destroyed on this character.", y)
+    y = Note(6, T("Nothing is auto-destroyed on this character."), y)
   end
   return y
 end
@@ -502,7 +547,7 @@ local function LearnedRow(i)
   extra:SetWidth(CONTENT_W - 120)
   extra:SetWordWrap(false)
   row.extra = extra
-  row.forget = SmallButton(row, "Forget", 58)
+  row.forget = SmallButton(row, N("Remove"), 58)
   row.forget:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   row:SetScript("OnEnter", function(self)
     if self.itemID and GameTooltip.SetItemByID then
@@ -521,7 +566,7 @@ end
 local function PaintLearned(y)
   local CC = Feat("CustomCategories")
   local n = CC and CC.CountRules and CC.CountRules() or 0
-  y = Note(7, "Drag an item onto another lane header (or an item in that lane). Drop back on its natural lane to forget.", y)
+  y = Note(7, T("A rule sends an item to the lane you dropped it on. Remove it and the item returns to its default lane."), y)
   local fs = panel.learnedFs
   if not fs then
     fs = Content():CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -529,12 +574,12 @@ local function PaintLearned(y)
   end
   fs:ClearAllPoints()
   fs:SetPoint("TOPLEFT", Content(), "TOPLEFT", 2, -y)
-  fs:SetText(n > 0 and (LearnedLabel(n) .. " taught") or "Nothing taught yet")
+  fs:SetText(n > 0 and string.format(T("%s with a rule"), LearnedLabel(n)) or T("No lane rules yet. Drag an item onto a lane header."))
   fs:Show()
   y = y + 24
   local forget = panel.forgetBtn
   if not forget then
-    forget = SmallButton(Content(), "Forget all", 88)
+    forget = SmallButton(Content(), N("Remove all"), 88)
     forget:SetScript("OnClick", function()
       if CC and CC.PromptForgetAll then
         CC.PromptForgetAll()
@@ -551,7 +596,7 @@ local function PaintLearned(y)
   end
   forget:Show()
   y = y + 28
-  local T = Feat("Trash")
+  local TrashMod = Feat("Trash")
   local list = CC and CC.ListRules and CC.ListRules() or {}
   for i = 1, #list do
     local entry = list[i]
@@ -560,13 +605,13 @@ local function PaintLearned(y)
     r.itemID = id
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
-    r.icon:SetTexture(T and T.ItemIcon and T.ItemIcon(id) or nil)
-    r.label:SetText(ItemNameOrRequest(T, id))
+    r.icon:SetTexture(TrashMod and TrashMod.ItemIcon and TrashMod.ItemIcon(id) or nil)
+    r.label:SetText(ItemNameOrRequest(TrashMod, id))
     local natural = Layout and Layout.NaturalLaneForID and Layout.NaturalLaneForID(id) or "other"
-    r.extra:SetText(string.format("in |cffffffff%s|r · default: %s", CategoryLabel(lane), CategoryLabel(natural)))
+    r.extra:SetText(string.format(T("in |cffffffff%s|r · default: %s"), CategoryLabel(lane), CategoryLabel(natural)))
     r.forget:SetScript("OnClick", function()
-      if lane == "trash" and T and T.Forget then
-        T.Forget(id)
+      if lane == "trash" and TrashMod and TrashMod.Forget then
+        TrashMod.Forget(id)
       elseif CC and CC.AssignItem then
         CC.AssignItem(id, nil)
       end
@@ -597,7 +642,7 @@ local function AutoSellMarkedRow(i)
   local extra = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   extra:SetPoint("LEFT", label, "RIGHT", 4, 0)
   row.extra = extra
-  row.forget = SmallButton(row, "Remove", 62)
+  row.forget = SmallButton(row, N("Remove"), 62)
   row.forget:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   row:SetScript("OnEnter", function(self)
     if self.itemID and GameTooltip.SetItemByID then
@@ -660,7 +705,7 @@ local function AutoSellDrop()
     autoSellDropRow.hl = hl
     local fs = autoSellDropRow:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     fs:SetPoint("LEFT", 6, 0)
-    fs:SetText("Drag item here — always sell at vendor (this character)")
+    fs:SetText(T("Drag item here — always sell at vendor (this character)"))
     autoSellDropRow.label = fs
     local function TryDrop()
       local VJ = Feat("VendorJunk")
@@ -682,13 +727,13 @@ end
 
 local function ReasonLabel(reason)
   if reason == "grey" then
-    return "grey"
+    return T("grey")
   end
   if reason == "junk lane" then
-    return "junk lane"
+    return T("junk lane")
   end
   if reason == "marked" then
-    return "marked"
+    return T("marked")
   end
   return ""
 end
@@ -699,7 +744,7 @@ local function PaintAutoSell(y)
     return y
   end
   y = y + 8
-  y = Note(9, "Vendor auto-sell is |cff88ccffper character|r. Marked itemIDs always sell when vendor sell runs.", y)
+  y = Note(9, T("Vendor auto-sell is |cff88ccffper character|r. Marked itemIDs always sell when vendor sell runs."), y)
   local drop = AutoSellDrop()
   drop:ClearAllPoints()
   drop:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
@@ -707,7 +752,7 @@ local function PaintAutoSell(y)
   y = y + ROW_H + 4
   local marked = VJ.MarkedIDs and VJ.MarkedIDs() or {}
   if #marked > 0 then
-    y = Note(10, "Marked always sell:", y)
+    y = Note(10, T("Marked always sell:"), y)
     for i = 1, #marked do
       local id = marked[i]
       local r = AutoSellMarkedRow(i)
@@ -728,9 +773,9 @@ local function PaintAutoSell(y)
     end
   end
   local preview = VJ.PreviewBagItems and VJ.PreviewBagItems() or {}
-  y = Note(11, "In bags now (will sell at vendor):", y)
+  y = Note(11, T("In bags now (will sell at vendor):"), y)
   if #preview == 0 then
-    y = Note(12, "Nothing matched — carry grey junk, Junk lane items, or mark itemIDs above.", y)
+    y = Note(12, T("Nothing matched — carry grey junk, Junk lane items, or mark itemIDs above."), y)
   else
     for i = 1, #preview do
       local e = preview[i]
@@ -757,9 +802,10 @@ local function PaintAutoSell(y)
   return y
 end
 
-local function CornerFeature(label, key)
+local function CornerFeature(label, key, tip)
   return {
     label = label,
+    tip = tip,
     get = function()
       return Profile()[key] ~= false
     end,
@@ -771,10 +817,13 @@ local function CornerFeature(label, key)
 end
 
 local FEATURES = {
-  CornerFeature("Show item level on weapons and armor", "showItemLevel"),
-  CornerFeature("Show BoE on unbound bind-on-equip gear", "showBoE"),
+  CornerFeature(N("Show item level on weapons and armor"), "showItemLevel",
+    N("Shows the item level as a small number in the corner of weapons and armor.")),
+  CornerFeature(N("Show BoE on unbound bind-on-equip gear"), "showBoE",
+    N("Shows a gold BoE on unbound bind-on-equip gear of green quality or better.")),
   {
-    label = "Visual stack merge",
+    label = N("Visual stack merge"),
+    tip = N("Shows stacks of the same item as one icon with the total count; only the display changes."),
     get = function()
       local SM = Feat("StackMerge")
       return not SM or SM.IsEnabled()
@@ -790,7 +839,8 @@ local FEATURES = {
     end,
   },
   {
-    label = "Auto-sell grey items at vendor",
+    label = N("Auto-sell grey items at vendor"),
+    tip = N("Sells the grey items of this character automatically when a vendor window opens."),
     get = function()
       local VJ = Feat("VendorJunk")
       return VJ and VJ.IsEnabled()
@@ -806,7 +856,8 @@ local FEATURES = {
     end,
   },
   {
-    label = "Auto-sell: include Junk lane (non-grey)",
+    label = N("Auto-sell: include Junk lane (non-grey)"),
+    tip = N("Auto-sell also sells the other items in the Junk lane, not only the grey ones."),
     get = function()
       local VJ = Feat("VendorJunk")
       return VJ and VJ.LaneOptIn()
@@ -822,7 +873,8 @@ local FEATURES = {
     end,
   },
   {
-    label = "Dense layout (more columns)",
+    label = N("Dense layout (more columns)"),
+    tip = N("Uses more columns and tighter lanes so the bag takes less room."),
     get = function()
       local LM = Feat("LayoutModes")
       return LM and LM.Get and LM.Get() == "dense"
@@ -839,15 +891,43 @@ local FEATURES = {
   },
 }
 
+-- Language cycle button (#64): Auto -> English -> Čeština. Applies at once (windows are re-labelled).
+local function PaintLanguage(y)
+  local Lang = BetterBackpack.Lang
+  local btn = panel.langBtn
+  if not btn then
+    btn = SmallButton(Content(), "", 190)
+    btn:SetScript("OnClick", function()
+      Lang.Apply(Lang.NextMode(Lang.Mode()))
+    end)
+    btn:SetScript("OnEnter", function(self)
+      if GameTooltip then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(T("Interface language: Auto follows the game (Czech with a Czech client or the CzechForever addon), or force English / Čeština."), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+      end
+    end)
+    btn:SetScript("OnLeave", HideTip)
+    panel.langBtn = btn
+  end
+  btn._bbSrc = nil
+  btn:SetText(string.format(T("Language: %s"), Lang.ModeLabel(Lang.Mode())))
+  btn:ClearAllPoints()
+  btn:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -(y + 4))
+  btn:Show()
+  return y + 34
+end
+
 local function PaintFeatures(y)
-  y = Note(8, "Optional bag behaviour. Bulk RMB on lane headers needs vendor, mail, or bank open (OOC).", y)
+  y = Note(8, T("Optional bag behaviour. Bulk RMB on lane headers needs vendor, mail, or bank open (OOC)."), y)
   for i = 1, #FEATURES do
     local d = FEATURES[i]
     local row = CheckRow(featureRows, i)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", Content(), "TOPLEFT", 0, -y)
     row:Show()
-    row.label:SetText(d.label)
+    row._bbTip = T(d.tip)
+    row.label:SetText(T(d.label))
     row.label:SetTextColor(1, 1, 1)
     row.extra:SetText("")
     row.check:Enable()
@@ -858,6 +938,7 @@ local function PaintFeatures(y)
     end)
     y = y + ROW_H
   end
+  y = PaintLanguage(y)
   y = PaintAutoSell(y)
   return y
 end
@@ -908,7 +989,7 @@ local function PaintNav()
     local btn = NavButton(i)
     btn:ClearAllPoints()
     btn:SetPoint("TOPLEFT", panel.nav, "TOPLEFT", 4, -y)
-    btn.text:SetText(sec.label)
+    btn.text:SetText(T(sec.label))
     local on = currentSection == sec.id
     btn.sel:SetShown(on)
     btn.text:SetTextColor(on and 1 or 0.75, on and 0.82 or 0.75, on and 0 or 0.75)
@@ -930,12 +1011,12 @@ local function PaintContent()
   local title
   for i = 1, #SECTIONS do
     if SECTIONS[i].id == currentSection then
-      title = SECTIONS[i].label
+      title = T(SECTIONS[i].label)
       break
     end
   end
   local y = 0
-  y = SectionTitle(title or "Settings", y)
+  y = SectionTitle(title or T("Settings"), y)
   if currentSection == "lanes" then
     y = PaintLanes(y)
   elseif currentSection == "custom" then
@@ -963,6 +1044,18 @@ Paint = function()
   PaintContent()
 end
 
+function Settings.SetPanelTitle()
+  if not panel then
+    return
+  end
+  local title = T("BetterBackpack — Settings")
+  if panel.SetTitle then
+    pcall(panel.SetTitle, panel, title)
+  elseif panel.TitleText then
+    panel.TitleText:SetText(title)
+  end
+end
+
 function Settings.Ensure()
   if panel then
     return panel
@@ -986,12 +1079,7 @@ function Settings.Ensure()
     end
   end)
 
-  local title = "BetterBackpack — Settings"
-  if panel.SetTitle then
-    pcall(panel.SetTitle, panel, title)
-  elseif panel.TitleText then
-    panel.TitleText:SetText(title)
-  end
+  Settings.SetPanelTitle()
 
   local close = panel.CloseButton
   if close then
@@ -1002,7 +1090,7 @@ function Settings.Ensure()
 
   panel.nav = CreateFrame("Frame", nil, panel)
   panel.nav:SetPoint("TOPLEFT", PAD, -TOP)
-  panel.nav:SetSize(NAV_W, PANEL_H - TOP - PAD)
+  panel.nav:SetSize(NAV_W, VIEW_H)
   panel.nav:SetFrameLevel(panel:GetFrameLevel() + 15)
 
   if not panel.navDiv then
@@ -1026,7 +1114,7 @@ function Settings.Ensure()
     end)
   end
   scroll:SetPoint("TOPLEFT", panel.navDiv, "TOPRIGHT", PAD, 0)
-  scroll:SetSize(CONTENT_W, PANEL_H - TOP - PAD)
+  scroll:SetSize(CONTENT_W, VIEW_H)
   scroll:SetFrameLevel(panel:GetFrameLevel() + 20)
   local sb = scroll.ScrollBar or (scroll.GetName and scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
   if sb then
@@ -1042,7 +1130,11 @@ function Settings.Ensure()
   end
   panel.scroll = scroll
   panel.content = CreateFrame("Frame", nil, scroll)
-  panel.content:SetSize(CONTENT_W, PANEL_H - TOP - PAD)
+  panel.content:SetSize(CONTENT_W, VIEW_H)
+  local footer = Feat("SettingsFooter")
+  if footer and footer.Build then
+    footer.Build(panel)
+  end
   scroll:SetScrollChild(panel.content)
   panel.host = panel.content
 
@@ -1082,6 +1174,23 @@ end
 
 function Settings.Refresh()
   if panel and panel:IsShown() then
+    Paint()
+  end
+end
+
+--- The language changed (#64): re-label the cached widgets and repaint the open section.
+function Settings.Relabel()
+  for i = 1, #smallButtons do
+    local b = smallButtons[i]
+    if b._bbSrc then
+      b:SetText(T(b._bbSrc))
+    end
+  end
+  if autoSellDropRow and autoSellDropRow.label then
+    autoSellDropRow.label:SetText(T("Drag item here — always sell at vendor (this character)"))
+  end
+  Settings.SetPanelTitle()
+  if panel and panel.content then
     Paint()
   end
 end

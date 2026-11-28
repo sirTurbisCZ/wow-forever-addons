@@ -11,6 +11,7 @@
 
 Seekwell = Seekwell or {}
 local Vendor = {}
+local T = Seekwell.Lang.T
 Seekwell.Vendor = Vendor
 local Sources = {}
 Seekwell.Sources = Sources
@@ -317,7 +318,7 @@ local function ItemLabel(itemID)
       pcall(C_Item.RequestLoadItemDataByID, itemID)
     end
   end
-  return name or ("item " .. tostring(itemID))
+  return name or string.format(T("item %s"), tostring(itemID))
 end
 
 local function Coords(x, y)
@@ -331,31 +332,31 @@ end
 function Sources.ItemLines(itemID)
   local lines = {}
   local R = Seekwell.Registry
-  lines[1] = ItemLabel(itemID) .. " — sources:"
+  lines[1] = string.format(T("%s — sources:"), ItemLabel(itemID))
   local drops = R and R.ItemSources(itemID, 5) or {}
   local nd = 0
   for _, r in ipairs(drops) do
     if r.origin ~= "dj" then -- Dungeon Journal bosses are listed below as "dungeon"
       nd = nd + 1
-      lines[#lines + 1] = string.format("  drop: %s %s (%s)", NpcName(r.npc) or ("npc " .. r.npc), R.FormatPct(r.p), R.OriginLabel(r))
+      lines[#lines + 1] = string.format(T("  drop: %s %s (%s)"), NpcName(r.npc) or ("npc " .. r.npc), R.FormatPct(r.p), R.OriginLabel(r))
     end
   end
   local list = Sources.ForItem(itemID)
   for _, s in ipairs(list) do
     if s.kind == "dungeon" or s.kind == "djquest" then
       local mapID = Seekwell.DJ and Seekwell.DJ.Entrance(s.dungeon)
-      lines[#lines + 1] = string.format("  %s: %s %s (Dungeon Journal)%s", s.kind == "dungeon" and "dungeon" or "quest",
-        s.label or "?", s.kind == "dungeon" and R.FormatPct(nil) or "", mapID and (" · entrance in " .. (Sources.MapName(mapID) or ("map " .. mapID))) or "")
+      lines[#lines + 1] = string.format(T("  %s: %s %s (Dungeon Journal)%s"), s.kind == "dungeon" and T("dungeon") or T("quest"),
+        s.label or "?", s.kind == "dungeon" and R.FormatPct(nil) or "", mapID and (" · " .. string.format(T("entrance in %s"), Sources.MapName(mapID) or string.format(T("map %s"), tostring(mapID)))) or "")
     elseif s.kind == "vendor" then
-      lines[#lines + 1] = string.format("  vendor: %s · %s%s", s.name or NpcName(s.npc) or ("npc " .. s.npc),
-        Sources.MapName(s.mapID) or "unknown zone", Coords(s.x, s.y))
+      lines[#lines + 1] = string.format(T("  vendor: %s · %s%s"), s.name or NpcName(s.npc) or ("npc " .. s.npc),
+        Sources.MapName(s.mapID) or T("unknown zone"), Coords(s.x, s.y))
     else
       local giver = s.giverName or (s.giver and (NpcName(s.giver) or ("npc " .. s.giver)))
-      lines[#lines + 1] = string.format("  quest: %s%s", s.name or ("quest " .. s.questID), giver and (" · from " .. giver) or "")
+      lines[#lines + 1] = string.format(T("  quest: %s%s"), s.name or ("quest " .. s.questID), giver and (" · " .. string.format(T("from %s"), giver)) or "")
     end
   end
   if nd == 0 and #list == 0 then
-    lines[#lines + 1] = "  nothing known yet (no drop data; no learned vendor or quest reward)"
+    lines[#lines + 1] = T("  nothing known yet (no drop data; no learned vendor or quest reward)")
   end
   return lines
 end
@@ -371,7 +372,7 @@ local function Register()
   Seekwell.RegisterSlash("item", function(rest)
     local id = ParseItem(rest)
     if not id then
-      Seekwell.Print("usage: /sw item <item link/item id>")
+      Seekwell.Print(T("usage: /sw item <item link/item id>"))
       return
     end
     for _, line in ipairs(Sources.ItemLines(id)) do
@@ -382,8 +383,8 @@ local function Register()
   Seekwell.RegisterStart("vendor", Vendor.Start)
   Seekwell.RegisterStatus("vendors/quests", function()
     local v, q = Sources.Count()
-    return string.format("%d vendor(s) · %d quest(s) learned · learning vendors %s, quests %s", v, q,
-      LearnOn("vendors") and "on" or "off", LearnOn("quests") and "on" or "off")
+    return string.format(T("%d vendor(s) · %d quest(s) learned · learning vendors %s, quests %s"), v, q,
+      LearnOn("vendors") and T("on") or T("off"), LearnOn("quests") and T("on") or T("off"))
   end)
 end
 

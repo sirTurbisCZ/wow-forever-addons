@@ -17,6 +17,7 @@
 
 Seekwell = Seekwell or {}
 local DJ = {}
+local T = Seekwell.Lang.T
 Seekwell.DJ = DJ
 
 local idx -- { item = {[id] = {rec...}}, names = {[id] = name}, npc = {[id] = name}, list = {dungeon...}, byName = {} }
@@ -298,14 +299,14 @@ end
 function DJ.EntranceTooltip(name)
   local e = DJ.Get(name)
   if not e then
-    return "Dungeon entrance: " .. tostring(name)
+    return string.format(T("Dungeon entrance: %s"), tostring(name))
   end
-  return string.format("Dungeon entrance: %s (%s%d bosses)", e.name, e.level and ("levels " .. e.level .. ", ") or "", e.bosses)
+  return string.format(T("Dungeon entrance: %s (%s%d bosses)"), e.name, e.level and string.format(T("levels %s, "), tostring(e.level)) or "", e.bosses)
 end
 
 local function Label(r)
   if r.k == "quest" then
-    return r.d .. " \226\128\148 quest: " .. (r.qn or ("quest " .. tostring(r.q)))
+    return r.d .. " \226\128\148 " .. string.format(T("quest: %s"), r.qn or string.format(T("quest %s"), tostring(r.q)))
   end
   return r.d .. " \226\128\148 " .. (r.b or "?")
 end
@@ -348,7 +349,7 @@ function DJ.RegistryRows(itemID)
       if npc and not seen[npc] then
         seen[npc] = true
         out[#out + 1] = { npc = npc, p = nil, origin = "dj", source = "dungeon", dungeon = r.dungeon, boss = r.boss,
-          label = "Dungeon Journal: " .. r.label }
+          label = string.format(T("Dungeon Journal: %s"), r.label) }
       end
     end
   end
@@ -557,15 +558,15 @@ end
 function DJ.BridgeLines()
   local out = {}
   local nT = TinnyForeverNpcs()
-  out[#out + 1] = nT > 0 and string.format("Tinny Forever data: %d npcs (measured drop rates)", nT) or "Tinny Forever data: not loaded"
+  out[#out + 1] = nT > 0 and string.format(T("Tinny Forever data: %d npcs (measured drop rates)"), nT) or T("Tinny Forever data: not loaded")
   local c = DJ.Counts()
   if not Enabled() then
-    out[#out + 1] = "Dungeon Journal: off (settings.forever.dj)"
+    out[#out + 1] = T("Dungeon Journal: off (settings.forever.dj)")
   elseif c then
-    out[#out + 1] = string.format("Dungeon Journal: %d dungeons / %d loot items, %d quest reward items, %d entrances", c.dungeons, c.loot,
+    out[#out + 1] = string.format(T("Dungeon Journal: %d dungeons / %d loot items, %d quest reward items, %d entrances"), c.dungeons, c.loot,
       c.questItems, c.entrances)
   else
-    out[#out + 1] = "Dungeon Journal: ForeverDungeonJournal not loaded"
+    out[#out + 1] = T("Dungeon Journal: ForeverDungeonJournal not loaded")
   end
   if Seekwell.FDB and Seekwell.FDB.BridgeLine then
     local ok, l = pcall(Seekwell.FDB.BridgeLine)
@@ -573,14 +574,14 @@ function DJ.BridgeLines()
       out[#out + 1] = l
     end
   end
-  out[#out + 1] = "GatherLite: no (its node data is private to that addon and keyed by object id, not item: not used)"
+  out[#out + 1] = T("GatherLite: no (its node data is private to that addon and keyed by object id, not item: not used)")
   local db = rawget(_G, "SeekwellDB")
   local le = type(db) == "table" and type(db.learned) == "table" and db.learned.entrance
   local n = 0
   for _ in pairs(type(le) == "table" and le or {}) do
     n = n + 1
   end
-  out[#out + 1] = string.format("Learned dungeon entrances: %d", n)
+  out[#out + 1] = string.format(T("Learned dungeon entrances: %d"), n)
   return out
 end
 
@@ -592,7 +593,7 @@ if Seekwell.RegisterSlash then
   Seekwell.RegisterSlash("dungeon", function(rest)
     rest = tostring(rest or ""):match("^%s*(.-)%s*$")
     if not DJ.Available() then
-      Seekwell.Print("Dungeons need the ForeverDungeonJournal addon (not loaded or settings.forever.dj off)")
+      Seekwell.Print(T("Dungeons need the ForeverDungeonJournal addon (not loaded or settings.forever.dj off)"))
     end
     local B = Browser()
     if B and B.Open then
@@ -611,13 +612,13 @@ if Seekwell.RegisterSlash then
     end
     if rest == "on" or rest == "off" then
       s.browser.foreverOnly = rest == "on"
-      Seekwell.Print("browser filter \"Forever content only\": " .. rest)
+      Seekwell.Print(string.format(T("browser filter \"Forever content only\": %s"), T(rest)))
       local B = Browser()
       if B and B.Run then
         pcall(B.Run)
       end
     else
-      Seekwell.Print("Forever content only: " .. (s.browser.foreverOnly and "on" or "off") .. " (/sw forever on/off)")
+      Seekwell.Print(string.format(T("Forever content only: %s (/sw forever on/off)"), s.browser.foreverOnly and T("on") or T("off")))
       for _, l in ipairs(DJ.BridgeLines()) do
         Seekwell.Print("  " .. l)
       end
@@ -628,7 +629,7 @@ end
 if Seekwell.RegisterStatus then
   Seekwell.RegisterStatus("forever", function()
     local s = Seekwell.Config.Get()
-    return string.format("Forever content filter %s · %s", (type(s.browser) == "table" and s.browser.foreverOnly) and "on" or "off",
+    return string.format(T("Forever content filter %s · %s"), (type(s.browser) == "table" and s.browser.foreverOnly) and T("on") or T("off"),
       DJ.BridgeLines()[1])
   end)
 end
@@ -638,16 +639,16 @@ if Seekwell.RegisterStart then
     if Seekwell.Window and Seekwell.Window.RegisterSection then
       Seekwell.Window.RegisterSection({ id = "forever", label = "Forever", build = function(sec, H)
         local y = 0
-        H.Heading(sec, "Forever content", y)
+        H.Heading(sec, T("Forever content"), y)
         y = y - 30
-        H.Note(sec, "Forever-only items, mobs and dungeons come from other addons read at runtime (never copied) and from your own play. Active bridges:", y)
+        H.Note(sec, T("Forever-only items, mobs and dungeons come from other addons read at runtime (never copied) and from your own play. Active bridges:"), y)
         y = y - 34
         for _, l in ipairs(DJ.BridgeLines()) do
           H.Note(sec, "\194\183 " .. l, y)
           y = y - 18
         end
         y = y - 8
-        H.Check(sec, "Use ForeverDungeonJournal (dungeon bosses, quest rewards, entrances)", y, function()
+        H.Check(sec, T("Use ForeverDungeonJournal (dungeon bosses, quest rewards, entrances)"), y, function()
           return Enabled()
         end, function(on)
           Seekwell.Config.Get().forever.dj = on and true or false
@@ -657,7 +658,7 @@ if Seekwell.RegisterStart then
           end
         end)
         y = y - 28
-        H.Check(sec, "Use the ForeverDB data addon (more Forever data, about 100 MB of memory; /sw fdb)", y, function()
+        H.Check(sec, T("Use the ForeverDB data addon (about 60-100 MB of memory once loaded)"), y, function()
           return Seekwell.Config.Get().forever.fdbData ~= false
         end, function(on)
           if Seekwell.FDB and Seekwell.FDB.Slash then
@@ -667,13 +668,13 @@ if Seekwell.RegisterStart then
           end
         end)
         y = y - 28
-        H.Check(sec, "Search: Forever content only (/sw forever on/off)", y, function()
+        H.Check(sec, T("Search: Forever content only (/sw forever on/off)"), y, function()
           return Seekwell.Config.Get().browser.foreverOnly
         end, function(on)
           Seekwell.Config.Get().browser.foreverOnly = on and true or false
         end)
         y = y - 28
-        H.Check(sec, "Learn dungeon entrances (a position read every 5 s while outdoors)", y, function()
+        H.Check(sec, T("Learn dungeon entrances (a position read every 5 s while outdoors)"), y, function()
           return Seekwell.Config.Get().forever.learnEntrances ~= false
         end, function(on)
           Seekwell.Config.Get().forever.learnEntrances = on and true or false

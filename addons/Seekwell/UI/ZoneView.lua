@@ -11,6 +11,7 @@ Seekwell.Zone = Zone
 
 local MAX_ROWS = 30
 local STAR = "|cffffd100*|r "
+local T = Seekwell.Lang.T
 local sec, header, summary, empty, vendorText
 local rows = {} -- pooled font strings
 local lastView
@@ -47,7 +48,7 @@ local function ItemName(itemID)
       pcall(C_Item.RequestLoadItemDataByID, itemID)
     end
   end
-  return "item " .. tostring(itemID)
+  return string.format(T("item %s"), tostring(itemID))
 end
 Zone.ItemName = ItemName
 
@@ -180,19 +181,19 @@ function Zone.RowText(m)
   if #m.wished > 3 then
     parts[#parts + 1] = "+" .. (#m.wished - 3)
   end
-  return string.format("%s%s%s · %d kill%s%s", #m.wished > 0 and STAR or "", m.name, Levels(m), m.kills,
-    m.kills == 1 and "" or "s", #parts > 0 and (" · " .. table.concat(parts, ", ")) or "")
+  return string.format("%s%s%s · %s%s", #m.wished > 0 and STAR or "", m.name, Levels(m),
+    string.format(m.kills == 1 and T("%d kill") or T("%d kills"), m.kills), #parts > 0 and (" · " .. table.concat(parts, ", ")) or "")
 end
 
 --- Text blocks of a view: header, summary, rows (strings), vendors, empty.
 function Zone.Texts(view)
   local out = { rows = {} }
   if not view.mapID then
-    out.header = "Zone: unknown"
-    out.empty = "Your zone is not known right now (no map for this area)."
+    out.header = T("Zone: unknown")
+    out.empty = T("Your zone is not known right now (no map for this area).")
     return out
   end
-  out.header = "Zone: " .. (view.name or ("map " .. view.mapID))
+  out.header = string.format(T("Zone: %s"), view.name or string.format(T("map %s"), tostring(view.mapID)))
   if #view.wished > 0 then
     local lines = {}
     for _, w in ipairs(view.wished) do
@@ -201,36 +202,37 @@ function Zone.Texts(view)
         src[#src + 1] = table.concat(w.mobs, ", ", 1, math.min(3, #w.mobs)) .. (#w.mobs > 3 and " ..." or "")
       end
       if #w.vendors > 0 then
-        src[#src + 1] = "vendor " .. table.concat(w.vendors, ", ", 1, math.min(2, #w.vendors))
+        src[#src + 1] = string.format(T("vendor %s"), table.concat(w.vendors, ", ", 1, math.min(2, #w.vendors)))
       end
       lines[#lines + 1] = STAR .. ItemName(w.id) .. " — " .. table.concat(src, "; ")
     end
-    out.summary = "Wished items obtainable here:\n" .. table.concat(lines, "\n")
+    out.summary = T("Wished items obtainable here:") .. "\n" .. table.concat(lines, "\n")
   else
-    out.summary = "No wished item is known to come from this zone."
+    out.summary = T("No wished item is known to come from this zone.")
   end
   for i = 1, math.min(MAX_ROWS, #view.mobs) do
     out.rows[i] = Zone.RowText(view.mobs[i])
   end
   if #view.mobs > MAX_ROWS or view.truncated then
-    out.more = string.format("... and more (%d shown)", math.min(MAX_ROWS, #view.mobs))
+    out.more = string.format(T("... and more (%d shown)"), math.min(MAX_ROWS, #view.mobs))
   end
   if #view.mobs == 0 then
-    out.empty = "Nothing learned in this zone yet — loot mobs here."
+    out.empty = T("Nothing learned in this zone yet — loot mobs here.")
   end
   if #view.vendors > 0 then
-    local lines = { "Vendors learned here:" }
+    local lines = { T("Vendors learned here:") }
     for i = 1, math.min(10, #view.vendors) do
       local v = view.vendors[i]
       local xy = (v.x and v.y) and string.format(" (%.1f, %.1f)", v.x, v.y) or ""
-      lines[#lines + 1] = string.format("  %s%s · %d item%s", v.name or ("npc " .. v.npc), xy, v.items, v.items == 1 and "" or "s")
+      lines[#lines + 1] = string.format("  %s%s · %s", v.name or ("npc " .. v.npc), xy,
+        string.format(v.items == 1 and T("%d item") or T("%d items"), v.items))
     end
     if #view.vendors > 10 then
-      lines[#lines + 1] = "  ... " .. (#view.vendors - 10) .. " more"
+      lines[#lines + 1] = "  ... " .. string.format(T("%d more"), #view.vendors - 10)
     end
     out.vendors = table.concat(lines, "\n")
   else
-    out.vendors = "No vendor learned in this zone yet — open a vendor's window to learn it."
+    out.vendors = T("No vendor learned in this zone yet — open a vendor's window to learn it.")
   end
   return out
 end
@@ -332,7 +334,7 @@ end
 local function Build(s, H)
   sec = s
   secWidth = H.width or secWidth
-  header = H.Heading(s, "Zone", 0)
+  header = H.Heading(s, T("Zone"), 0)
   summary = H.Note(s, "", -30)
   summary:SetTextColor(1, 1, 1)
   empty = H.Note(s, "", -60)
@@ -347,8 +349,8 @@ local function Build(s, H)
   local g1, s1 = Toggle("vendors")
   local g2, s2 = Toggle("quests")
   s.checks = {
-    H.Check(s, "Learn vendors from merchant windows", -120, g1, s1),
-    H.Check(s, "Learn quests and their item rewards", -148, g2, s2),
+    H.Check(s, T("Learn vendors from merchant windows"), -120, g1, s1),
+    H.Check(s, T("Learn quests and their item rewards"), -148, g2, s2),
   }
   local ev = CreateFrame("Frame")
   ev:SetScript("OnEvent", Seekwell.Safe("zone.event", OnEvent))
@@ -375,7 +377,7 @@ end
 local function Slash()
   local view = Zone.Compute(Zone.CurrentMap())
   local t = Zone.Texts(view)
-  Seekwell.Print(t.header .. string.format(" · %d mob(s) known · %d vendor(s) · %d wished item(s) here", #view.mobs, #view.vendors, #view.wished))
+  Seekwell.Print(t.header .. string.format(T(" · %d mob(s) known · %d vendor(s) · %d wished item(s) here"), #view.mobs, #view.vendors, #view.wished))
   if t.empty then
     Seekwell.Print(t.empty)
   end
@@ -388,6 +390,6 @@ Zone.Slash = Slash
 Seekwell.RegisterSlash("zone", Slash)
 Seekwell.RegisterStatus("zone", function()
   local view = Zone.Compute(Zone.CurrentMap())
-  return string.format("%s · %d mob(s) known · %d vendor(s) · %d wished item(s) here", view.name or "unknown zone",
+  return string.format(T("%s · %d mob(s) known · %d vendor(s) · %d wished item(s) here"), view.name or T("unknown zone"),
     #view.mobs, #view.vendors, #view.wished)
 end)

@@ -312,7 +312,7 @@ local function RunSell(list)
   elseif BetterBackpack.Print then
     local summary = FormatSellSummary(list)
     BetterBackpack.Print(
-      string.format("|cff88ccffVendor|r auto-sell · %d stacks%s", #list, summary ~= "" and (" · " .. summary) or "")
+      string.format(BetterBackpack.Lang.T("|cff88ccffVendor|r auto-sell · %d stacks%s"), #list, summary ~= "" and (" · " .. summary) or "")
     )
   end
   if BulkTransfer and BulkTransfer.TransferSlotList then

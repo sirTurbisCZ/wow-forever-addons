@@ -2,7 +2,7 @@
 ## Title: Plateband
 ## Notes: Nameplate aura row: party/own debuffs, short buffs, dispellable enemy buffs.
 ## Author: tuma
-## Version: 0.8.2
+## Version: 0.9.0
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Spell_Nature_Regeneration
@@ -11,7 +11,9 @@
 ## DefaultState: enabled
 ## Category: Combat
 
+Locale/Lang.lua
 Locale/enUS.lua
+Locale/csCZ.lua
 Config.lua
 Modules/SessionLog.lua
 Modules/SelfTest.lua

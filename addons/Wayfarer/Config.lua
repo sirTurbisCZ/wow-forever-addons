@@ -6,10 +6,11 @@ local Config = Wayfarer.Config
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.3.2"
+Config.VERSION = "0.4.0"
 
 local function ProfileDefaults()
   return {
+    language = "auto", -- interface language: "auto" (Czech for a csCZ client or with CzechForever) | "en" | "cs"
     minimap = { show = true, angle = 215 },
     partyMarks = {
       enabled = true,
@@ -26,7 +27,8 @@ local function ProfileDefaults()
       upcoming = true, -- the next stack is shown dimmed while its cast runs
       procs = true, -- proc icons (Clearcasting, Missile Barrage, ...)
       container = true, -- proc icons drawn by a Blizzard AuraContainer (works in combat); false = own icons only
-      learnedIds = {}, -- proc aura spell ids seen out of combat (bounded), fed to the container
+      learnedIds = {}, -- extra proc aura spell ids (learned out of combat or ticked by the player; bounded), fed to the container
+      userIds = {}, -- the ids the player ticked in Settings > Procs (subset of learnedIds): spell id -> true or the saved name
       dumpHint = true, -- Missiles / Barrage icons at max stacks
       actionGlow = false, -- own overlay over matching action bar buttons
       scale = 100, -- percent, 50-200
@@ -106,6 +108,12 @@ function Config.GetProfile()
 end
 
 function Config.Reset()
+  local welcomed = type(WayfarerDB) == "table" and WayfarerDB.welcomed or nil
+  local language = type(WayfarerDB) == "table" and type(WayfarerDB.profile) == "table" and WayfarerDB.profile.language or nil
   WayfarerDB = Defaults()
+  WayfarerDB.welcomed = welcomed -- the one-time first-run line is never shown again, not even after a reset
+  if language == "en" or language == "cs" then
+    WayfarerDB.profile.language = language -- the chosen interface language is not a setting to reset
+  end
   return WayfarerDB
 end

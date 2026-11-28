@@ -11,6 +11,7 @@
 
 Seekwell = Seekwell or {}
 local M = {}
+local T, TN = Seekwell.Lang.T, Seekwell.Lang.N
 Seekwell.Map = M
 
 local addonName = ...
@@ -279,9 +280,9 @@ end
 
 function M.FillTooltip(tt, pt)
   if pt.kind == "entrance" then
-    tt:SetText(Seekwell.DJ and Seekwell.DJ.EntranceTooltip(pt.dungeon) or ("Dungeon entrance: " .. tostring(pt.dungeon)))
-    tt:AddLine(pt.src == "learned" and "entrance learned from your own play" or "position from ForeverDungeonJournal", 0.6, 0.6, 0.6)
-    tt:AddLine("Left-click: waypoint", 0.5, 1, 0.5)
+    tt:SetText(Seekwell.DJ and Seekwell.DJ.EntranceTooltip(pt.dungeon) or string.format(T("Dungeon entrance: %s"), tostring(pt.dungeon)))
+    tt:AddLine(pt.src == "learned" and T("entrance learned from your own play") or T("position from ForeverDungeonJournal"), 0.6, 0.6, 0.6)
+    tt:AddLine(T("Left-click: waypoint"), 0.5, 1, 0.5)
     return
   end
   local d = Seekwell.Registry.NpcDrops(pt.npc)
@@ -291,7 +292,7 @@ function M.FillTooltip(tt, pt)
     if d.maxLevel and d.maxLevel ~= d.minLevel then
       lv = lv .. "-" .. tostring(d.maxLevel)
     end
-    tt:AddLine("Level " .. lv, 1, 1, 1)
+    tt:AddLine(string.format(T("Level %s"), lv), 1, 1, 1)
   end
   if pt.item then
     local r, g, b = M.PctColor(pt.p)
@@ -303,18 +304,18 @@ function M.FillTooltip(tt, pt)
     end
   end
   if (pt.count or 1) > 1 then
-    tt:AddLine(pt.count .. (pt.src == "learned" and " learned spots here" or " spots here"), 0.8, 0.8, 0.8)
+    tt:AddLine(string.format(pt.src == "learned" and T("%s learned spots here") or T("%s spots here"), tostring(pt.count)), 0.8, 0.8, 0.8)
   end
   if pt.src == "classic" then
-    tt:AddLine("Classic spawn data (approximate)", 0.6, 0.6, 0.6)
+    tt:AddLine(T("Classic spawn data (approximate)"), 0.6, 0.6, 0.6)
   elseif pt.src == "fdb" then
-    tt:AddLine("ForeverDB spawn data (approximate)", 0.6, 0.6, 0.6)
+    tt:AddLine(T("ForeverDB spawn data (approximate)"), 0.6, 0.6, 0.6)
   elseif pt.src == "mixed" then
-    tt:AddLine("position: learned + Classic spawn data (approximate)", 0.6, 0.6, 0.6)
+    tt:AddLine(T("position: learned + Classic spawn data (approximate)"), 0.6, 0.6, 0.6)
   else
-    tt:AddLine("position learned from your loot (approximate)", 0.6, 0.6, 0.6)
+    tt:AddLine(T("position learned from your loot (approximate)"), 0.6, 0.6, 0.6)
   end
-  tt:AddLine("Left-click: waypoint · Right-click: hide this mob", 0.5, 1, 0.5)
+  tt:AddLine(T("Left-click: waypoint · Right-click: hide this mob"), 0.5, 1, 0.5)
 end
 
 Pin.OnMouseEnter = Safe("map.pin.enter", function(self)
@@ -342,7 +343,7 @@ function M.PinClick(pt, button, mapID)
   end
   if button == "RightButton" then
     Hidden()[pt.npc] = true
-    Print(string.format("%s hidden on the map (/sw map unhide to show it again)", NpcName(pt.npc)))
+    Print(string.format(T("%s hidden on the map (/sw map unhide to show it again)"), NpcName(pt.npc)))
     M.Refresh()
   else
     Seekwell.Waypoint.Set(mapID, pt.x, pt.y, NpcName(pt.npc))
@@ -492,17 +493,17 @@ function M.Set(kind, id, quiet, noLoad)
   local cells, maps = PositionCount(mobs)
   if kind == "dungeon" then
     local m = Seekwell.DJ.Entrance(label)
-    Print(m and string.format("dungeon entrance of %s on the map", label) or string.format("the entrance of %s is not known yet (enter it once to learn it)", label))
+    Print(m and string.format(T("dungeon entrance of %s on the map"), label) or string.format(T("the entrance of %s is not known yet (enter it once to learn it)"), label))
     return true
   end
   if kind == "wish" and Seekwell.Wish.Count() == 0 then
-    Print("your wishlist is empty: star items in the target panel first")
+    Print(T("your wishlist is empty: star items in the target panel first"))
   elseif nMobs == 0 then
-    Print(string.format("no known sources for %s", label))
+    Print(string.format(T("no known sources for %s"), label))
   elseif cells == 0 then
-    Print(string.format("no positions learned yet for %s — loot it in the world to learn where it lives", label))
+    Print(string.format(T("no positions learned yet for %s — loot it in the world to learn where it lives"), label))
   else
-    Print(string.format("hunting %s: %d spot(s) in %d zone(s), %d mob(s) — open the world map", label, cells, maps, nMobs))
+    Print(string.format(T("hunting %s: %d spot(s) in %d zone(s), %d mob(s) — open the world map"), label, cells, maps, nMobs))
   end
   return true
 end
@@ -609,12 +610,12 @@ end
 function M.SlashHunt(rest)
   rest = (rest or ""):match("^%s*(.-)%s*$") or ""
   if rest == "" then
-    Print("hunt: " .. (M.Active() or "none") .. " · /sw hunt <item link/item id/mob name/npc id> | wish | off")
+    Print(string.format(T("hunt: %s · /sw hunt <item link/item id/mob name/npc id> | wish | off"), M.Active() or T("none")))
     return
   end
   if rest == "off" or rest == "clear" then
     M.Clear()
-    Print("hunt cleared")
+    Print(T("hunt cleared"))
     return
   end
   if rest == "wish" or rest == "wishlist" then
@@ -639,7 +640,7 @@ function M.SlashHunt(rest)
     elseif IsKnownNpc(num) then
       M.Hunt("mob", num)
     else
-      Print(string.format("%d is neither a known item source nor a known mob (try /sw hunt item %d or /sw hunt npc %d)", num, num, num))
+      Print(string.format(T("%d is neither a known item source nor a known mob (try /sw hunt item %d or /sw hunt npc %d)"), num, num, num))
     end
     return
   end
@@ -647,7 +648,7 @@ function M.SlashHunt(rest)
   if id then
     M.Hunt("mob", id)
   else
-    Print(string.format("no mob named \"%s\" found in learned or Tinny data", rest))
+    Print(string.format(T("no mob named \"%s\" found in learned or Tinny data"), rest))
   end
 end
 
@@ -656,17 +657,17 @@ function M.SlashMap(rest)
   rest = (rest or ""):match("^%s*(.-)%s*$") or ""
   if rest == "unhide" then
     Char().mapHidden = {}
-    Print("all hidden mobs are shown again")
+    Print(T("all hidden mobs are shown again"))
   elseif rest == "on" or rest == "off" then
     s.enabled = rest == "on"
   elseif rest == "" then
     s.enabled = not s.enabled
   else
-    Print("usage: /sw map [on/off/unhide]")
+    Print(T("usage: /sw map [on/off/unhide]"))
     return
   end
   if rest ~= "unhide" then
-    Print("map pins " .. (s.enabled and "on" or "off"))
+    Print(string.format(T("map pins %s"), s.enabled and T("on") or T("off")))
   end
   M.Refresh()
 end
@@ -674,40 +675,71 @@ end
 function M.Status()
   local s = S()
   local cells, pairsN = Seekwell.Spawns.Count()
-  return string.format("pins %s · minimap %s · hunt %s · %d learned spot(s) for %d mob+zone pair(s)",
-    s.enabled and "on" or "off", s.minimap and "on" or "off", M.Active() or "none", cells, pairsN)
+  return string.format(T("pins %s · minimap %s · hunt %s · %d learned spot(s) for %d mob+zone pair(s)"),
+    s.enabled and T("on") or T("off"), s.minimap and T("on") or T("off"), M.Active() or T("none"), cells, pairsN)
 end
 
 -- window section ---------------------------------------------------------------------------------
 
+local LEGEND = {
+  { text = TN("silver dot = mob spot"), pt = { kind = "mob", src = "classic", p = 5 } },
+  { text = TN("cyan rim = you learned it"), pt = { kind = "mob", src = "learned", p = 5 } },
+  { text = TN("violet portal = dungeon entrance"), pt = { kind = "entrance", src = "classic" } },
+  { text = TN("number = merged spots"), pt = { kind = "mob", src = "learned", p = 5, count = 3 } },
+}
+
+--- A small legend of the real pin art (Seekwell.PinArt) in two columns; returns the y below it.
+function M.BuildLegend(sec, y)
+  M.legend = {}
+  local PA = Seekwell.PinArt
+  for i, d in ipairs(LEGEND) do
+    local x = (i % 2 == 1) and 18 or 198
+    local ry = y - math.floor((i - 1) / 2) * 30
+    local f = CreateFrame("Frame", nil, sec)
+    f:SetSize(24, 24)
+    f:SetPoint("TOPLEFT", x, ry)
+    if PA and PA.Apply then
+      pcall(PA.Apply, f, d.pt, 20)
+    end
+    local fs = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("LEFT", f, "RIGHT", 8, 0)
+    fs:SetWidth(150)
+    fs:SetJustifyH("LEFT")
+    fs:SetText(T(d.text))
+    M.legend[i] = { frame = f, caption = fs, text = d.text, pt = d.pt }
+  end
+  return y - 60
+end
+
 function M.BuildSection(sec, H)
   local s = S
   local y = -10
-  H.Heading(sec, "Map pins", y)
+  H.Heading(sec, T("Map pins"), y)
   y = y - 30
-  H.Note(sec, "Pins show where YOU looted a mob, plus original Classic spawn points when Seekwell_Locations is installed (/sw locations on/off). All approximate.", y)
+  H.Note(sec, T("Pins show where YOU looted a mob, plus original Classic spawn points when Seekwell_Locations is installed (/sw locations on/off). All approximate."), y)
   y = y - 32
-  H.Check(sec, "Show pins on the world map", y, function() return s().enabled end, function(v)
+  H.Check(sec, T("Show pins on the world map"), y, function() return s().enabled end, function(v)
     s().enabled = v
     M.Refresh()
   end)
   y = y - 28
-  H.Check(sec, "Show pins on the minimap (only while hunting)", y, function() return s().minimap end, function(v)
+  H.Check(sec, T("Show pins on the minimap (only while hunting)"), y, function() return s().minimap end, function(v)
     s().minimap = v
     M.Refresh()
   end)
   y = y - 44
-  H.Slider(sec, "Minimum drop %", y, 0, 50, function() return tonumber(s().minPct) or 0 end, function(v)
+  H.Slider(sec, T("Minimum drop %"), y, 0, 50, function() return tonumber(s().minPct) or 0 end, function(v)
     s().minPct = v
     M.Refresh()
   end)
   y = y - 34
-  H.Note(sec, "Pin disc: grey < 1 %, white 1-10 %, green 10-30 %, gold > 30 %, light blue = unknown. Skull = mob, portal = dungeon entrance; cyan ring = learned by you, thin dark ring = Classic data; a number = clustered spots.", y)
+  H.Note(sec, T("Drop chance (in the pin tooltip): grey < 1 %, white 1-10 %, green 10-30 %, gold > 30 %, light blue = unknown. A thin dark rim means Classic data."), y)
   y = y - 40
+  y = M.BuildLegend(sec, y)
   local info = H.Note(sec, "", y)
   local function Update()
     local cells, pairsN = Seekwell.Spawns.Count()
-    info:SetText(string.format("Hunt: %s\nLearned spots: %d (%d mob+zone pairs)", M.Active() or "none", cells, pairsN))
+    info:SetText(string.format(T("Hunt: %s\nLearned spots: %d (%d mob+zone pairs)"), M.Active() or T("none"), cells, pairsN))
   end
   M.sectionUpdate = Update
   Update()
@@ -715,20 +747,31 @@ function M.BuildSection(sec, H)
     sec:HookScript("OnShow", Safe("map.section", Update))
   end
   y = y - 40
-  H.Button(sec, "Hunt wishlist", 16, y, 130, function()
+  H.Button(sec, T("Hunt wishlist"), 16, y, 130, function()
     M.HuntWished(true)
     Update()
   end)
-  H.Button(sec, "Clear hunt", 156, y, 130, function()
+  H.Button(sec, T("Clear hunt"), 156, y, 130, function()
     M.Clear()
     Update()
   end)
-  H.Button(sec, "Unhide mobs", 296, y, 110, function()
+  H.Button(sec, T("Unhide mobs"), 296, y, 110, function()
     M.SlashMap("unhide")
     Update()
   end)
   return -y + 34
 end
+
+Seekwell.Lang.OnChange(function()
+  for _, l in ipairs(M.legend or {}) do
+    if l.caption and l.text then
+      l.caption:SetText(T(l.text))
+    end
+  end
+  if M.sectionUpdate then
+    pcall(M.sectionUpdate)
+  end
+end)
 
 -- registration: Util/Ext.lua (loaded early) takes slash / start / status at file load;
 -- UI/Window.lua loads after this file, so the window section is added once the addon has loaded.

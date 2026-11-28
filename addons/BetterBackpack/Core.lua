@@ -9,6 +9,7 @@ BetterBackpack = BetterBackpack or {}
 BetterBackpack.Modules = BetterBackpack.Modules or {}
 
 local L = BetterBackpack.L or {}
+local T = BetterBackpack.Lang.T
 local Config = BetterBackpack.Config
 local Slots = BetterBackpack.Modules.Slots
 local Layout = BetterBackpack.Modules.Layout
@@ -363,13 +364,13 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
       end
       BulkTransfer = BT()
       if not BulkTransfer or not BulkTransfer.TransferLane then
-        Print("ERROR: BulkTransfer failed to load — check FrameXML.log / TOC")
+        Print(T("ERROR: BulkTransfer failed to load — check FrameXML.log / TOC"))
       end
       return
     end
     if name == "BagShelves" and ModuleWanted() and OpenClose then
       Print(
-        "|cffff5050BetterBackpack:|r BagShelves loaded — conflicts with replace bags. Disable BagShelves at login."
+        T("|cffff5050BetterBackpack:|r BagShelves loaded — conflicts with replace bags. Disable BagShelves at login.")
       )
       if OpenClose.EnsureBagKeyReplace then
         SafeCall("hooks", OpenClose.EnsureBagKeyReplace)
@@ -397,13 +398,13 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     OpenClose = OC() or OpenClose
     BulkTransfer = BT() or BulkTransfer
     if BulkTransfer and BulkTransfer.TransferLane and not BetterBackpack.SilentTraceEnabled() then
-      Print("BulkTransfer ok · Ctrl+Shift+RMB lane header · Shift+RMB merged stack at vendor/mail")
+      Print(T("BulkTransfer ok · Ctrl+Shift+RMB lane header · Shift+RMB merged stack at vendor/mail"))
     end
     if ModuleWanted() then
       if OpenClose and OpenClose.InstallHooks then
         SafeCall("hooks", OpenClose.InstallHooks)
       else
-        Print("ERROR: OpenClose failed to load — check FrameXML.log")
+        Print(T("ERROR: OpenClose failed to load — check FrameXML.log"))
       end
       if OpenClose and OpenClose.WarnBagConflicts then
         if C_Timer and C_Timer.After then
@@ -438,6 +439,11 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
       end
     end
     Print(string.format(L.LOADED or "v%s · /bb", tostring(Config.VERSION)))
+    local db = EnsureDB()
+    if not db.welcomed then
+      db.welcomed = true
+      Print(L.WELCOME)
+    end
     return
   end
 
@@ -678,23 +684,23 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   if cmd == "search" or cmd == "find" then
     local Search = BetterBackpack.Modules.Search
     if not Search then
-      Print("Search module not loaded")
+      Print(T("Search module not loaded"))
       return
     end
     Search.SetQuery(rest or "")
-    Print("search=", Search.GetQuery() == "" and "(cleared)" or Search.GetQuery())
+    Print(T("search="), Search.GetQuery() == "" and T("(cleared)") or Search.GetQuery())
     return
   end
 
   if cmd == "filter" then
     local Filter = BetterBackpack.Modules.Filter
     if not Filter then
-      Print("Filter module not loaded")
+      Print(T("Filter module not loaded"))
       return
     end
     local key = (rest or ""):match("^(%S+)")
     Filter.SetCategory(key)
-    Print("filter=", Filter.GetCategory() or "all")
+    Print(T("filter="), Filter.GetCategory() or T("all"))
     return
   end
 
@@ -703,7 +709,7 @@ SlashCmdList.BETTERBACKPACK = function(msg)
     if Trash and Trash.RunTest then
       SafeCall("trashtest", Trash.RunTest, rest)
     else
-      Print("Trash module not loaded")
+      Print(T("Trash module not loaded"))
     end
     return
   end
@@ -711,7 +717,7 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   if cmd == "pin" then
     local Pins = BetterBackpack.Modules.Pins
     if not Pins then
-      Print("Pins module not loaded")
+      Print(T("Pins module not loaded"))
       return
     end
     local id = tonumber((rest or ""):match("^(%d+)"))
@@ -733,18 +739,18 @@ SlashCmdList.BETTERBACKPACK = function(msg)
       end
     end
     if not id then
-      Print("usage: /bb pin <itemID> (or hover/cursor item)")
+      Print(T("usage: /bb pin <itemID> (or hover/cursor item)"))
       return
     end
     Pins.Toggle(id)
-    Print("pin toggled", id)
+    Print(T("pin toggled"), id)
     return
   end
 
   if cmd == "custom" then
     local CC = BetterBackpack.Modules.CustomCategories
     if not CC then
-      Print("CustomCategories module not loaded")
+      Print(T("CustomCategories module not loaded"))
       return
     end
     local sub, arg = (rest or ""):match("^(%S+)%s*(.*)$")
@@ -752,16 +758,16 @@ SlashCmdList.BETTERBACKPACK = function(msg)
     if sub == "add" then
       local entry = CC.Add(arg)
       if entry then
-        Print("custom category", entry.id, entry.name)
+        Print(T("custom category"), entry.id, entry.name)
       else
-        Print("usage: /bb custom add <name>")
+        Print(T("usage: /bb custom add <name>"))
       end
     elseif sub == "del" or sub == "rm" or sub == "remove" then
       CC.Remove(arg:match("^(%S+)"))
-      Print("custom removed", arg)
+      Print(T("custom removed"), arg)
     else
       local list = CC.List() or {}
-      Print("custom categories:", #list)
+      Print(T("custom categories:"), #list)
       for i = 1, #list do
         Print(" ", list[i].id, list[i].name)
       end
@@ -772,21 +778,21 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   if cmd == "assign" then
     local CC = BetterBackpack.Modules.CustomCategories
     if not CC then
-      Print("CustomCategories module not loaded")
+      Print(T("CustomCategories module not loaded"))
       return
     end
     local id, cat = (rest or ""):match("^(%d+)%s+(%S+)")
     id = tonumber(id)
     if not id then
-      Print("usage: /bb assign <itemID> <cat/clear>")
+      Print(T("usage: /bb assign <itemID> <cat/clear>"))
       return
     end
     if not cat or cat == "clear" or cat == "none" then
       CC.AssignItem(id, nil)
-      Print("cleared rule for", id)
+      Print(T("cleared rule for"), id)
     else
       CC.AssignItem(id, cat)
-      Print("assigned", id, "→", cat)
+      Print(T("assigned"), id, "→", cat)
     end
     return
   end
@@ -794,7 +800,7 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   if cmd == "layout" or cmd == "mode" then
     local LM = BetterBackpack.Modules.LayoutModes
     if not LM then
-      Print("LayoutModes module not loaded")
+      Print(T("LayoutModes module not loaded"))
       return
     end
     local arg = (rest or ""):match("^(%S+)")
@@ -810,7 +816,7 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   if cmd == "merge" or cmd == "stackmerge" then
     local SM = BetterBackpack.Modules.StackMerge
     if not SM then
-      Print("StackMerge module not loaded")
+      Print(T("StackMerge module not loaded"))
       return
     end
     local arg = (rest or ""):match("^(%S+)")
@@ -929,11 +935,16 @@ SlashCmdList.BETTERBACKPACK = function(msg)
     return
   end
 
+  if cmd == "lang" or cmd == "language" then
+    BetterBackpack.LangCommand((rest or ""):match("^(%S+)"))
+    return
+  end
+
   if cmd == "resetpos" then
     if Layout.ResetPosition then
       Layout.ResetPosition()
     end
-    Print("position reset")
+    Print(T("position reset"))
     return
   end
 
@@ -958,3 +969,33 @@ SlashCmdList.BETTERBACKPACK = function(msg)
 
   Print(L.UNKNOWN_CMD or "unknown — /bb help")
 end
+
+-- #64: /bb lang [auto/en/cs] — show or set the interface language (everything open is re-labelled)
+function BetterBackpack.LangCommand(arg)
+  local Lang = BetterBackpack.Lang
+  arg = arg and arg:lower() or nil
+  if arg and arg ~= "" then
+    if not Lang.Apply(arg) then
+      Print(T("usage: /bb lang auto/en/cs"))
+      return
+    end
+  end
+  Print(string.format(T("language: %s (usage: /bb lang auto/en/cs)"), Lang.ModeLabel(Lang.Mode())))
+end
+
+-- re-label the windows that cache their texts when the language changes
+BetterBackpack.Lang.OnChange(function()
+  local M = BetterBackpack.Modules
+  if M.SettingsFooter and M.SettingsFooter.Relabel then
+    M.SettingsFooter.Relabel()
+  end
+  if M.HeaderSell and M.HeaderSell.Relabel then
+    M.HeaderSell.Relabel()
+  end
+  if M.Layout and M.Layout.RelabelStatic then
+    M.Layout.RelabelStatic()
+  end
+  if M.Settings and M.Settings.Relabel then
+    M.Settings.Relabel()
+  end
+end)

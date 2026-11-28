@@ -86,6 +86,10 @@ local function applyIds()
     pending = true
     return "deferred"
   end
+  if nIds == 0 then
+    pending = false -- an empty include list could mean "everything": the container stays hidden while there are no ids
+    return "stored"
+  end
   local ok, err = pcall(c.SetAuraGroupCandidateFilters, c, GROUP, { includeSpellIDs = copyIds() })
   if not ok then
     Err("SetAuraGroupCandidateFilters", err)
@@ -136,12 +140,25 @@ end
 
 --- Replace the whole id set (set = { [id] = true }).
 function PC.SetIds(set)
-  ids, nIds = {}, 0
+  local new, n = {}, 0
   for id, v in pairs(type(set) == "table" and set or {}) do
     if v and type(id) == "number" and id > 0 then
-      ids[id] = true
-      nIds = nIds + 1
+      new[id] = true
+      n = n + 1
     end
+  end
+  local same = n == nIds
+  if same then
+    for id in pairs(new) do
+      if not ids[id] then
+        same = false
+        break
+      end
+    end
+  end
+  ids, nIds = new, n
+  if same and not pending then
+    return "unchanged" -- nothing to push (this is called on every Apply)
   end
   return applyIds()
 end

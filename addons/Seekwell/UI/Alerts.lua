@@ -10,6 +10,7 @@ Seekwell = Seekwell or {}
 local A = {}
 Seekwell.Alerts = A
 
+local T = Seekwell.Lang.T
 local STAR = "|TInterface\\Common\\ReputationStar:14:14:0:0:32:32:0:16:0:16|t"
 local TOAST_SECONDS = 4
 local MAX_LIST = 12
@@ -207,7 +208,7 @@ local function ItemText(itemID)
       pcall(C_Item.RequestLoadItemDataByID, itemID)
     end
   end
-  return "item " .. tostring(itemID)
+  return string.format(T("item %s"), tostring(itemID))
 end
 A.ItemText = ItemText
 
@@ -244,15 +245,15 @@ function A.MobText(npcID, name)
   end
   name = name or (Seekwell.Registry.NpcName and Seekwell.Registry.NpcName(npcID)) or ("npc " .. npcID)
   if not items then
-    return STAR .. " Wanted: " .. name
+    return STAR .. " " .. string.format(T("Wanted: %s"), name)
   end
   local top = items[1]
-  local text = STAR .. " Wanted: " .. name .. " drops " .. ItemText(top.item)
+  local text = STAR .. " " .. string.format(T("Wanted: %s drops %s"), name, ItemText(top.item))
   if top.p then
     text = text .. " (" .. Seekwell.Registry.FormatPct(top.p) .. ")"
   end
   if #items > 1 then
-    text = text .. " +" .. (#items - 1) .. " more"
+    text = text .. " " .. string.format(T("+%d more"), #items - 1)
   end
   return text
 end
@@ -301,10 +302,10 @@ local function GotItem(itemID, link)
     return
   end
   recentGot[itemID] = now
-  local text = STAR .. " Got " .. (link or ItemText(itemID))
+  local text = STAR .. " " .. string.format(T("Got %s"), link or ItemText(itemID))
   if S().removeOnLoot then
     Seekwell.Wish.Remove(itemID)
-    text = text .. " (removed from wishlist)"
+    text = text .. " " .. T("(removed from wishlist)")
     if Seekwell.Window and Seekwell.Window.Refresh then
       pcall(Seekwell.Window.Refresh)
     end
@@ -418,7 +419,7 @@ function A.OnRoll(rollID)
   if Throttled(key) then
     return
   end
-  A.Show(STAR .. " Wanted: " .. link .. " is up for roll")
+  A.Show(STAR .. " " .. string.format(T("Wanted: %s is up for roll"), link))
 end
 
 -- events -----------------------------------------------------------------------------------
@@ -473,14 +474,17 @@ end
 
 function A.Status()
   local s = S()
-  local parts = { s.enabled and "on" or "off" }
-  parts[#parts + 1] = "mob " .. (s.wantedMob and "on" or "off")
-  parts[#parts + 1] = "drop " .. (s.wantedDrop and "on" or "off")
-  parts[#parts + 1] = "nameplates " .. (s.nameplates and "on" or "off")
-  parts[#parts + 1] = "sound " .. (s.sound and "on" or "off")
-  parts[#parts + 1] = "remove on loot " .. (s.removeOnLoot and "on" or "off")
-  parts[#parts + 1] = "throttle " .. tostring(tonumber(s.throttleSec) or 60) .. " s"
-  parts[#parts + 1] = MobCount() .. " wanted mob(s)"
+  local function OnOff(v)
+    return v and T("on") or T("off")
+  end
+  local parts = { OnOff(s.enabled) }
+  parts[#parts + 1] = string.format(T("mob %s"), OnOff(s.wantedMob))
+  parts[#parts + 1] = string.format(T("drop %s"), OnOff(s.wantedDrop))
+  parts[#parts + 1] = string.format(T("nameplates %s"), OnOff(s.nameplates))
+  parts[#parts + 1] = string.format(T("sound %s"), OnOff(s.sound))
+  parts[#parts + 1] = string.format(T("remove on loot %s"), OnOff(s.removeOnLoot))
+  parts[#parts + 1] = string.format(T("throttle %s s"), tostring(tonumber(s.throttleSec) or 60))
+  parts[#parts + 1] = string.format(T("%s wanted mob(s)"), tostring(MobCount()))
   return table.concat(parts, " · ")
 end
 
@@ -500,16 +504,16 @@ end
 local function TargetNpc()
   local Sx = Sec()
   if not Sx.Get(UnitExists, "target") then
-    return nil, "no target"
+    return nil, T("no target")
   end
   local okG, guid = pcall(UnitGUID, "target")
   local kind = Sx.GUIDKind(okG and guid or nil)
   if kind == "secret" then
-    return nil, "the game hides this unit's identity"
+    return nil, T("the game hides this unit's identity")
   end
   local npc = Sx.NpcIDFromGUID(okG and guid or nil)
   if not npc then
-    return nil, "target is not a creature"
+    return nil, T("target is not a creature")
   end
   return npc, Sx.Str(Sx.Get(UnitName, "target"))
 end
@@ -554,21 +558,23 @@ local function ResolveNpc(arg)
   end
   local id = tonumber(arg)
   if not id then
-    return nil, "not an npc id: " .. tostring(arg)
+    return nil, string.format(T("not an npc id: %s"), tostring(arg))
   end
   return id
 end
 
-local USAGE = "usage: /sw alert on/off/test/status/nameplates on/off/sound on/off/remove on/off/mob add/del <npcID/target>/mob list"
+local function Usage()
+  return T("usage: /sw alert on/off/test/status/nameplates on/off/sound on/off/remove on/off/mob add/del <npcID/target>/mob list")
+end
 
 local function Toggle(key, val, label)
   if val ~= "on" and val ~= "off" then
-    Print(USAGE)
+    Print(Usage())
     return
   end
   S()[key] = val == "on"
   A.Apply()
-  Print("alerts: " .. label .. " " .. val)
+  Print(string.format(T("alerts: %s %s"), label, T(val)))
   if Seekwell.Window and Seekwell.Window.Refresh then
     pcall(Seekwell.Window.Refresh)
   end
@@ -579,23 +585,23 @@ local function Slash(rest)
   local cmd, arg = rest:match("^(%S+)%s*(.*)$")
   cmd = cmd or ""
   if cmd == "on" or cmd == "off" then
-    Toggle("enabled", cmd, "alerts")
+    Toggle("enabled", cmd, T("alerts"))
   elseif cmd == "test" then
-    A.Show(STAR .. " Wanted: Test Mob drops " .. ItemText(2589) .. " (12.5 %)")
+    A.Show(STAR .. " " .. string.format(T("Wanted: %s drops %s"), "Test Mob", ItemText(2589)) .. " (12.5 %)")
   elseif cmd == "status" or cmd == "" then
-    Print("alerts: " .. A.Status())
+    Print(string.format(T("alerts: %s"), A.Status()))
   elseif cmd == "nameplates" then
-    Toggle("nameplates", arg, "nameplates")
+    Toggle("nameplates", arg, T("nameplates"))
   elseif cmd == "sound" then
-    Toggle("sound", arg, "sound")
+    Toggle("sound", arg, T("sound"))
   elseif cmd == "remove" then
-    Toggle("removeOnLoot", arg, "remove from wishlist when looted")
+    Toggle("removeOnLoot", arg, T("remove from wishlist when looted"))
   elseif cmd == "mob" then
     local sub, a2 = arg:match("^(%S*)%s*(.*)$")
     if sub == "list" then
       local ids = A.Mobs()
       if #ids == 0 then
-        Print("alerts: no wanted mobs (add one with /sw alert mob add target)")
+        Print(T("alerts: no wanted mobs (add one with /sw alert mob add target)"))
       end
       for _, id in ipairs(ids) do
         Print("  " .. id .. "  " .. MobName(id))
@@ -603,11 +609,11 @@ local function Slash(rest)
     elseif sub == "del" or sub == "remove" then
       local id, err = ResolveNpc(a2)
       if not id then
-        Print("alerts: " .. tostring(err))
+        Print(string.format(T("alerts: %s"), tostring(err)))
       elseif A.RemoveMob(id) then
-        Print("alerts: removed wanted mob " .. id)
+        Print(string.format(T("alerts: removed wanted mob %s"), tostring(id)))
       else
-        Print("alerts: " .. id .. " is not on the list")
+        Print(string.format(T("alerts: %s is not on the list"), tostring(id)))
       end
     else
       local target = sub
@@ -616,14 +622,14 @@ local function Slash(rest)
       end
       local id, nameOrErr = ResolveNpc(target)
       if not id then
-        Print("alerts: " .. tostring(nameOrErr))
+        Print(string.format(T("alerts: %s"), tostring(nameOrErr)))
       else
         A.AddMob(id)
-        Print("alerts: wanted mob " .. id .. " " .. (nameOrErr or MobName(id)))
+        Print(string.format(T("alerts: wanted mob %s %s"), tostring(id), nameOrErr or MobName(id)))
       end
     end
   else
-    Print(USAGE)
+    Print(Usage())
   end
 end
 A.Slash = Slash
@@ -631,9 +637,9 @@ A.Slash = Slash
 -- window section ---------------------------------------------------------------------------
 local function Build(sec, H)
   local y = -10
-  H.Heading(sec, "Alerts", y)
+  H.Heading(sec, T("Alerts"), y)
   y = y - 26
-  H.Note(sec, "Hunt mode: a toast when a mob that drops an item of your wishlist is your target or under the mouse, and when a wished item drops.", y)
+  H.Note(sec, T("Hunt mode: a toast when a mob that drops an item of your wishlist is your target or under the mouse, and when a wished item drops."), y)
   y = y - 34
   local function Opt(label, key)
     H.Check(sec, label, y, function()
@@ -644,35 +650,35 @@ local function Build(sec, H)
     end)
     y = y - 26
   end
-  Opt("Alerts on", "enabled")
-  Opt("Wanted mob: target / mouseover", "wantedMob")
-  Opt("Also nameplates (more events)", "nameplates")
-  Opt("Wanted drop: \"Got <item>\"", "wantedDrop")
-  Opt("Remove from wishlist when looted", "removeOnLoot")
-  Opt("Play a sound", "sound")
+  Opt(T("Alerts on"), "enabled")
+  Opt(T("Wanted mob: target / mouseover"), "wantedMob")
+  Opt(T("Also nameplates (more events)"), "nameplates")
+  Opt(T("Wanted drop: \"Got <item>\""), "wantedDrop")
+  Opt(T("Remove from wishlist when looted"), "removeOnLoot")
+  Opt(T("Play a sound"), "sound")
   y = y - 8
-  H.Slider(sec, "Once per mob every (s)", y, 10, 300, function()
+  H.Slider(sec, T("Once per mob every (s)"), y, 10, 300, function()
     return tonumber(S().throttleSec) or 60
   end, function(v)
     S().throttleSec = v
   end)
   y = y - 44
-  H.Button(sec, "Test alert", 14, y, 120, function()
+  H.Button(sec, T("Test alert"), 14, y, 120, function()
     Slash("test")
   end)
-  H.Button(sec, "Add target", 140, y, 120, function()
+  H.Button(sec, T("Add target"), 140, y, 120, function()
     Slash("mob add target")
   end)
   y = y - 32
-  H.Heading(sec, "Wanted mobs", y)
+  H.Heading(sec, T("Wanted mobs"), y)
   y = y - 24
-  local empty = H.Note(sec, "None. Target a mob and click \"Add target\", or /sw alert mob <npcID/target>.", y)
+  local empty = H.Note(sec, T("None. Target a mob and click \"Add target\", or /sw alert mob <npcID/target>."), y)
   local rows = {}
   for i = 1, MAX_LIST do
     local ry = y - (i - 1) * 24
     local fs = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetPoint("TOPLEFT", 18, ry - 4)
-    local b = H.Button(sec, "Remove", 300, ry, 80, function(self)
+    local b = H.Button(sec, T("Remove"), 300, ry, 80, function(self)
       local id = self and self.npcID
       if id then
         A.RemoveMob(id)
@@ -699,7 +705,7 @@ local function Build(sec, H)
         r.b:Hide()
       end
     end
-    more:SetText(#ids > MAX_LIST and ("+" .. (#ids - MAX_LIST) .. " more (/sw alert mob list)") or "")
+    more:SetText(#ids > MAX_LIST and string.format(T("+%d more (/sw alert mob list)"), #ids - MAX_LIST) or "")
   end
   if sec.HookScript then
     sec:HookScript("OnShow", Safe("alerts.list", refreshList))

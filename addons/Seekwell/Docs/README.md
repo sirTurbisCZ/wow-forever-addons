@@ -13,7 +13,7 @@ Downloads: [Releases](https://github.com/sirTurbisCZ/wow-forever-addons/releases
 
 ## Set up the hotkey
 
-**Game Menu > Options > Key Bindings > AddOns > Seekwell > "Show my target's drops"**. Pick any key. The key opens and closes the target panel. The settings window (Target section) shows the key you chose.
+Click **Set key** on the Target page of the settings (`/sw settings`): it opens the game's Key Bindings. Or go there yourself: **Game Menu > Options > Key Bindings > AddOns > Seekwell > "Show my target's drops"**. Pick any key. The key opens and closes the target panel. The Target page shows the key you chose. On your very first login Seekwell prints one line pointing here.
 
 ## Overview
 
@@ -59,7 +59,19 @@ Star items in the target panel. The **Wishlist** section of the window lists the
 ### Window and minimap button
 
 - **Left-click** the minimap button opens the browser. **Right-click** opens the settings. **Shift+left-click** opens the target panel (target drops). **Drag** moves the button around the minimap (the position is saved).
-- Window sections: **Target** (open the panel, the key you chose), **Wishlist**, **Learned** (how much is stored, *Clear learned data* with a confirmation), **Settings**.
+- Settings pages: **Target** (open the panel, the key you chose, **Set key**), **Learned** (how much is stored, *Clear learned data* with a confirmation), **Alerts**, **Data sources**, **Map**, **Sharing**, **Forever**, **Settings**. Browser pages: Search, Wishlist, Zone.
+
+### Language
+
+Seekwell is available in English and Czech. The default, `auto`, uses Czech when the game client is Czech or when the CzechForever addon is loaded (it ships fonts with the Czech letters), otherwise English. Change it with `/sw lang auto`, `/sw lang en` or `/sw lang cs`, or with the Language button on the Settings page (Basic); open windows switch at once. Item, mob, zone and dungeon names come from the game data and stay as they are; the problem report and the diagnostic commands (`/sw selftest`, `/sw probe`, `/sw perf`) are always English.
+
+## Settings page
+
+- **Basic** (on top): minimap button, "Drops from" lines on tooltips and how many, the wishlist line, owned items, alerts on/off.
+- **Advanced** (click the heading; closed by default, Seekwell remembers it): tooltip details, Classic estimates, quest items, learning from loot, sharing, nameplate alerts, the ForeverDB memory option, map spot grouping, debug output and the `/sw status` / `/sw probe` buttons.
+- **Data sources**: a check or a grey cross for Tnny's Mob Loot, forever-db data, Seekwell_Locations and ForeverDungeonJournal, what each gives and how to get it. The page only looks at what is installed and loads nothing.
+- Hover any checkbox or slider for a one-sentence explanation. None of them needs `/reload`.
+- Footer: the version, **Reset to defaults** (click, then click again within 3 seconds; settings only, learned data and wishlist stay) and **Report a problem** (a text with versions, data source states and settings to paste into a GitHub issue; it holds no personal data, wishlist or learned data).
 
 ## Commands
 
@@ -74,6 +86,7 @@ Star items in the target panel. The **Wishlist** section of the window lists the
 | `/sw reset` | Restore default settings (learned data and wishlist stay); prints "settings reset" |
 | `/sw reset learned` | Forget all learned loot data |
 | `/sw dev on` / `off` | Debug output (off by default) |
+| `/sw lang auto` / `en` / `cs` | The language of the windows and messages (see Language) |
 | `/sw help` | Command list |
 
 `/seekwell` works the same as `/sw`.
@@ -92,6 +105,8 @@ Stored in `SeekwellDB.settings`. The wishlist is in `SeekwellCharDB.wish`, one p
 | `learn` | true | Learn from your loot windows |
 | `share` | false | Share learned data with group / guild (see Sharing; `shareChannels` party / guild, `shareStats` counters in status) |
 | `dev` | false | Debug output |
+| `ui.advanced` | false | The Advanced group of the Settings page is open |
+| `map.cellYards` | 40 | Map spots of one mob closer than this many yards are merged into one pin with a number (Advanced) |
 | `panel` | centre right | Target panel position |
 
 ## Alerts
@@ -132,6 +147,8 @@ Content new in WoW Forever (items, mobs, dungeons that do not exist in Classic) 
 | Ring | cyan = a spot you learned yourself, thin dark = Classic spawn data, violet = dungeon entrance |
 | Number | several spots clustered into one (bigger pin) |
 
+The Map page of the settings shows the same pins as a legend (silver dot = mob spot, cyan rim = you learned it, violet portal = dungeon entrance, number = merged spots).
+
 About 20 px on the world map (scaled with the zoom), 16 px on the minimap, 11 px in the browser preview. Hover: bigger with a glow and the usual tooltip. Left click: waypoint; right click (world map): hide that mob.
 
 ## What has a location, and what has not
@@ -168,6 +185,8 @@ Positions come from two places: your own loot (and what group members share) and
 |---------|-------------|
 | No button at the minimap | `/sw minimap reset` |
 | "Tinny data not available" | Install or enable Tnny's Mob Loot. Learned data works without it |
-| The key does nothing | Set it under Key Bindings > AddOns > Seekwell |
+| The key does nothing | Click Set key on the Target page, or set it under Key Bindings > AddOns > Seekwell |
+| Something is wrong, you want to report it | Settings > Report a problem, copy the text (Ctrl+C) into a new issue at [Issues](https://github.com/sirTurbisCZ/wow-forever-addons/issues) |
+| Settings in a mess | Settings > Reset to defaults (or `/sw reset`); learned data and wishlist stay |
 | "The game hides this unit's identity" | Expected in some places (secret values). Nothing can be looked up there |
 | Errors | `/felog list` if Forever Error Log is installed |

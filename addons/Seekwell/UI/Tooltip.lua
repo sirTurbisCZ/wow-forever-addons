@@ -9,6 +9,7 @@ local Tip = {}
 Seekwell.Tooltip = Tip
 
 local PREFIX = "Seekwell:"
+local T = Seekwell.Lang.T
 local installed = false
 local busy = false
 local mode = nil -- "processor" or "hook"
@@ -111,9 +112,9 @@ function Tip.WishLine(itemID)
   end
   local have, want = W.Count_(itemID), W.Qty(itemID)
   if have >= want then
-    return { PREFIX .. " wishlist, done", 1, 0.82, 0 }
+    return { PREFIX .. " " .. T("wishlist, done"), 1, 0.82, 0 }
   end
-  return { string.format("%s wishlist %d/%d", PREFIX, have, want), 1, 0.82, 0 }
+  return { string.format("%s " .. T("wishlist %d/%d"), PREFIX, have, want), 1, 0.82, 0 }
 end
 
 local function OnItem(tooltip, data)

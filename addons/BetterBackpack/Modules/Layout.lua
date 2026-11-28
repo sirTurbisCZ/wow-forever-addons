@@ -45,18 +45,19 @@ local CATEGORY_ORDER = {
 
 local TRASH = "trash"
 
+-- English lane names (shown through Lang.T; the saved lane keys stay English)
 local CATEGORY_LABELS = {
-  trash = "Trash",
-  junk = "Junk",
-  consumable = "Consumables",
-  recipe = "Recipes",
-  reagent = "Materials",
-  gem = "Gems",
-  gear = "Gear",
-  quest = "Quest",
-  keys = "Keys",
-  container = "Bags",
-  other = "Other",
+  trash = BetterBackpack.Lang.N("Trash"),
+  junk = BetterBackpack.Lang.N("Junk"),
+  consumable = BetterBackpack.Lang.N("Consumables"),
+  recipe = BetterBackpack.Lang.N("Recipes"),
+  reagent = BetterBackpack.Lang.N("Materials"),
+  gem = BetterBackpack.Lang.N("Gems"),
+  gear = BetterBackpack.Lang.N("Gear"),
+  quest = BetterBackpack.Lang.N("Quest"),
+  keys = BetterBackpack.Lang.N("Keys"),
+  container = BetterBackpack.Lang.N("Bags"),
+  other = BetterBackpack.Lang.N("Other"),
 }
 
 Layout.CATEGORY_ORDER = CATEGORY_ORDER
@@ -79,9 +80,9 @@ function Layout.GetCategoryLabel(key)
     end
   end
   if key == TRASH then
-    return (CATEGORY_LABELS.trash or "Trash") .. "  |cffff6666(destroy)|r"
+    return BetterBackpack.Lang.T(CATEGORY_LABELS.trash or "Trash") .. BetterBackpack.Lang.T("  |cffff6666(destroy)|r")
   end
-  return CATEGORY_LABELS[key] or key
+  return BetterBackpack.Lang.T(CATEGORY_LABELS[key] or key)
 end
 
 local CLASS = {
@@ -798,7 +799,7 @@ function Layout.PlaceCursorInFreeSlot()
     end
   end
   if BetterBackpack.Print then
-    BetterBackpack.Print("no free bag slot for this item")
+    BetterBackpack.Print(BetterBackpack.Lang.T("no free bag slot for this item"))
   end
   return false
 end
@@ -816,7 +817,8 @@ local function EnsureFreeDrop()
   bg:SetColorTexture(1, 0.82, 0, 0.18)
   local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   fs:SetPoint("CENTER")
-  fs:SetText("+ drop in free slot")
+  fs:SetText(BetterBackpack.Lang.T("+ drop in free slot"))
+  b.label = fs
   local function go()
     Layout.PlaceCursorInFreeSlot()
   end
@@ -825,7 +827,7 @@ local function EnsureFreeDrop()
   b:SetScript("OnEnter", function(self)
     if GameTooltip then
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:SetText("Put the item in your hand into the first free bag slot", 1, 1, 1, 1, true)
+      GameTooltip:SetText(BetterBackpack.Lang.T("Put the item in your hand into the first free bag slot"), 1, 1, 1, 1, true)
       GameTooltip:Show()
     end
   end)
@@ -1514,6 +1516,11 @@ local function HeaderInvokeBulkTransfer(header, laneKey)
   return true
 end
 
+--- The Ctrl+Shift+right-click action as a function (the Sell button of the Junk header uses it).
+function Layout.LaneBulk(header, laneKey)
+  return HeaderInvokeBulkTransfer(header, laneKey)
+end
+
 local function HeaderShiftRmb(header, laneKey)
   if CursorHoldingItem() then
     return false
@@ -1642,6 +1649,9 @@ local function EnsureSection(key)
   local countFs = header:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   countFs:SetPoint("LEFT", title, "RIGHT", 4, 0)
   header.countFs = countFs
+  local hintFs = header:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hintFs:SetPoint("LEFT", countFs, "RIGHT", 8, 0)
+  header.hintFs = hintFs
   local dropHl = header:CreateTexture(nil, "BACKGROUND")
   dropHl:SetAllPoints()
   dropHl:SetColorTexture(1, 0.82, 0, 0.12)
@@ -1659,12 +1669,17 @@ local function EnsureSection(key)
     self.title:SetTextColor(1, 1, 1)
     local BT = Feat("BulkTransfer")
     local bulkLine = BT and BT.HeaderTooltipLine and BT.HeaderTooltipLine()
-    if bulkLine and GameTooltip then
+    if bulkLine and GameTooltip and key ~= TRASH then
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
       GameTooltip:ClearLines()
       GameTooltip:SetText(Layout.GetCategoryLabel(key), 1, 1, 1)
       GameTooltip:AddLine(" ", 1, 1, 1, 0)
       GameTooltip:AddLine(bulkLine, 0.2, 1, 0.4, true)
+      local HS = Feat("HeaderSell")
+      local buttonLine = HS and HS.HeaderLine and HS.HeaderLine(key)
+      if buttonLine then
+        GameTooltip:AddLine(buttonLine, 0.2, 1, 0.4, true)
+      end
       local SV = Feat("SellValue")
       local valueLine = SV and SV.LaneTooltipLine(key, Layout.ListLaneSlots(key))
       if valueLine then
@@ -1682,9 +1697,10 @@ local function EnsureSection(key)
       end
     elseif key == TRASH and GameTooltip then
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-      GameTooltip:SetText("Trash — destroys items")
-      GameTooltip:AddLine("Not the Junk lane (grey loot only sorts there).", 1, 0.82, 0, true)
-      GameTooltip:AddLine("Drop a white/grey stack here to destroy it and auto-destroy future loot.", 0.7, 0.7, 0.7, true)
+      local TL = BetterBackpack.L
+      GameTooltip:SetText(TL.TRASH_TIP_TITLE, 1, 0.3, 0.3)
+      GameTooltip:AddLine(TL.TRASH_TIP_BODY, 1, 0.82, 0, true)
+      GameTooltip:AddLine(TL.TRASH_TIP_SELL, 0.7, 0.7, 0.7, true)
       GameTooltip:Show()
     end
   end)
@@ -1701,12 +1717,21 @@ local function EnsureSection(key)
   end)
   sf.header = header
   sectionFrames[key] = sf
+  if key == "junk" then
+    local HS = Feat("HeaderSell")
+    if HS and HS.Attach then
+      HS.Attach(header)
+    end
+  end
   return sf
 end
 
-local function SetHeaderState(header, label, count, collapsed)
+local function SetHeaderState(header, label, count, collapsed, isEmpty)
   header.title:SetText(label)
   header.countFs:SetText(string.format("(%d)", count))
+  if header.hintFs then
+    header.hintFs:SetText(isEmpty and BetterBackpack.L.NO_ITEMS or "")
+  end
   local arrow = header.arrow
   pcall(function()
     if header.arrowAtlas then
@@ -1939,7 +1964,7 @@ local function DoLayout(occ, sig)
           if key == TRASH and not filtering then
             shownCount = #ghostIDs
           end
-          SetHeaderState(sf.header, Layout.GetCategoryLabel(key), shownCount, collapsed)
+          SetHeaderState(sf.header, Layout.GetCategoryLabel(key), shownCount, collapsed, #list == 0)
           y = y + HEADER_H + HEADER_PAD
           if not collapsed and #list > 0 then
             local col, row = 0, 0
@@ -2024,9 +2049,9 @@ local function DoLayout(occ, sig)
         local q = Feat("Search") and Feat("Search").GetQuery and Feat("Search").GetQuery() or ""
         local filt = Feat("Filter") and Feat("Filter").GetCategory and Feat("Filter").GetCategory()
         if (q and q ~= "") or filt then
-          emptyLabel:SetText("No matches")
+          emptyLabel:SetText(BetterBackpack.L.NO_MATCH)
         else
-          emptyLabel:SetText("Bags empty")
+          emptyLabel:SetText(BetterBackpack.Lang.T("Bags empty"))
         end
         emptyLabel:Show()
         y = math.max(y, 36)
@@ -2947,8 +2972,8 @@ local function EnsureBagShelvesTitleChrome(frame, close)
     gear:SetScript("OnEnter", function(self)
       if GameTooltip then
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Settings")
-        GameTooltip:AddLine("Lanes on/off, custom lanes, learned items.", 0.7, 0.7, 0.7, true)
+        GameTooltip:SetText(BetterBackpack.Lang.T("Settings"))
+        GameTooltip:AddLine(BetterBackpack.Lang.T("Lanes on/off, custom lanes, learned items."), 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
       end
     end)
@@ -2988,8 +3013,8 @@ local function EnsureBagShelvesTitleChrome(frame, close)
     tidy:SetScript("OnEnter", function(self)
       if GameTooltip then
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Tidy")
-        GameTooltip:AddLine("SortBags + stack merge. Out of combat only.", 0.7, 0.7, 0.7, true)
+        GameTooltip:SetText(BetterBackpack.Lang.T("Tidy"))
+        GameTooltip:AddLine(BetterBackpack.Lang.T("SortBags + stack merge. Out of combat only."), 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
       end
     end)
@@ -4056,6 +4081,16 @@ function Layout.ListLaneSlots(laneKey, unfiltered)
     return {}
   end
   return list
+end
+
+--- The language changed (#64): re-label cached texts and redraw the lane headers.
+function Layout.RelabelStatic()
+  if freeDrop and freeDrop.label then
+    freeDrop.label:SetText(BetterBackpack.Lang.T("+ drop in free slot"))
+  end
+  if Layout.IsShown() then
+    DoLayout()
+  end
 end
 
 function Layout.Relayout()

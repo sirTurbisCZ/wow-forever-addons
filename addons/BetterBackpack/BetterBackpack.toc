@@ -2,7 +2,7 @@
 ## Title: BetterBackpack
 ## Notes: Category-lane bags with combat-safe item use.
 ## Author: tuma
-## Version: 1.5.0
+## Version: 1.6.0
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
@@ -11,7 +11,9 @@
 ## DefaultState: enabled
 ## Category: Inventory
 
+Locale/Lang.lua
 Locale/enUS.lua
+Locale/csCZ.lua
 Config.lua
 Modules/SessionLog.lua
 Modules/Slots.lua
@@ -27,7 +29,9 @@ Modules/Pins.lua
 Modules/LayoutModes.lua
 Modules/Layout.lua
 Modules/BulkTransfer.lua
+Modules/HeaderSell.lua
 Modules/OpenClose.lua
 Modules/Tidy.lua
+Modules/SettingsFooter.lua
 Modules/Settings.lua
 Core.lua

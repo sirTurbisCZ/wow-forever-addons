@@ -12,7 +12,7 @@ local Config = Plateband.Config
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "0.8.2"
+Config.VERSION = "0.9.0"
 
 local function ProfileDefaults()
   return {
@@ -43,12 +43,16 @@ local function ProfileDefaults()
     -- 0.8.0: settings window. enemyBuffs off skips the dispellable-buff group.
     enemyBuffs = true,
     minimap = { show = true, angle = 230 },
+    -- 0.9.0 (#64): interface language, "auto" (Czech with a Czech client or CzechForever) | "en" | "cs".
+    language = "auto",
   }
 end
 
 local function Defaults()
   return {
     schemaVersion = CURRENT_SCHEMA,
+    -- 0.9.0: false only in a brand-new database; the first-run line sets it (an older database counts as welcomed).
+    welcomed = false,
     profile = ProfileDefaults(),
     errors = {},
     lastDiagnose = nil,
@@ -111,6 +115,9 @@ function Config.EnsureDB()
 
   local db = PlatebandDB
   local from = tonumber(db.schemaVersion) or 0
+  if db.welcomed == nil then
+    db.welcomed = true -- a database from before 0.9.0: not a first run
+  end
 
   if from < 1 then
     EnsureProfile(db)
@@ -338,7 +345,11 @@ function Config.EnsureDB()
 end
 
 function Config.Reset()
+  local welcomed = type(PlatebandDB) == "table" and PlatebandDB.welcomed
   PlatebandDB = Defaults()
+  if welcomed ~= nil then
+    PlatebandDB.welcomed = welcomed -- a reset does not bring the first-run line back
+  end
   return PlatebandDB
 end
 

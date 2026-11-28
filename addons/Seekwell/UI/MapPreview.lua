@@ -8,6 +8,7 @@
 Seekwell = Seekwell or {}
 local MP = {}
 Seekwell.MapPreview = MP
+local T = Seekwell.Lang.T
 
 local MAX_PINS = 250
 local GRID_X, GRID_Y = 8, 6
@@ -87,9 +88,9 @@ function Proto:Pin(i)
     if pt and GameTooltip then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:SetText(pt.label or "?")
-      local src = pt.src == "learned" and "learned (your loot / sightings)" or pt.src == "classic" and "bundled Classic data" or pt.src == "fdb" and "ForeverDB spawn data (approximate)" or pt.src == "entrance" and "dungeon entrance" or (pt.src or "known spot")
+      local src = pt.src == "learned" and T("learned (your loot / sightings)") or pt.src == "classic" and T("bundled Classic data") or pt.src == "fdb" and T("ForeverDB spawn data (approximate)") or pt.src == "entrance" and T("dungeon entrance") or (pt.src or T("known spot"))
       GameTooltip:AddLine(src, 0.7, 0.7, 0.7)
-      GameTooltip:AddLine(string.format("%.1f, %.1f \194\183 click: waypoint", (pt.x or 0) * 100, (pt.y or 0) * 100), 0.6, 0.8, 1)
+      GameTooltip:AddLine(string.format(T("%.1f, %.1f \194\183 click: waypoint"), (pt.x or 0) * 100, (pt.y or 0) * 100), 0.6, 0.8, 1)
       GameTooltip:Show()
     end
   end))
@@ -225,7 +226,7 @@ function Proto:Show(mapID, points)
     self.pins[i]:Hide()
   end
   self.hasArt, self.nPins, self.nTiles = art and true or false, np, nTiles
-  self.msg:SetText(art and "" or (self.mapID and "map art not available \226\128\148 grid view" or "no known zone"))
+  self.msg:SetText(art and "" or (self.mapID and T("map art not available \226\128\148 grid view") or T("no known zone")))
   self.msg:SetShown(not art)
   return self.hasArt
 end

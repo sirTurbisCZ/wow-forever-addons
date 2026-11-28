@@ -6,7 +6,7 @@ local Config = Seekwell.Config
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.6.1"
+Config.VERSION = "0.7.0"
 
 local function SettingsDefaults()
   return {
@@ -20,6 +20,8 @@ local function SettingsDefaults()
     shareChannels = { party = true, guild = true }, -- owned by Net/Share.lua: where sharing sends / listens
     shareStats = true, -- owned by Net/Share.lua: show the share counters in /sw status
     dev = false,
+    language = "auto", -- UI language: "auto" (Czech with a csCZ client or CzechForever) | "en" | "cs" (Locale/Lang.lua)
+    ui = { advanced = false }, -- owned by UI/SettingsPanel.lua: the Advanced group of Settings is collapsed until opened
     map = { enabled = true, minimap = true, minPct = 0, cellYards = 40, bundled = true }, -- owned by Map/*.lua (extend only this block)
     alerts = { enabled = true, wantedMob = true, wantedDrop = true, nameplates = false, sound = false,
       removeOnLoot = false, throttleSec = 60 }, -- owned by UI/Alerts.lua
@@ -60,7 +62,7 @@ local function LearnedDefaults()
 end
 
 local function Defaults()
-  return { schemaVersion = CURRENT_SCHEMA, settings = SettingsDefaults(), learned = LearnedDefaults() }
+  return { schemaVersion = CURRENT_SCHEMA, settings = SettingsDefaults(), learned = LearnedDefaults(), welcomed = false }
 end
 
 local function CharDefaults()

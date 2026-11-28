@@ -9,6 +9,7 @@
 
 Seekwell = Seekwell or {}
 local L = {}
+local T = Seekwell.Lang.T
 Seekwell.Locations = L
 
 local ADDON = "Seekwell_Locations"
@@ -222,15 +223,15 @@ L.Enabled = Enabled
 
 L.Status = Guard("status", function()
   local i = L.Info() or {}
-  local use = Enabled() and "on" or "off"
+  local use = Enabled() and T("on") or T("off")
   if not i.available then
-    return "Classic spawn data " .. use .. " · Seekwell_Locations not installed (pins from your loot only)"
+    return string.format(T("Classic spawn data %s · Seekwell_Locations not installed (pins from your loot only)"), use)
   end
   if not i.loaded then
-    local extra = i.failed and (" · load failed: " .. i.failed) or (state.waiting and " · waiting for combat to end" or " · loads when first needed")
-    return "Classic spawn data " .. use .. " · not loaded" .. extra
+    local extra = i.failed and (" · " .. string.format(T("load failed: %s"), tostring(i.failed))) or (state.waiting and (" · " .. T("waiting for combat to end")) or (" · " .. T("loads when first needed")))
+    return string.format(T("Classic spawn data %s · not loaded"), use) .. extra
   end
-  return string.format("Classic spawn data %s · %d mobs (original Classic spawns, approximate)", use, i.npcs or 0)
+  return string.format(T("Classic spawn data %s · %d mobs (original Classic spawns, approximate)"), use, i.npcs or 0)
 end)
 
 local function Print(...)
@@ -252,11 +253,11 @@ L.Slash = Guard("slash", function(rest)
     if map.bundled then
       L.Load()
     end
-    Print("Classic spawn data " .. cmd)
+    Print(string.format(T("Classic spawn data %s"), T(cmd)))
   elseif cmd == "" or cmd == "status" then
     Print((L.Status()))
   else
-    Print("usage: /sw locations on/off/status")
+    Print(T("usage: /sw locations on/off/status"))
   end
 end)
 

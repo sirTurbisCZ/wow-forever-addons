@@ -20,6 +20,8 @@ Wayfarer.Modules = Wayfarer.Modules or {}
 local Mod = {}
 Wayfarer.Modules.EasyFish = Mod
 
+local T = Wayfarer.Lang.T
+
 local OWNER_NAME = "WayfarerFishBinder"
 local CAST_BUTTON = "WayfarerFishCast"
 local LOOT_BUTTON = "WayfarerFishLoot"
@@ -199,7 +201,7 @@ end
 
 local function KeyText(key)
   if type(key) ~= "string" or key == "" then
-    return "not set"
+    return T("not set")
   end
   if GetBindingText then
     local ok, t = pcall(GetBindingText, key)
@@ -668,7 +670,7 @@ function Mod.SetKey(key)
   else
     local norm = Mod.NormalizeKey(key)
     if not norm then
-      return nil, "not a usable key: " .. tostring(key)
+      return nil, string.format(T("not a usable key: %s"), tostring(key))
     end
     cfg.key = norm
   end
@@ -708,44 +710,49 @@ function Mod.Status()
   return table.concat(parts, " ")
 end
 
-local HELP = {
-  "/wf fish on/off - switch one-key fishing",
-  "/wf fish key - show the fishing key; /wf fish key <KEY> - set it (e.g. F, ALT-F, BUTTON4)",
-  "/wf fish clear - remove the key (the override is released)",
-  "/wf fish status - state of the module",
-}
+--- A chat line plus " (<note>)" when a binding change waits for the end of combat.
+local function WithNote(line, note)
+  if note then
+    return string.format(note, line)
+  end
+  return line
+end
 
 function Mod.Slash(rest)
   rest = (rest or ""):match("^%s*(.-)%s*$") or ""
   local cmd, arg = rest:match("^(%S+)%s*(.*)$")
   cmd = (cmd or ""):lower()
   if cmd == "" or cmd == "help" or cmd == "?" then
-    for _, line in ipairs(HELP) do
-      Print(line)
-    end
+    Print(T("/wf fish on/off - switch one-key fishing"))
+    Print(T("/wf fish key - show the fishing key; /wf fish key <KEY> - set it (e.g. F, ALT-F, BUTTON4)"))
+    Print(T("/wf fish clear - remove the key (the override is released)"))
+    Print(T("/wf fish status - state of the module"))
   elseif cmd == "on" or cmd == "off" then
     Mod.SetEnabled(cmd == "on")
-    Print("fishing: " .. (cmd == "on" and "on" or "off") .. (pending and " (applied after combat)" or ""))
+    Print(WithNote(cmd == "on" and T("fishing: on") or T("fishing: off"), pending and T("%s (applied after combat)") or nil))
   elseif cmd == "key" then
     if arg == nil or arg == "" then
-      Print("fishing key: " .. KeyText(Cfg().key))
+      Print(string.format(T("fishing key: %s"), KeyText(Cfg().key)))
     else
       local key, why = Mod.SetKey(arg)
       if key then
         local bound = BoundTo(key)
-        Print("fishing key: " .. KeyText(key) .. (pending and " (applied after combat)" or "")
-          .. (bound ~= "" and (" - overrides your binding '" .. bound .. "' while fishing is on") or ""))
+        local line = WithNote(string.format(T("fishing key: %s"), KeyText(key)), pending and T("%s (applied after combat)") or nil)
+        if bound ~= "" then
+          line = string.format(T("%s - overrides your binding '%s' while fishing is on"), line, bound)
+        end
+        Print(line)
       else
         Print(why)
       end
     end
   elseif cmd == "clear" then
     Mod.SetKey(nil)
-    Print("fishing key cleared" .. (pending and " (released after combat)" or ""))
+    Print(WithNote(T("fishing key cleared"), pending and T("%s (released after combat)") or nil))
   elseif cmd == "status" then
     Print("fishing: " .. Mod.Status())
   else
-    Print("usage: /wf fish on/off/key [KEY]/clear/status")
+    Print(T("usage: /wf fish on/off/key [KEY]/clear/status"))
   end
 end
 
@@ -804,18 +811,20 @@ end
 
 function Mod.BuildSettings(sec, H)
   local y = 0
-  H.Heading(sec, "One-key fishing", y)
+  H.Heading(sec, T("One-key fishing"), y)
   y = y - 30
-  H.Check(sec, "Fish with one key", y, function()
+  H.Check(sec, T("Fish with one key"), y, function()
     return Cfg().enabled
   end, function(on)
     Mod.SetEnabled(on)
-  end)
+  end, T("Turn one-key fishing on or off; nothing is bound until you choose a key."))
   y = y - 32
 
   local label = sec:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   label:SetPoint("TOPLEFT", 18, y)
-  label:SetText("Fishing key")
+  H.Bind(function(s)
+    label:SetText(s)
+  end, T("Fishing key"))
   local btn = CreateFrame("Button", nil, sec, "UIPanelButtonTemplate")
   btn:SetSize(150, 22)
   btn:SetPoint("TOPLEFT", 110, y + 4)
@@ -823,26 +832,30 @@ function Mod.BuildSettings(sec, H)
   local clear = CreateFrame("Button", nil, sec, "UIPanelButtonTemplate")
   clear:SetSize(70, 22)
   clear:SetPoint("LEFT", btn, "RIGHT", 8, 0)
-  clear:SetText("Clear")
+  H.Bind(function(s)
+    clear:SetText(s)
+  end, T("Clear"))
+  H.Tip(btn, T("Click, then press the key (or a middle or side mouse button) you want to fish with."))
+  H.Tip(clear, T("Remove the fishing key; nothing is bound afterwards."))
   y = y - 26
   local keyNote = H.Note(sec, "", y)
   keyNote:SetTextColor(0.85, 0.7, 0.3)
 
   local capturing = false
   local function Show()
-    btn:SetText(capturing and "Press a key..." or KeyText(Cfg().key))
+    btn:SetText(capturing and T("Press a key...") or KeyText(Cfg().key))
     clear:SetEnabled(Cfg().key ~= nil and not capturing)
     local key = Cfg().key
     local text = ""
     if capturing then
-      text = "Press a key or a middle / side mouse button. Escape or a left / right click cancels."
+      text = T("Press a key or a middle / side mouse button. Escape or a left / right click cancels.")
     elseif key then
       local bound = BoundTo(key)
       if bound ~= "" then
-        text = "This key is also bound to " .. bound .. ". Wayfarer overrides it while fishing is on; your own binding is not changed."
+        text = string.format(T("This key is also bound to %s. Wayfarer overrides it while fishing is on; your own binding is not changed."), bound)
       end
       if pending then
-        text = (text ~= "" and (text .. " ") or "") .. "The change is applied after combat."
+        text = (text ~= "" and (text .. " ") or "") .. T("The change is applied after combat.")
       end
     end
     keyNote:SetText(text)
@@ -882,7 +895,7 @@ function Mod.BuildSettings(sec, H)
         return
       end
       if InCombat() then
-        Print("leave combat to pick a fishing key")
+        Print(T("leave combat to pick a fishing key"))
         return
       end
       capturing = true
@@ -919,31 +932,31 @@ function Mod.BuildSettings(sec, H)
   Show()
   y = y - 30
 
-  H.Check(sec, "Only while a fishing pole is equipped", y, function()
+  H.Check(sec, T("Only while a fishing pole is equipped"), y, function()
     return Cfg().poleOnly ~= false
   end, function(on)
     Cfg().poleOnly = on
     Mod.Apply()
-  end)
+  end, T("Take the fishing key only while a fishing pole is equipped, so it does not block the key at other times."))
   y = y - 28
-  H.Check(sec, "Reach the bobber with the key (interact range while fishing)", y, function()
+  H.Check(sec, T("Reach the bobber with the key (interact range while fishing)"), y, function()
     return Cfg().reach ~= false
   end, function(on)
     Cfg().reach = on
-  end)
+  end, T("Raise the interact range so the key reaches the bobber while a cast runs; it is put back when the cast ends."))
   y = y - 28
-  H.Check(sec, "Louder splash (sound effects at full volume while fishing)", y, function()
+  H.Check(sec, T("Louder splash (sound effects at full volume while fishing)"), y, function()
     return Cfg().loud and true or false
   end, function(on)
     Cfg().loud = on
-  end)
+  end, T("Play sound effects at full volume while a cast runs so you hear the splash; the old volume is restored afterwards."))
   y = y - 34
-  H.Note(sec, "Press the key to cast. When you see or hear the splash, press it again to reel in; with Auto Loot off, the next press takes the loot. One press is always one action: Wayfarer never hooks the fish for you. Changed sound and interact settings are put back when the cast ends.", y)
+  H.Note(sec, T("Press the key to cast. When you see or hear the splash, press it again to reel in; with Auto Loot off, the next press takes the loot. One press is always one action: Wayfarer never hooks the fish for you. Changed sound and interact settings are put back when the cast ends."), y)
   y = y - 56
   local skNote = H.Note(sec, "", y)
   skNote:SetTextColor(1, 0.55, 0.2)
   H.Register(function()
-    skNote:SetText(Mod.SKToolsActive() and "Another addon with its own one-key fishing is active. Both would take a fishing key and may conflict; turn the other one off to use this one." or "")
+    skNote:SetText(Mod.SKToolsActive() and T("Another addon with its own one-key fishing is active. Both would take a fishing key and may conflict; turn the other one off to use this one.") or "")
   end)
   y = y - 30
   return -y + 40

@@ -1,7 +1,25 @@
 --[[ BetterBackpack — English (default) strings ]]
 
 BetterBackpack = BetterBackpack or {}
-BetterBackpack.L = BetterBackpack.L or {}
+
+-- English texts live in `raw`; BetterBackpack.L is a thin proxy that returns them through Lang.T at read time, so
+-- every L.X shows Czech when Czech is active (#64). Call sites stay `L.X`; the Czech texts are in Locale/csCZ.lua.
+local raw = {}
+local T = BetterBackpack.Lang.T
+BetterBackpack.L = setmetatable({}, {
+  __index = function(_, k)
+    local v = raw[k]
+    if type(v) == "table" then
+      local out = {}
+      for i = 1, #v do
+        out[i] = T(v[i])
+      end
+      return out
+    end
+    return T(v)
+  end,
+  __newindex = raw,
+})
 
 local L = BetterBackpack.L
 
@@ -26,6 +44,7 @@ L.HELP_LINES = {
   "/bb dump — status + errors + actionTrace tail",
   "/bb bagkey — B-key hook + onBagKey trace (diagnose)",
   "/bb safe — safe mode (release to Blizzard)",
+  "/bb lang auto/en/cs — interface language (auto = Czech with a Czech client or CzechForever)",
   "/bb reset — reset settings + this character (other characters kept); /bb reset all — everything",
   "/bb selftest — CS-RMB wiring card (still need 1× manual combat RMB)",
   "/bb bags — reagent/free-space probe (no secret print)",
@@ -46,3 +65,24 @@ L.SORT_BUSY = "sort already running…"
 L.SORT_START = "tidying…"
 L.SORT_DONE = "tidy done"
 L.SELFTEST_HINT = "selftest PASS — still need 1× manual combat RMB potion = CS-RMB evidence"
+
+-- 1.6.0 (#60)
+L.WELCOME = "First time with BetterBackpack? Settings: /bb settings or the gear button on the bag."
+L.NO_ITEMS = "No items"
+L.NO_MATCH = "Nothing matches"
+L.SELL_BUTTON = "Sell"
+L.SELL_TIP_TITLE = "Sell Junk"
+L.SELL_TIP_BODY = "Sells everything in the Junk lane to this vendor. Same as Ctrl+Shift+right-click on the lane header."
+L.SELL_TIP_EMPTY = "Nothing to sell right now."
+L.SELL_HEADER_LINE = "Or click the Sell button on this header."
+L.TRASH_TIP_TITLE = "Trash: items dropped here are destroyed"
+L.TRASH_TIP_BODY = "Destroying cannot be undone, and future loot of the same item is destroyed too."
+L.TRASH_TIP_SELL = "To sell items instead, use the Junk lane."
+L.REPORT_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+L.RESET_BUTTON = "Reset to defaults"
+L.RESET_CONFIRM = "Really reset?"
+L.RESET_TIP = "Puts all settings, lane rules and custom lanes of this character back to the defaults. Other characters are kept."
+L.RESET_COMBAT = "reset: not in combat"
+L.REPORT_BUTTON = "Report a problem"
+L.REPORT_TIP = "Opens a text you can copy and paste into a bug report."
+L.REPORT_TITLE = "BetterBackpack - report a problem"

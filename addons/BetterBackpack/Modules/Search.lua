@@ -174,7 +174,7 @@ local function CreateFlat(main)
   e:SetTextInsets(6, 6, 0, 0)
   local ph = e:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   ph:SetPoint("LEFT", 6, 0)
-  ph:SetText(SEARCH or "Search")
+  ph:SetText(SEARCH and BetterBackpack.Lang.T(SEARCH) or BetterBackpack.Lang.T("Search"))
   local function SyncPh()
     ph:SetShown((e:GetText() or "") == "" and not e:HasFocus())
   end

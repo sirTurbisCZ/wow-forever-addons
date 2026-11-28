@@ -9,6 +9,7 @@
 Seekwell = Seekwell or {}
 local Share = {}
 Seekwell.Share = Share
+local T = Seekwell.Lang.T
 
 local PREFIX = "SWKL"
 local VERSION_TAG = "v1"
@@ -617,7 +618,7 @@ local function Players(e)
 end
 
 local function Label(n)
-  return "shared (" .. n .. (n == 1 and " player)" or " players)")
+  return string.format(n == 1 and T("shared (%d player)") or T("shared (%d players)"), n)
 end
 Share.Label = Label
 
@@ -719,13 +720,13 @@ function Share.Apply(on, quiet)
   if s.share and not ok then
     s.share = false
     if not quiet then
-      Print("sharing is not available in this client (no addon messages).")
+      Print(T("sharing is not available in this client (no addon messages)."))
     end
     return false
   end
   if not quiet and was ~= s.share then
-    Print(s.share and "sharing ON: your npc ids, kill counts and item drop counts go to your group / guild (nothing about you)."
-      or "sharing OFF: nothing is sent or received.")
+    Print(s.share and T("sharing ON: your npc ids, kill counts and item drop counts go to your group / guild (nothing about you).")
+      or T("sharing OFF: nothing is sent or received."))
   end
   if Seekwell.Window and Seekwell.Window.Refresh then
     pcall(Seekwell.Window.Refresh)
@@ -736,14 +737,14 @@ end
 function Share.StatusText()
   local st = Share.Stats()
   if not Share.Available() then
-    return "unavailable (no addon messages)"
+    return T("unavailable (no addon messages)")
   end
   local c = Channels()
   if Settings().shareStats == false then
-    return Enabled() and "on" or "off"
+    return Enabled() and T("on") or T("off")
   end
-  return string.format("%s · party %s · guild %s · sent %d · received %d · rejected %d · shared npc %d",
-    Enabled() and "on" or "off", c.party and "on" or "off", c.guild and "on" or "off", st.sent, st.received,
+  return string.format(T("%s · party %s · guild %s · sent %d · received %d · rejected %d · shared npc %d"),
+    Enabled() and T("on") or T("off"), c.party and T("on") or T("off"), c.guild and T("on") or T("off"), st.sent, st.received,
     st.rejected, st.npcs)
 end
 
@@ -765,31 +766,31 @@ function Share.RegisterWindowSection()
     label = "Sharing",
     build = function(sec, H)
       local y = 0
-      H.Heading(sec, "Sharing", y)
+      H.Heading(sec, T("Sharing"), y)
       y = y - 30
-      H.Note(sec, "Off by default. When on, after each loot window Seekwell sends your learned totals for that mob to your party / raid and / or guild: the npc id, your kill count, and item ids with how often they dropped. Nothing about you (no names, positions, zones or character data). Nothing is sent in combat or inside instances, at most one message every 3 s.", y)
+      H.Note(sec, T("Off by default. When on, after each loot window Seekwell sends your learned totals for that mob to your party / raid and / or guild: the npc id, your kill count, and item ids with how often they dropped. Nothing about you (no names, positions, zones or character data). Nothing is sent in combat or inside instances, at most one message every 3 s."), y)
       y = y - 62
-      H.Note(sec, "Received data from other Seekwell users is kept apart from your own, shown as \"shared (N players)\" below Forever and your learned data, and only once it covers 5 kills.", y)
+      H.Note(sec, T("Received data from other Seekwell users is kept apart from your own, shown as \"shared (N players)\" below Forever and your learned data, and only once it covers 5 kills."), y)
       y = y - 40
       local statsText
-      H.Check(sec, "Share learned data with group / guild", y, function()
+      H.Check(sec, T("Share learned data with group / guild"), y, function()
         if statsText then
           local st = Share.Stats()
-          statsText:SetText(string.format("Sent %d · received %d · rejected %d · shared npc %d%s", st.sent,
-            st.received, st.rejected, st.npcs, Share.Available() and "" or " · unavailable in this client"))
+          statsText:SetText(string.format(T("Sent %d · received %d · rejected %d · shared npc %d%s"), st.sent,
+            st.received, st.rejected, st.npcs, Share.Available() and "" or (" · " .. T("unavailable in this client"))))
         end
         return Enabled()
       end, function(on)
         Share.Apply(on)
       end)
       y = y - 28
-      H.Check(sec, "Party / raid", y, function()
+      H.Check(sec, T("Party / raid"), y, function()
         return Channels().party
       end, function(on)
         Channels().party = on
       end)
       y = y - 28
-      H.Check(sec, "Guild", y, function()
+      H.Check(sec, T("Guild"), y, function()
         return Channels().guild
       end, function(on)
         Channels().guild = on
@@ -797,9 +798,9 @@ function Share.RegisterWindowSection()
       y = y - 32
       statsText = H.Note(sec, "", y)
       y = y - 24
-      H.Button(sec, "Clear shared data", 16, y, 160, function()
+      H.Button(sec, T("Clear shared data"), 16, y, 160, function()
         Share.Clear()
-        Print("shared data cleared.")
+        Print(T("shared data cleared."))
         if Seekwell.Window.Refresh then
           Seekwell.Window.Refresh()
         end
@@ -838,11 +839,11 @@ function Share.Wire()
         Share.Apply(rest == "on")
       elseif rest == "clear" then
         Share.Clear()
-        Print("shared data cleared.")
+        Print(T("shared data cleared."))
       elseif rest == "status" or rest == "" then
-        Print("share: " .. Share.StatusText())
+        Print(string.format(T("share: %s"), Share.StatusText()))
       else
-        Print("usage: /sw share on/off/status/clear")
+        Print(T("usage: /sw share on/off/status/clear"))
       end
     end)
   end

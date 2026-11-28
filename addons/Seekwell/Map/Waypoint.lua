@@ -27,9 +27,9 @@ function W.Set(mapID, x, y, label)
   end
   local where = string.format("%.1f, %.1f", x * 100, y * 100)
   if blizz or tom then
-    Seekwell.Print(string.format("waypoint: %s (%s)", tostring(label or "?"), where))
+    Seekwell.Print(string.format(Seekwell.Lang.T("waypoint: %s (%s)"), tostring(label or "?"), where))
     return (blizz and tom) and "both" or (blizz and "blizzard" or "tomtom")
   end
-  Seekwell.Print(string.format("%s: %s (map %d)", tostring(label or "?"), where, mapID))
+  Seekwell.Print(string.format(Seekwell.Lang.T("%s: %s (map %d)"), tostring(label or "?"), where, mapID))
   return "print"
 end

@@ -1,5 +1,14 @@
 # Wayfarer changelog
 
+## Release 0.4.0 — pick your own procs, tooltips, footer (#61)
+
+- **Procs: "Buffs I can see now"** (Settings > Procs): one row per buff you have right now (icon, name, checkbox **Show as proc**). Tick a buff and its icon is shown while the buff is on you, in and out of combat (saved; the combat container follows the id from then on, changes made in combat are applied when it ends). Untick to remove it. Your class's built-in procs are shown ticked and locked; ticked buffs that are not on you at the moment stay listed so you can remove them. The list is read out of combat only (in combat it says so and keeps the last list); it refreshes when the section is shown and when your buffs change. Works for every class, also those without built-in procs. `/wf proc add <spellId>` and `/wf proc ids` use the same storage (`procHUD.learnedIds`, plus the new `procHUD.userIds` for the ticks that can be removed again).
+- **Tooltips:** every checkbox, slider and colour swatch in the settings window has a one-sentence tooltip. None of the settings needs a `/reload`.
+- **Footer:** the settings window shows `Wayfarer vX.Y.Z`, a **Reset to defaults** button (two clicks: the first turns it into "Really reset?" for 3 seconds) and **Report a problem**, which opens a copyable text with the issues link, addon and client versions, locale, class, the versions of the other forever addons that are loaded and your settings as `key=value` lines (no names or other personal data).
+- **First run:** the very first login prints one extra line pointing to the minimap button, `/wf` and the Procs list (`WayfarerDB.welcomed`, never again, also not after a reset).
+- **Czech translation (#64):** the whole interface (settings window, tooltips, footer, chat lines, help and usage lines, minimap tooltip) is available in Czech. New `language` setting (`auto` | `en` | `cs`, default `auto`: Czech for a `csCZ` client or when CzechForever is loaded), `/wf lang auto/en/cs` and a **Language** button in Settings > General; open windows update at once. Texts live in `Locale/csCZ.lua`, looked up through `Wayfarer.Lang.T`; English stays the fallback for anything without an entry. Debug and status output and the problem report stay English. Reset to defaults keeps the chosen language.
+- `/wf reset` and the Reset button share one code path (`Wayfarer.ResetAll`); the container id list is rebuilt from the saved ids on every Apply and is only pushed to the game when it changed.
+
 ## Release 0.3.2 — help text and small fixes (#54)
 
 - Help and usage lines use a slash instead of a pipe between words: the client reads `|r`, `|t`, `|n`, `|k` and similar as escape codes and swallowed part of the text (for example `on|off|reset`).

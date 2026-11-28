@@ -19,6 +19,10 @@ local function EnsureDB()
   return Config.EnsureDB()
 end
 
+local function T(text)
+  return Plateband.Lang.T(text)
+end
+
 local function Print(...)
   local parts = {}
   for i = 1, select("#", ...) do
@@ -142,7 +146,7 @@ local function DumpRing()
     tostring(Config.VERSION),
     tostring(nLines)
   ))
-  Print(L.LOG_HINT or "diagnostics are in SavedVariables after /reload")
+  Print(T(L.LOG_HINT or "diagnostics are in SavedVariables after /reload"))
   if db.lastDiagnose and db.lastDiagnose.card then
     print("|cffaaaaaa" .. tostring(db.lastDiagnose.card) .. "|r")
   elseif db.lastDiag and db.lastDiag.card then
@@ -192,8 +196,39 @@ local function DumpRing()
   end
 end
 
-local bootFrame = CreateFrame("Frame")
+--- /pb reset and the settings window's "Reset to defaults": defaults back, module, minimap button and window follow.
+function Plateband.ResetToDefaults()
+  Config.Reset()
+  if SessionLog and SessionLog.Append then
+    pcall(SessionLog.Append, "CONFIG_RESET")
+  end
+  ApplyModuleState()
+  if Settings and Settings.ApplyMinimap then
+    pcall(Settings.ApplyMinimap) -- the button follows the default (shown, default angle)
+  end
+  if Settings and Settings.Refresh then
+    pcall(Settings.Refresh)
+  end
+  Print(T(L.CONFIG_RESET or "settings reset"))
+end
+
 local loadAnnounced = false
+
+--- Login line, plus once in the life of the database a pointer to the settings.
+local function AnnounceLoaded()
+  if loadAnnounced then
+    return
+  end
+  loadAnnounced = true
+  Print(string.format(T(L.LOADED or "v%s · /pb"), tostring(Config.VERSION)))
+  local db = EnsureDB()
+  if db.welcomed == false then
+    db.welcomed = true
+    Print(T(L.WELCOME or "First time with Plateband? Settings: the minimap button or /pb."))
+  end
+end
+
+local bootFrame = CreateFrame("Frame")
 bootFrame:RegisterEvent("ADDON_LOADED")
 bootFrame:RegisterEvent("PLAYER_LOGIN")
 bootFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -224,10 +259,7 @@ bootFrame:SetScript("OnEvent", function(_, event, name)
       end
       -- /reload does not fire PLAYER_LOGIN — must restart plate hooks here.
       ApplyModuleState()
-      if not loadAnnounced then
-        loadAnnounced = true
-        Print(string.format(L.LOADED or "v%s · /pb", tostring(Config.VERSION)))
-      end
+      AnnounceLoaded()
     end
   elseif event == "PLAYER_LOGIN" then
     EnsureDB()
@@ -243,10 +275,7 @@ bootFrame:SetScript("OnEvent", function(_, event, name)
       end)
     end
     ApplyModuleState()
-    if not loadAnnounced then
-      loadAnnounced = true
-      Print(string.format(L.LOADED or "v%s · /pb", tostring(Config.VERSION)))
-    end
+    AnnounceLoaded()
   elseif event == "PLAYER_ENTERING_WORLD" then
     if SessionLog and SessionLog.EnsureChatTruthCurrent then
       SafeCall("session:chat_truth_pew", function()
@@ -287,7 +316,7 @@ SlashCmdList.PLATEBAND = function(msg)
     if Settings and Settings.SetMinimapShown then
       SafeCall("minimap:set", Settings.SetMinimapShown, on)
     end
-    Print(on and "minimap button shown" or "minimap button hidden")
+    Print(on and T("minimap button shown") or T("minimap button hidden"))
     return
   end
 
@@ -295,7 +324,7 @@ SlashCmdList.PLATEBAND = function(msg)
     local lines = L.HELP_LINES
     if type(lines) == "table" then
       for i = 1, #lines do
-        Print(lines[i])
+        Print(T(lines[i]))
       end
     end
     local nLines = db.sessionLog and db.sessionLog.lines and #db.sessionLog.lines or 0
@@ -308,7 +337,7 @@ SlashCmdList.PLATEBAND = function(msg)
       tostring(Config.VERSION),
       tostring(nLines)
     ))
-    Print(L.LOG_HINT or "send Plateband.lua after /reload")
+    Print(T(L.LOG_HINT or "send Plateband.lua after /reload"))
     return
   end
 
@@ -316,38 +345,26 @@ SlashCmdList.PLATEBAND = function(msg)
     p.enabled = true
     p.safeMode = false
     ApplyModuleState()
-    Print(L.ENABLED or "band on")
+    Print(T(L.ENABLED or "band on"))
     return
   end
 
   if cmd == "off" then
     p.enabled = false
     ApplyModuleState()
-    Print(L.DISABLED or "band off")
+    Print(T(L.DISABLED or "band off"))
     return
   end
 
   if cmd == "safe" then
     p.safeMode = true
     ApplyModuleState()
-    Print(L.SAFE_ON or "safe mode — band cleared; /pb on to resume")
+    Print(T(L.SAFE_ON or "safe mode — band cleared; /pb on to resume"))
     return
   end
 
   if cmd == "reset" then
-    Config.Reset()
-    if SessionLog and SessionLog.BeginSession then
-      -- force new session after reset
-      pcall(function()
-        -- BeginSession is idempotent per load; append a reset marker
-        SessionLog.Append("CONFIG_RESET")
-      end)
-    end
-    ApplyModuleState()
-    if Settings and Settings.ApplyMinimap then
-      pcall(Settings.ApplyMinimap) -- the button follows the default (shown, default angle)
-    end
-    Print(L.CONFIG_RESET or "settings reset")
+    Plateband.ResetToDefaults()
     return
   end
 
@@ -356,7 +373,7 @@ SlashCmdList.PLATEBAND = function(msg)
     if a == "on" or a == "1" then
       if Plates and Plates.SetWatch then
         local card = SafeCall("watch:on", Plates.SetWatch, true)
-        Print(string.format(L.WATCH_ON or "watch on — card every %ss", tostring(p.watchInterval or 2)))
+        Print(string.format(T(L.WATCH_ON or "watch on — card every %ss"), tostring(p.watchInterval or 2)))
         if card then
           print("|cff7ec8e3" .. card .. "|r")
         end
@@ -365,9 +382,9 @@ SlashCmdList.PLATEBAND = function(msg)
       if Plates and Plates.SetWatch then
         SafeCall("watch:off", Plates.SetWatch, false)
       end
-      Print(L.WATCH_OFF or "watch off")
+      Print(T(L.WATCH_OFF or "watch off"))
     else
-      Print("usage: /pb watch on/off  (currently " .. tostring(p.watchOn) .. ")")
+      Print(string.format(T("usage: /pb watch on/off  (currently %s)"), tostring(p.watchOn)))
     end
     return
   end
@@ -387,15 +404,15 @@ SlashCmdList.PLATEBAND = function(msg)
       if Plates and Plates.SetAuraContainer then
         SafeCall("ac:on", Plates.SetAuraContainer, true)
       end
-      Print(L.AC_ON or "AuraContainer row on (experimental)")
+      Print(T(L.AC_ON or "AuraContainer row on (experimental)"))
     elseif a == "off" or a == "0" then
       p.useAuraContainer = false
       if Plates and Plates.SetAuraContainer then
         SafeCall("ac:off", Plates.SetAuraContainer, false)
       end
-      Print(L.AC_OFF or "AuraContainer row off - legacy row")
+      Print(T(L.AC_OFF or "AuraContainer row off - legacy row"))
     elseif a ~= "status" and a ~= "" then
-      Print(L.AC_USAGE or "usage: /pb ac on/off/status")
+      Print(T(L.AC_USAGE or "usage: /pb ac on/off/status"))
       return
     end
     local lines = Plates and Plates.AuraContainerStatus and SafeCall("ac:status", Plates.AuraContainerStatus)
@@ -412,20 +429,34 @@ SlashCmdList.PLATEBAND = function(msg)
     if a == "on" or a == "1" then
       p.silentTrace = true
       p.autoDiag = true
-      Print(L.DEV_ON or "dev telemetry on")
+      Print(T(L.DEV_ON or "dev telemetry on"))
     elseif a == "off" or a == "0" then
       p.silentTrace = false
       p.autoDiag = false
-      Print(L.DEV_OFF or "dev telemetry off")
+      Print(T(L.DEV_OFF or "dev telemetry off"))
     else
-      Print(string.format(L.DEV_USAGE or "usage: /pb dev on/off  (currently %s)", p.silentTrace and "on" or "off"))
+      Print(string.format(T(L.DEV_USAGE or "usage: /pb dev on/off  (currently %s)"), p.silentTrace and "on" or "off"))
+    end
+    return
+  end
+
+  if cmd == "lang" then
+    local a = (rest or ""):lower()
+    local Lang = Plateband.Lang
+    if Lang.Set(a) then
+      if Settings and Settings.Relabel then
+        pcall(Settings.Relabel)
+      end
+      Print(string.format(T(L.LANG_SET or "language: %s"), Lang.ModeName(a)))
+    else
+      Print(string.format(T(L.LANG_USAGE or "usage: /pb lang auto/en/cs  (currently %s)"), Lang.Mode()))
     end
     return
   end
 
   if cmd == "selftest" then
     if not SelfTest or not SelfTest.Run then
-      Print("SelfTest module missing")
+      Print(T("SelfTest module missing"))
       return
     end
     local pass, fail = SafeCall("selftest", SelfTest.Run)
@@ -437,7 +468,7 @@ SlashCmdList.PLATEBAND = function(msg)
 
   if cmd == "diagnose" or cmd == "diag" then
     if not Plates or not Plates.Diagnose then
-      Print("plates module missing")
+      Print(T("plates module missing"))
       return
     end
     local card = SafeCall("diagnose", Plates.Diagnose)
@@ -461,14 +492,14 @@ SlashCmdList.PLATEBAND = function(msg)
   if cmd == "size" then
     local n = tonumber(rest)
     if not n or n < 12 or n > 32 then
-      Print(L.SIZE_BAD or "usage: /pb size <12-32>")
+      Print(T(L.SIZE_BAD or "usage: /pb size <12-32>"))
       return
     end
     p.iconSize = math.floor(n + 0.5)
     if Plates and Plates.Refresh then
       SafeCall("size:refresh", Plates.Refresh)
     end
-    Print(string.format(L.SIZE_SET or "icon size hint: %d", p.iconSize))
+    Print(string.format(T(L.SIZE_SET or "icon size hint: %d"), p.iconSize))
     return
   end
 
@@ -479,23 +510,23 @@ SlashCmdList.PLATEBAND = function(msg)
       if Plates and Plates.Refresh then
         SafeCall("merge:on", Plates.Refresh)
       end
-      Print(L.MERGE_ON or "merge on — foreign DoTs beside native DebuffList (enemy plates)")
+      Print(T(L.MERGE_ON or "merge on — foreign DoTs beside native DebuffList (enemy plates)"))
     elseif a == "off" or a == "0" then
       p.mergeMissing = false
       if Plates and Plates.Refresh then
         SafeCall("merge:off", Plates.Refresh)
       end
-      Print(L.MERGE_OFF or "merge off — native DebuffList only")
+      Print(T(L.MERGE_OFF or "merge off — native DebuffList only"))
     else
       Print(string.format(
-        L.MERGE_USAGE or "usage: /pb merge on/off  (currently %s)",
+        T(L.MERGE_USAGE or "usage: /pb merge on/off  (currently %s)"),
         p.mergeMissing and "on" or "off"
       ))
     end
     return
   end
 
-  Print(L.UNKNOWN_CMD or "unknown command — /pb help")
+  Print(T(L.UNKNOWN_CMD or "unknown command — /pb help"))
 end
 
 Plateband.ApplyModuleState = ApplyModuleState

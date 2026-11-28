@@ -6,6 +6,9 @@
 
 Seekwell = Seekwell or {}
 local IV = {}
+local T = Seekwell.Lang.T
+local SRC_LABEL = { learned = Seekwell.Lang.N("learned"), classic = Seekwell.Lang.N("classic"), fdb = Seekwell.Lang.N("fdb"),
+  entrance = Seekwell.Lang.N("entrance") } -- the spot sources shown in the lists
 Seekwell.ItemView = IV
 
 local function Safe(name, fn)
@@ -78,6 +81,9 @@ function IV.Where(npcID)
     labels[#labels + 1] = s
   end
   table.sort(labels)
+  for i, l in ipairs(labels) do
+    labels[i] = T(SRC_LABEL[l] or l)
+  end
   return names, spots, (#labels > 0) and table.concat(labels, ", ") or nil, withSpots
 end
 
@@ -124,7 +130,7 @@ function IV.WaypointTo(npcID)
   local mapID, x, y = IV.Nearest(npcID)
   if not mapID then
     if Seekwell.Print then
-      Seekwell.Print("no known spot for this mob yet")
+      Seekwell.Print(T("no known spot for this mob yet"))
     end
     return nil
   end
@@ -212,7 +218,7 @@ function IV.SlashFind(rest)
     return
   end
   if #found > 1 then
-    Seekwell.Print(string.format("find: %d+ items match \"%s\" \226\128\148 see the Search page", #found, rest))
+    Seekwell.Print(string.format(T("find: %d+ items match \"%s\" \226\128\148 see the Search page"), #found, rest))
     if B and B.Open then
       B.Open(rest, "items")
     end
@@ -229,12 +235,12 @@ function IV.SlashFind(rest)
   if #mobs == 1 or exact then
     Seekwell.MobView.Show((exact or mobs[1]).id)
   elseif #mobs > 1 then
-    Seekwell.Print(string.format("find: %d mobs match \"%s\" \226\128\148 see the Search page", #mobs, rest))
+    Seekwell.Print(string.format(T("find: %d mobs match \"%s\" \226\128\148 see the Search page"), #mobs, rest))
     if B and B.Open then
       B.Open(rest, "mobs")
     end
   else
-    Seekwell.Print("find: no item or mob found for \"" .. rest .. "\"")
+    Seekwell.Print(string.format(T("find: no item or mob found for \"%s\""), rest))
   end
 end
 

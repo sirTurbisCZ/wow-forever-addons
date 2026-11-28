@@ -16,6 +16,8 @@ BetterBackpack.Modules.Trash = Trash
 
 local Config = BetterBackpack.Config
 local Slots = BetterBackpack.Modules.Slots
+local T = BetterBackpack.Lang.T
+local N = BetterBackpack.Lang.N
 
 local LANE = "trash"
 Trash.LANE = LANE
@@ -299,13 +301,13 @@ end
 --- Reason the item must never be destroyed, or nil. Hard filters: quest, green+, locked.
 function Trash.Refuse(itemID, bag, slot)
   if not itemID then
-    return "unknown item"
+    return N("unknown item")
   end
   if PROTECTED_IDS[itemID] then
-    return "protected item"
+    return N("protected item")
   end
   if ItemClassID(itemID) == 12 or IsQuestSlot(bag, slot) then
-    return "quest item"
+    return N("quest item")
   end
   local info = bag ~= nil and SlotInfo(bag, slot) or nil
   local quality = ItemQuality(itemID, info)
@@ -320,14 +322,14 @@ function Trash.Refuse(itemID, bag, slot)
     if classID == 15 then
       quality = 0
     else
-      return "item quality not known yet — try again"
+      return N("item quality not known yet — try again")
     end
   end
   if quality >= 2 then
-    return "green or better quality"
+    return N("green or better quality")
   end
   if info and info.isLocked and not ItemOnCursor(itemID) then
-    return "item is locked (trade / mail / moving)"
+    return N("item is locked (trade / mail / moving)")
   end
   return nil
 end
@@ -428,10 +430,10 @@ local function DestroyAndTeach(src)
   end
   Teach(id)
   if ok then
-    Print(string.format("Destroyed %s x%d. Future loot of it is destroyed too — drag its grey icon out of Trash to keep it.",
+    Print(string.format(T("Destroyed %s x%d. Future loot of it is destroyed too — drag its grey icon out of Trash to keep it."),
       link, count))
   else
-    Print(string.format("Couldn't destroy %s (%s). It stays in Trash and goes on your next click in the bag.",
+    Print(string.format(T("Couldn't destroy %s (%s). It stays in Trash and goes on your next click in the bag."),
       link, tostring(why)))
   end
 end
@@ -445,8 +447,8 @@ local function EnsurePopup()
   end
   popupReady = true
   StaticPopupDialogs.BETTERBACKPACK_TRASH_CONFIRM = {
-    text = "Destroy %s?\n\nEvery stack of it you loot later is destroyed too. You won't be asked again for this item. This is permanent.",
-    button1 = "Destroy",
+    text = N("Destroy %s?\n\nEvery stack of it you loot later is destroyed too. You won't be asked again for this item. This is permanent."),
+    button1 = N("Destroy"),
     button2 = CANCEL or "Cancel",
     showAlert = true,
     OnAccept = function(self, data)
@@ -482,7 +484,7 @@ function Trash.ConfirmAccepted(src)
     return
   end
   if InCombat() then
-    Print("Not destroyed — try again after combat.")
+    Print(T("Not destroyed — try again after combat."))
     return
   end
   Trash.MarkItemConfirmed(src.itemID)
@@ -491,7 +493,7 @@ function Trash.ConfirmAccepted(src)
   end
   if src.bag == nil then
     Teach(src.itemID)
-    Print(Trash.ItemLabel(src.itemID) .. " is no longer in your bags — future loot of it is destroyed.")
+    Print(string.format(T("%s is no longer in your bags — future loot of it is destroyed."), Trash.ItemLabel(src.itemID)))
     return
   end
   DestroyAndTeach(src)
@@ -514,19 +516,19 @@ function Trash.HandleDrop(src)
   end
   if not src.itemID then
     pcall(ClearCursor)
-    Print("Trash: couldn't read item — try again.")
+    Print(T("Trash: couldn't read item — try again."))
     return
   end
   local id = src.itemID
   if InCombat() then
     pcall(ClearCursor)
-    Print("Trash works out of combat only.")
+    Print(T("Trash works out of combat only."))
     return
   end
   local why = Trash.Refuse(id, src.bag, src.slot)
   if why then
     pcall(ClearCursor)
-    Print(string.format("Won't destroy %s: %s.", Slots.ItemLink(src.bag, src.slot) or Trash.ItemLabel(id), why))
+    Print(string.format(T("Won't destroy %s: %s."), Slots.ItemLink(src.bag, src.slot) or Trash.ItemLabel(id), T(why)))
     return
   end
   if Trash.ShouldConfirm(id) then
@@ -535,12 +537,15 @@ function Trash.HandleDrop(src)
       local label = string.format("%s x%d", Slots.ItemLink(src.bag, src.slot) or Trash.ItemLabel(id),
         StackCount(src.bag, src.slot))
       local data = { bag = src.bag, slot = src.slot, itemID = id }
+      local d = StaticPopupDialogs.BETTERBACKPACK_TRASH_CONFIRM
+      d.srcText, d.srcButton = d.srcText or d.text, d.srcButton or d.button1
+      d.text, d.button1 = T(d.srcText), T(d.srcButton) -- follow the language (#64)
       local dialog = StaticPopup_Show("BETTERBACKPACK_TRASH_CONFIRM", label, nil, data)
       if dialog then
         dialog.data = data
       end
     else
-      Print("Destroy confirm unavailable — destroying now.")
+      Print(T("Destroy confirm unavailable — destroying now."))
       Trash.MarkItemConfirmed(id)
       DestroyAndTeach(src)
     end
@@ -562,7 +567,7 @@ function Trash.Forget(itemID)
     CC.AssignItem(itemID, nil)
   end
   Trash.ClearItemConfirmed(itemID)
-  Print(Trash.ItemLabel(itemID) .. " is kept again (back in its default lane).")
+  Print(string.format(T("%s is kept again (back in its default lane)."), Trash.ItemLabel(itemID)))
 end
 
 function Trash.MoveOut(itemID, laneKey)
@@ -578,7 +583,7 @@ function Trash.MoveOut(itemID, laneKey)
   end
   local Layout = Feat("Layout")
   if Layout and Layout.CategoryEnabled and not Layout.CategoryEnabled(laneKey) then
-    Print("That lane is turned off — turn it on in Settings first.")
+    Print(T("That lane is turned off — turn it on in Settings first."))
     return
   end
   local natural = NaturalLane(itemID)
@@ -588,7 +593,7 @@ function Trash.MoveOut(itemID, laneKey)
   end
   CC.Teach(itemID, laneKey, natural)
   local label = Layout and Layout.GetCategoryLabel and Layout.GetCategoryLabel(laneKey) or laneKey
-  Print(string.format("%s is kept again — goes to %s.", Trash.ItemLabel(itemID), label))
+  Print(string.format(T("%s is kept again — goes to %s."), Trash.ItemLabel(itemID), label))
 end
 
 -- Menu (click on a ghost) ---------------------------------------------------------------
@@ -663,7 +668,7 @@ end
 
 function Trash.OpenMenu(anchor, itemID)
   if InCombat() then
-    Print("Trash: after combat.")
+    Print(T("Trash: after combat."))
     return
   end
   local Layout = Feat("Layout")
@@ -671,20 +676,20 @@ function Trash.OpenMenu(anchor, itemID)
   menu.title:SetText(Trash.ItemName(itemID))
   local natural = NaturalLane(itemID)
   local entries = {
-    { text = "|cff40ff40Keep|r — stop destroying it", fn = function() Trash.Forget(itemID) end },
+    { text = T("|cff40ff40Keep|r — stop destroying it"), fn = function() Trash.Forget(itemID) end },
   }
   local order = Layout and Layout.GetCategoryOrder and Layout.GetCategoryOrder() or {}
   for i = 1, #order do
     local key = order[i]
     if key ~= LANE and Layout.CategoryEnabled(key) and key ~= natural then
       entries[#entries + 1] = {
-        text = "Keep in " .. Layout.GetCategoryLabel(key),
+        text = string.format(T("Keep in %s"), Layout.GetCategoryLabel(key)),
         fn = function() Trash.MoveOut(itemID, key) end,
       }
     end
   end
-  entries[#entries + 1] = { text = "Keep in a new lane…", fn = function() Trash.MoveOut(itemID, "new") end }
-  entries[#entries + 1] = { text = "|cff999999Cancel|r", fn = function() end }
+  entries[#entries + 1] = { text = T("Keep in a new lane…"), fn = function() Trash.MoveOut(itemID, "new") end }
+  entries[#entries + 1] = { text = T("|cff999999Cancel|r"), fn = function() end }
   local y = 24
   for i = 1, #entries do
     local row = MenuRow(i)
@@ -795,9 +800,9 @@ local function GhostTooltip(self)
   else
     GameTooltip:SetText(Trash.ItemName(id))
   end
-  GameTooltip:AddLine(string.format("Auto-destroyed (%d so far)", Trash.DestroyedCount(id)), 1, 0.35, 0.35, true)
-  GameTooltip:AddLine("Drag to another lane to keep it.", 0.6, 0.8, 1, true)
-  GameTooltip:AddLine("Click: Keep / Keep in…", 0.7, 0.7, 0.7, true)
+  GameTooltip:AddLine(string.format(T("Auto-destroyed (%d so far)"), Trash.DestroyedCount(id)), 1, 0.35, 0.35, true)
+  GameTooltip:AddLine(T("Drag to another lane to keep it."), 0.6, 0.8, 1, true)
+  GameTooltip:AddLine(T("Click: Keep / Keep in…"), 0.7, 0.7, 0.7, true)
   GameTooltip:Show()
 end
 
@@ -993,7 +998,7 @@ function Trash.FlushOnClick()
   busy = false
   pending = #list - done
   if done > 0 then
-    Print("Trash destroyed: " .. table.concat(parts, ", ") .. (done > #parts and (" +" .. (done - #parts)) or ""))
+    Print(T("Trash destroyed:") .. " " .. table.concat(parts, ", ") .. (done > #parts and (" +" .. (done - #parts)) or ""))
     Changed()
   end
 end

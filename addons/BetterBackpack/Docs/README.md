@@ -17,13 +17,14 @@ Problems or ideas: [Issues](https://github.com/sirTurbisCZ/wow-forever-addons/is
 
 Items are grouped into lanes: Junk, Consumables, Recipes, Materials, Gems, Gear, Quest, Keys, Containers, Other, Trash (off by default) and your own custom lanes. Click a lane header to collapse it. The window size is based on the full bag with every lane expanded; search, filter and collapse do not resize it.
 
-**Drag to teach:** pick up an item and drop it on another lane header (or on an item in that lane). The item stays in its slot and the choice is remembered. Drop it on its natural lane again to forget. **Everything you teach is saved per character.**
+**Drag to teach:** pick up an item and drop it on another lane header (or on an item in that lane). The item stays in its slot and the choice is remembered. Drop it on its natural lane again to forget, or remove it in Settings → Lane rules. **Everything you teach is saved per character.**
 
 ### Junk lane and selling
 
 - Junk holds grey items plus anything you drag into it. The lane is always visible, even when empty, so you can drop items on it.
 - **Plain right-click** on an item at a vendor sells it; at a mailbox it attaches the item. (Auction house selling is not supported by this client's API.)
 - **Shift+right-click** on a stacked icon at a vendor or mailbox moves **all** physical stacks of that item.
+- **Sell button:** while a vendor window is open (and not in combat) the Junk lane header has a small **Sell** button. It does the same as Ctrl+Shift+right-click on the header; its tooltip shows what it sells and the value.
 - **Ctrl+Shift+right-click** on a lane header at a vendor, mailbox or bank moves the whole lane. The **Junk** lane sells everything in it, whatever its quality. Other lanes keep a safety filter (quest items, green or better, unknown quality are skipped). The **Trash** lane is never sold.
 - Optional **auto-sell** at the vendor (Settings → Features): grey items per character, optionally the whole Junk lane and items you marked.
 - After a bulk sell or auto-sell, chat shows one line: `Sold N items for Xg Ys Zc` (vendor price x stack count of what was really sold; `(N unknown)` when some item info was not loaded yet). The **Junk** lane header tooltip shows `Sell value: Xg Ys` for everything in the lane.
@@ -50,10 +51,12 @@ BetterBackpack has no minimap button. Open the settings with `/bb settings` or w
 | Lanes | Turn built-in lanes on or off (incl. Recipes and Trash) |
 | Custom lanes | Create, rename, delete your own lanes |
 | Trash | Destroy confirmation and the list of auto-destroyed items |
-| Learned | Every item you taught: icon, name, the lane it is in and its default lane, with **Forget** |
+| Lane rules | Every item you taught: icon, name, the lane it is in and its default lane, with **Remove** |
 | Features | Item level and BoE labels, stack merge display, auto-sell and other toggles |
 
-Long lists scroll with the mouse wheel; the scroll bar appears only when needed.
+Long lists scroll with the mouse wheel; the scroll bar appears only when needed. Hover a checkbox for a one-line explanation.
+
+At the bottom of the settings window: the addon version, **Reset to defaults** (click twice: the first click asks `Really reset?`; resets settings and this character like `/bb reset`) and **Report a problem** (opens a text to copy into a bug report: versions, locale and your settings, no item names). The first login prints a one-time hint on how to open the settings.
 
 ## Combat
 
@@ -83,6 +86,7 @@ Long lists scroll with the mouse wheel; the scroll bar appears only when needed.
 | `/bb layout [lanes\|dense]` | Layout mode |
 | `/bb merge [on\|off]` | Visual stack merge |
 | `/bb trashtest` | Check that destroying still works on this client |
+| `/bb lang auto/en/cs` | Interface language (see Language) |
 | `/bb reset` | Reset settings and **this character** (other characters are kept) |
 | `/bb reset all` | Reset everything, every character |
 | `/bb safe` | Release to Blizzard's bags |
@@ -91,6 +95,15 @@ Long lists scroll with the mouse wheel; the scroll bar appears only when needed.
 | `/bb help` | Full list |
 
 Also `/betterbackpack`.
+
+## Language
+
+The interface is available in English and Czech (Čeština). The setting `language` is `auto` by default: Czech is used on a Czech (`csCZ`) client or when the **CzechForever** addon is loaded (it ships fonts with the Czech diacritics; the default fonts of other clients may not show them), English otherwise.
+
+- `/bb lang auto/en/cs` shows or sets the language; **Settings → Features → Language** cycles Auto / English / Čeština. Open windows and the bag are re-labelled at once.
+- The choice survives **Reset to defaults** and `/bb reset`.
+- Not translated: the commands themselves, the diagnostic commands (`/bb dump`, `selftest`, `slots`, `bags`, `frame`, `debug`, `trashtest`) and the "Report a problem" text, which stays English so it can be pasted into GitHub issues. Saved lane keys and item names stay as they are.
+- Czech texts are in `Locale/csCZ.lua` (English text -> Czech).
 
 ## Notes
 
@@ -105,5 +118,5 @@ Also `/betterbackpack`.
 |---------|-------------|
 | **B** opens Blizzard's bags | `/bb bagkey`; another bag addon is probably active |
 | Item not sold with Ctrl+Shift lane click | Items outside the Junk lane are protected (quest / green+); drag the item into Junk first |
-| An item disappears | `/bb assign <itemID> clear`; check Settings → Learned |
+| An item disappears | `/bb assign <itemID> clear`; check Settings → Lane rules |
 | Errors or odd layout | `/bb safe`, then `/felog list` if Forever Error Log is installed |

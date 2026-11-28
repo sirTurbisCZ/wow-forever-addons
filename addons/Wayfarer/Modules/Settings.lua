@@ -13,15 +13,41 @@ Wayfarer.Settings = Mod
 local frame
 local widgets = {} -- refreshers
 local PANEL_W, PANEL_H = 580, 460 -- same layout as the BetterBackpack settings
-local NAV_W, PAD, TOP = 132, 10, 36
+local NAV_W, PAD, TOP, FOOT = 132, 10, 36, 46
+local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+local MONOREPO = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog" }
 local WIDTH = PANEL_W - NAV_W - PAD * 3 - 26
 local sections, navBtns, current = {}, {}, "general"
+local reportFrame
 local SECTIONS = {
-  { id = "general", label = "General" },
-  { id = "marks", label = "Party marks" },
-  { id = "procs", label = "Procs" },
-  { id = "fishing", label = "Fishing" },
+  { id = "general" },
+  { id = "marks" },
+  { id = "procs" },
+  { id = "fishing" },
 }
+local Lang = Wayfarer.Lang
+local T = Lang.T
+local relabels = {} -- one function per translated widget text: runs again after a language change
+
+local function SectionLabel(id)
+  if id == "general" then
+    return T("General")
+  elseif id == "marks" then
+    return T("Party marks")
+  elseif id == "procs" then
+    return T("Procs")
+  end
+  return T("Fishing")
+end
+
+--- Show text through setter(text) now and again, translated, after the language changes. text is already T(...)-translated.
+local function Bind(setter, text)
+  local src = Lang.Back(text)
+  relabels[#relabels + 1] = function()
+    setter(T(src))
+  end
+  setter(text)
+end
 
 local function Profile()
   return Wayfarer.Config.GetProfile()
@@ -42,7 +68,9 @@ end
 local function Heading(parent, text, y)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   fs:SetPoint("TOPLEFT", 16, y)
-  fs:SetText(text)
+  Bind(function(s)
+    fs:SetText(s)
+  end, text)
   return fs
 end
 
@@ -53,10 +81,37 @@ local function Note(parent, text, y)
   fs:SetJustifyH("LEFT")
   fs:SetTextColor(0.65, 0.65, 0.65)
   fs:SetText(text)
+  if text ~= "" then -- an empty note is filled in later by its owner
+    Bind(function(s)
+      fs:SetText(s)
+    end, text)
+  end
   return fs
 end
 
-local function Check(parent, label, y, get, set)
+--- One-sentence tooltip on a widget (kept in widget.tip).
+local function Tip(w, text)
+  w.tip = text
+  w.tipSrc = Lang.Back(text) -- translated again when the tooltip is shown
+  if w.tipHooked then
+    return
+  end
+  w.tipHooked = true
+  w:SetScript("OnEnter", function(self)
+    if GameTooltip and GameTooltip.SetOwner then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(T(self.tipSrc), 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  w:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+end
+
+local function Check(parent, label, y, get, set, tip)
   local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, y)
   cb:SetSize(24, 24)
@@ -65,7 +120,18 @@ local function Check(parent, label, y, get, set)
     text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
   end
-  text:SetText(label)
+  if tip then
+    Tip(cb, tip)
+  end
+  Bind(function(s)
+    text:SetText(s)
+    if tip then
+      local okW, w = pcall(text.GetStringWidth, text)
+      if okW and type(w) == "number" and w > 0 then
+        cb:SetHitRectInsets(0, -(w + 6), 0, 0) -- the label shows the tooltip too
+      end
+    end
+  end, label)
   cb:SetScript("OnClick", function(self)
     local raw = self:GetChecked()
     set(raw == true or raw == 1)
@@ -101,7 +167,7 @@ local function PickColor(c, onChange)
   end
 end
 
-local function Swatch(parent, label, y, getColor, setColor, isEnabled)
+local function Swatch(parent, label, y, getColor, setColor, isEnabled, tip)
   local btn = CreateFrame("Button", nil, parent)
   btn:SetSize(22, 22)
   btn:SetPoint("TOPLEFT", 42, y)
@@ -113,7 +179,12 @@ local function Swatch(parent, label, y, getColor, setColor, isEnabled)
   fill:SetPoint("BOTTOMRIGHT", -2, 2)
   local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   text:SetPoint("LEFT", btn, "RIGHT", 8, 0)
-  text:SetText(label)
+  Bind(function(s)
+    text:SetText(s)
+  end, label)
+  if tip then
+    Tip(btn, tip)
+  end
   btn:SetScript("OnClick", function()
     if isEnabled and not isEnabled() then
       return
@@ -137,10 +208,13 @@ local function Swatch(parent, label, y, getColor, setColor, isEnabled)
   return btn
 end
 
-local function Slider(parent, label, y, min, max, get, set)
+local function Slider(parent, label, y, min, max, get, set, tip)
   local s = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
   s:SetPoint("TOPLEFT", 48, y)
   s:SetWidth(170)
+  if tip then
+    Tip(s, tip)
+  end
   s:SetMinMaxValues(min, max)
   s:SetValueStep(1)
   if s.SetObeyStepOnDrag then
@@ -159,6 +233,14 @@ local function Slider(parent, label, y, min, max, get, set)
   if hi then
     hi:SetText(tostring(max))
   end
+  local ready = false
+  Bind(function(s2)
+    label = s2
+    if ready and tx then
+      tx:SetText(label .. ": " .. get())
+    end
+  end, label)
+  ready = true
   s:SetScript("OnValueChanged", function(self, value)
     value = math.floor((value or min) + 0.5)
     if tx then
@@ -177,6 +259,18 @@ local function Slider(parent, label, y, min, max, get, set)
   return s
 end
 
+--- Size the scroll content to the height of the current section.
+function Mod.Fit()
+  if frame and frame.scroll then
+    local sec = sections[current]
+    frame.content:SetHeight(math.max(120, (sec and sec.height or 120) + 8))
+    local sb = Obj(frame.scroll.ScrollBar)
+    if sb then
+      sb:SetShown(frame.content:GetHeight() - (frame.scroll:GetHeight() or 0) > 1)
+    end
+  end
+end
+
 local function ShowSection(id)
   current = id
   for i = 1, #SECTIONS do
@@ -193,12 +287,7 @@ local function ShowSection(id)
   end
   if frame and frame.scroll then
     frame.scroll:SetVerticalScroll(0)
-    local sec = sections[id]
-    frame.content:SetHeight(math.max(120, (sec and sec.height or 120) + 8))
-    local sb = Obj(frame.scroll.ScrollBar)
-    if sb then
-      sb:SetShown(frame.content:GetHeight() - (frame.scroll:GetHeight() or 0) > 1)
-    end
+    Mod.Fit()
   end
 end
 
@@ -217,7 +306,9 @@ local function NavButton(f, i)
   btn.sel = sel
   btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   btn.text:SetPoint("LEFT", 10, 0)
-  btn.text:SetText(SECTIONS[i].label)
+  Bind(function(s)
+    btn.text:SetText(s)
+  end, SectionLabel(SECTIONS[i].id))
   btn:SetScript("OnClick", function()
     ShowSection(SECTIONS[i].id)
   end)
@@ -230,6 +321,228 @@ local function NavButton(f, i)
     hl:Hide()
   end)
   navBtns[i] = btn
+end
+
+-- ---------------------------------------------------------------------------
+-- Report a problem: one selectable text with everything an issue needs (no personal data)
+-- ---------------------------------------------------------------------------
+
+local function Flatten(out, prefix, v)
+  if type(v) ~= "table" then
+    out[#out + 1] = prefix .. "=" .. tostring(v)
+    return
+  end
+  local keys, allNum = {}, true
+  for k in pairs(v) do
+    keys[#keys + 1] = k
+    allNum = allNum and type(k) == "number"
+  end
+  if #keys == 0 then
+    out[#out + 1] = prefix .. "=(empty)"
+    return
+  end
+  if allNum then -- a list of ids (value list) or a set of ids (key list)
+    table.sort(keys)
+    local isList = #v == #keys
+    local parts = {}
+    for i, k in ipairs(keys) do
+      parts[i] = tostring(isList and v[k] or k)
+    end
+    out[#out + 1] = prefix .. "=" .. table.concat(parts, ",")
+    return
+  end
+  table.sort(keys, function(a, b)
+    return tostring(a) < tostring(b)
+  end)
+  for _, k in ipairs(keys) do
+    Flatten(out, prefix .. "." .. tostring(k), v[k])
+  end
+end
+
+local function AddonInfo(name)
+  local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local okL, loaded = pcall(isLoaded or error, name)
+  if not (okL and loaded) then
+    return nil
+  end
+  if name == "Wayfarer" then
+    return tostring(Wayfarer.Config.VERSION)
+  end
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local okV, v = pcall(meta or error, name, "Version")
+  return okV and type(v) == "string" and v ~= "" and v or "?"
+end
+
+--- The text of the report frame: issues link, addon, client, locale, class, loaded monorepo addons, profile as key=value.
+function Mod.ReportText()
+  local lines = {}
+  lines[#lines + 1] = "Report issues: " .. ISSUES_URL
+  lines[#lines + 1] = "Addon: Wayfarer v" .. tostring(Wayfarer.Config.VERSION)
+  local okB, version, build = pcall(GetBuildInfo)
+  lines[#lines + 1] = "Client: " .. (okB and tostring(version) or "?") .. " (build " .. (okB and tostring(build) or "?") .. ")"
+  local okLoc, locale = pcall(GetLocale)
+  lines[#lines + 1] = "Locale: " .. (okLoc and tostring(locale) or "?")
+  local okC, _, classFile = pcall(UnitClass, "player")
+  lines[#lines + 1] = "Class: " .. (okC and classFile and tostring(classFile) or "?")
+  local versions = {}
+  for _, name in ipairs(MONOREPO) do
+    local v = AddonInfo(name)
+    if v then
+      versions[#versions + 1] = name .. " " .. v
+    end
+  end
+  lines[#lines + 1] = "Addons: " .. table.concat(versions, ", ")
+  lines[#lines + 1] = "Settings:"
+  local prof = {}
+  Flatten(prof, "", Profile())
+  for i = 1, #prof do
+    lines[#lines + 1] = prof[i]:sub(2) -- drop the leading "."
+  end
+  return table.concat(lines, "\n")
+end
+
+local function ShowReport()
+  if not reportFrame then
+    local f = CreateFrame("Frame", "WayfarerReportFrame", UIParent, "BackdropTemplate")
+    if f.SetBackdrop then
+      f:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 8, right = 8, top = 8, bottom = 8 },
+      })
+    end
+    f:SetSize(480, 340)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 20, -16)
+    Bind(function(s)
+      title:SetText(s)
+    end, T("Report a problem"))
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 20, -36)
+    Bind(function(s)
+      hint:SetText(s)
+    end, T("Press Ctrl+C to copy this text and paste it into a new issue. Esc closes."))
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -6, -6)
+    local okS, scroll = pcall(CreateFrame, "ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    if not okS or not scroll then
+      scroll = CreateFrame("ScrollFrame", nil, f)
+    end
+    scroll:SetPoint("TOPLEFT", 20, -56)
+    scroll:SetPoint("BOTTOMRIGHT", -36, 20)
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    if ChatFontNormal then
+      edit:SetFontObject(ChatFontNormal)
+    end
+    edit:SetWidth(410)
+    edit:SetScript("OnEscapePressed", function()
+      f:Hide()
+    end)
+    edit:SetScript("OnEditFocusGained", function(self)
+      self:HighlightText()
+    end)
+    edit:SetScript("OnTextChanged", function(self)
+      if self.report and self:GetText() ~= self.report then
+        self:SetText(self.report) -- read-only: any edit is undone
+        self:HighlightText()
+      end
+    end)
+    scroll:SetScrollChild(edit)
+    f.edit = edit
+    f:SetScript("OnShow", function()
+      edit.report = Mod.ReportText()
+      edit:SetText(edit.report)
+      edit:SetFocus()
+      edit:HighlightText()
+    end)
+    f:Hide()
+    if UISpecialFrames then
+      table.insert(UISpecialFrames, "WayfarerReportFrame")
+    end
+    reportFrame = f
+  end
+  if reportFrame:IsShown() then
+    reportFrame:Hide()
+  end
+  reportFrame:Show()
+end
+
+--- Footer: version, "Report a problem", "Reset to defaults" (two clicks).
+local function BuildFooter(f)
+  local ver = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  ver:SetPoint("BOTTOMLEFT", PAD + 6, 34)
+  ver:SetTextColor(0.65, 0.65, 0.65)
+  ver:SetText("Wayfarer v" .. tostring(Wayfarer.Config.VERSION))
+  f.version = ver
+
+  local reset = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  reset:SetSize(130, 22)
+  reset:SetPoint("BOTTOMRIGHT", -PAD - 6, 28)
+  reset:SetText(T("Reset to defaults"))
+  Tip(reset, T("Put every Wayfarer setting back to its default; click twice to confirm."))
+  relabels[#relabels + 1] = function()
+    reset:SetText(reset.armed and T("Really reset?") or T("Reset to defaults"))
+  end
+  local armed = 0
+  local function Disarm()
+    armed = armed + 1 -- an older 3 s timer then does nothing
+    reset:SetText(T("Reset to defaults"))
+  end
+  reset:SetScript("OnClick", function()
+    if reset.armed then
+      reset.armed = false
+      Disarm()
+      local ok, err = pcall(Wayfarer.ResetAll)
+      if not ok and Wayfarer.RecordError then
+        Wayfarer.RecordError("Settings.reset", err)
+      end
+      Mod.Refresh()
+      return
+    end
+    reset.armed = true
+    armed = armed + 1
+    local mine = armed
+    reset:SetText(T("Really reset?"))
+    if C_Timer and C_Timer.After then
+      C_Timer.After(3, function()
+        if reset.armed and armed == mine then
+          reset.armed = false
+          Disarm()
+        end
+      end)
+    end
+  end)
+  reset:SetScript("OnHide", function()
+    reset.armed = false
+    Disarm()
+  end)
+  f.reset = reset
+
+  local report = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  report:SetSize(130, 22)
+  report:SetPoint("RIGHT", reset, "LEFT", -8, 0)
+  Bind(function(s)
+    report:SetText(s)
+  end, T("Report a problem"))
+  Tip(report, T("Open a text with your versions and settings that you can copy into a GitHub issue."))
+  report:SetScript("OnClick", function()
+    local ok, err = pcall(ShowReport)
+    if not ok and Wayfarer.RecordError then
+      Wayfarer.RecordError("Settings.report", err)
+    end
+  end)
+  f.report = report
 end
 
 local function Build()
@@ -256,20 +569,27 @@ local function Build()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  local title = "Wayfarer \226\128\148 Settings"
+  local setTitle
   if f.SetTitle then
-    pcall(f.SetTitle, f, title)
+    setTitle = function(s)
+      pcall(f.SetTitle, f, s)
+    end
   elseif Obj(f.TitleText) then
-    f.TitleText:SetText(title)
+    setTitle = function(s)
+      f.TitleText:SetText(s)
+    end
   else
     local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     t:SetPoint("TOP", 0, -14)
-    t:SetText(title)
+    setTitle = function(s)
+      t:SetText(s)
+    end
   end
+  Bind(setTitle, T("Wayfarer \226\128\148 Settings"))
 
   f.nav = CreateFrame("Frame", nil, f)
   f.nav:SetPoint("TOPLEFT", PAD, -TOP)
-  f.nav:SetSize(NAV_W, PANEL_H - TOP - PAD)
+  f.nav:SetSize(NAV_W, PANEL_H - TOP - PAD - FOOT)
   local div = f:CreateTexture(nil, "ARTWORK")
   div:SetColorTexture(1, 1, 1, 0.12)
   div:SetWidth(1)
@@ -286,7 +606,7 @@ local function Build()
     end)
   end
   scroll:SetPoint("TOPLEFT", div, "TOPRIGHT", PAD, 0)
-  scroll:SetSize(WIDTH, PANEL_H - TOP - PAD)
+  scroll:SetSize(WIDTH, PANEL_H - TOP - PAD - FOOT)
   local sb = Obj(scroll.ScrollBar)
   if sb then
     sb:ClearAllPoints()
@@ -299,7 +619,7 @@ local function Build()
   end
   f.scroll = scroll
   f.content = CreateFrame("Frame", nil, scroll)
-  f.content:SetSize(WIDTH, PANEL_H - TOP - PAD)
+  f.content:SetSize(WIDTH, PANEL_H - TOP - PAD - FOOT)
   scroll:SetScrollChild(f.content)
 
   for i = 1, #SECTIONS do
@@ -314,80 +634,91 @@ local function Build()
   -- General
   local g = sections.general
   local y = 0
-  Heading(g, "General", y)
+  Heading(g, T("General"), y)
   y = y - 30
-  Check(g, "Show the minimap button", y, function()
+  Check(g, T("Show the minimap button"), y, function()
     return Profile().minimap.show ~= false
   end, function(on)
     if Wayfarer.Modules.Minimap then
       Wayfarer.Modules.Minimap.SetShown(on)
     end
-  end)
+  end, T("Show or hide the round Wayfarer button at the minimap."))
   y = y - 34
-  Note(g, "Left-click the minimap button for this window, right-click to switch the marks on or off, drag it to move it. Chat commands: /wf help.", y)
+  local langBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
+  langBtn:SetSize(220, 22)
+  langBtn:SetPoint("TOPLEFT", 18, y)
+  Tip(langBtn, T("Interface language: Auto (Czech with a Czech game client or the CzechForever addon), English or Čeština. Click to switch."))
+  langBtn:SetScript("OnClick", function()
+    Lang.Cycle()
+  end)
+  widgets[#widgets + 1] = function()
+    langBtn:SetText(string.format(T("Language: %s"), Lang.Name(Lang.Mode())))
+  end
+  y = y - 34
+  Note(g, T("Left-click the minimap button for this window, right-click to switch the marks on or off, drag it to move it. Chat commands: /wf help."), y)
   g.height = -y + 40
 
   -- Party marks
   local m = sections.marks
   y = 0
-  Heading(m, "Party and raid marks", y)
+  Heading(m, T("Party and raid marks"), y)
   y = y - 30
-  Check(m, "Mark party and raid members on nameplates", y, function()
+  Check(m, T("Mark party and raid members on nameplates"), y, function()
     return Profile().partyMarks.enabled
   end, function(on)
     Profile().partyMarks.enabled = on
     ApplyMarks()
-  end)
+  end, T("Mark party and raid members on their nameplates so you can tell them from everyone else."))
   y = y - 28
-  Check(m, "Coloured outline around the health bar", y, function()
+  Check(m, T("Coloured outline around the health bar"), y, function()
     return Profile().partyMarks.outline
   end, function(on)
     Profile().partyMarks.outline = on
     ApplyMarks()
-  end)
+  end, T("Draw a coloured outline around the health bar of party and raid members."))
   y = y - 28
-  Check(m, "Small tag (P / R) left of the bar", y, function()
+  Check(m, T("Small tag (P / R) left of the bar"), y, function()
     return Profile().partyMarks.badge
   end, function(on)
     Profile().partyMarks.badge = on
     ApplyMarks()
-  end)
+  end, T("Show a small P (party) or R (raid) tag left of the health bar."))
   y = y - 34
-  Check(m, "Use the class colour", y, function()
+  Check(m, T("Use the class colour"), y, function()
     return Profile().partyMarks.colorMode == "class"
   end, function(on)
     Profile().partyMarks.colorMode = on and "class" or "custom"
     ApplyMarks()
     Mod.Refresh()
-  end)
+  end, T("Colour the marks by class; turn it off to use the two colours below."))
   y = y - 30
   local notClass = function()
     return Profile().partyMarks.colorMode ~= "class"
   end
-  Swatch(m, "Party colour (when not using class colour)", y, function()
+  Swatch(m, T("Party colour (when not using class colour)"), y, function()
     return Profile().partyMarks.partyColor
   end, function(r, g2, b)
     Profile().partyMarks.partyColor = { r = r, g = g2, b = b }
     ApplyMarks()
-  end, notClass)
+  end, notClass, T("Click to pick the colour of party members (used when the class colour is off)."))
   y = y - 30
-  Swatch(m, "Raid colour (when not using class colour)", y, function()
+  Swatch(m, T("Raid colour (when not using class colour)"), y, function()
     return Profile().partyMarks.raidColor
   end, function(r, g2, b)
     Profile().partyMarks.raidColor = { r = r, g = g2, b = b }
     ApplyMarks()
-  end, notClass)
+  end, notClass, T("Click to pick the colour of raid members (used when the class colour is off)."))
   y = y - 46
-  Slider(m, "Outline thickness", y, 1, 4, function()
+  Slider(m, T("Outline thickness"), y, 1, 4, function()
     return Profile().partyMarks.thickness
   end, function(v)
     Profile().partyMarks.thickness = v
     ApplyMarks()
-  end)
+  end, T("How thick the coloured outline is, from 1 to 4."))
   y = y - 44
-  Note(m, "Friendly player nameplates must be enabled in the game options for marks to show on players in cities. Marks are created out of combat; a nameplate seen for the first time in combat gets its mark afterwards.", y)
+  Note(m, T("Friendly player nameplates must be enabled in the game options for marks to show on players in cities. Marks are created out of combat; a nameplate seen for the first time in combat gets its mark afterwards."), y)
   y = y - 54
-  m.friendsNote = Note(m, "Party marks need friendly nameplates: enable them in Options > Nameplates", y)
+  m.friendsNote = Note(m, T("Party marks need friendly nameplates: enable them in Options > Nameplates"), y)
   m.friendsNote:SetTextColor(1, 0.55, 0.2)
   m.height = -y + 70
   widgets[#widgets + 1] = function()
@@ -396,10 +727,17 @@ local function Build()
   end
 
   -- Module sections: a module exports BuildSettings(sec, H) and returns the content height.
-  -- H = { Heading, Note, Check, Swatch, Slider, Obj, Profile, width }; widgets register refreshers via H.Register(fn).
+  -- H = { Heading, Note, Check(.., tip), Swatch(.., tip), Slider(.., tip), Tip, Resize, Obj, Profile, width }; widgets register refreshers via H.Register(fn).
   local H = {
-    Heading = Heading, Note = Note, Check = Check, Swatch = Swatch, Slider = Slider, Obj = Obj,
-    Profile = Profile, width = WIDTH,
+    Heading = Heading, Note = Note, Check = Check, Swatch = Swatch, Slider = Slider, Obj = Obj, Tip = Tip,
+    Profile = Profile, width = WIDTH, Bind = Bind,
+    --- a section whose content grows or shrinks sets its new height here
+    Resize = function(sec, h)
+      sec.height = h
+      if sections[current] == sec then
+        Mod.Fit()
+      end
+    end,
     Register = function(fn)
       widgets[#widgets + 1] = fn
     end,
@@ -421,9 +759,16 @@ local function Build()
     Note(sec, soon, -30)
     sec.height = 80
   end
-  ModuleSection("procs", "ProcHUD", "Procs and timers", "Not available.")
-  ModuleSection("fishing", "EasyFish", "Fishing", "Not available.")
+  ModuleSection("procs", "ProcHUD", T("Procs and timers"), T("Not available."))
+  ModuleSection("fishing", "EasyFish", T("Fishing"), T("Not available."))
 
+  BuildFooter(f)
+  Lang.OnChange(function()
+    for i = 1, #relabels do
+      pcall(relabels[i])
+    end
+    Mod.Refresh()
+  end)
   if UISpecialFrames then
     table.insert(UISpecialFrames, "WayfarerSettings")
   end
@@ -448,8 +793,8 @@ end
 
 function Mod.Show()
   Mod.Ensure()
-  Mod.Refresh()
   frame:Show()
+  Mod.Refresh() -- after Show: a section that lists live data (Procs) only reads while it is visible
 end
 
 function Mod.Hide()

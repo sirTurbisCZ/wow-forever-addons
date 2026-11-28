@@ -27,6 +27,7 @@
 
 Seekwell = Seekwell or {}
 local F = {}
+local T = Seekwell.Lang.T
 Seekwell.FDB = F
 
 local FOLDERS = { "ForeverDBData", "ForeverDB_Data" }
@@ -159,9 +160,9 @@ local function Now()
 end
 
 local function After(fn)
-  local T = G("C_Timer")
-  if T and T.After then
-    T.After(0, fn)
+  local Tm = G("C_Timer")
+  if Tm and Tm.After then
+    Tm.After(0, fn)
   else
     fn()
   end
@@ -544,7 +545,7 @@ F.Load = Guard("load", function()
   end
   if not st.noted then
     st.noted = true
-    Note("loading Forever database...")
+    Note(T("loading Forever database..."))
   end
   local t0 = Now()
   local ok, res, reason = pcall(load, folder)
@@ -1004,14 +1005,14 @@ end)
 F.Status = Guard("status", function()
   local i = F.Info() or {}
   if not i.enabled then
-    return "ForeverDB data off (/sw fdb on)"
+    return T("ForeverDB data off (/sw fdb on)")
   end
   if not i.available then
-    return "ForeverDB data not installed (folder ForeverDBData; see README)"
+    return T("ForeverDB data not installed (folder ForeverDBData; see README)")
   end
   if not i.loaded then
-    local extra = i.failed and (" · load failed: " .. tostring(i.failed)) or (i.waiting and " · waiting for combat to end" or " · loads on first search / hunt / target panel")
-    return "ForeverDB data: not loaded" .. extra
+    local extra = i.failed and (" · " .. string.format(T("load failed: %s"), tostring(i.failed))) or (i.waiting and (" · " .. T("waiting for combat to end")) or (" · " .. T("loads on first search / hunt / target panel")))
+    return T("ForeverDB data: not loaded") .. extra
   end
   return string.format("ForeverDB data build %s · %s npcs, %s items, %s drop tables, %s vendors, %s quests, %s spawns, %s dungeons · loaded from %s in %s ms%s · index drops %s, item names %s, npc names %s, maps %s",
     tostring(i.build), tostring(i.npcs or "?"), tostring(i.items or "?"), tostring(i.drops or "?"), tostring(i.vendors or "?"),
@@ -1024,13 +1025,13 @@ end)
 function F.BridgeLine()
   local i = F.Info() or {}
   if not i.enabled then
-    return "ForeverDB data: off"
+    return T("ForeverDB data: off")
   elseif not i.available then
-    return "ForeverDB data: not installed (install the ForeverDBData addon, see README)"
+    return T("ForeverDB data: not installed (install the ForeverDBData addon, see README)")
   elseif not i.loaded then
-    return "ForeverDB data: installed, loads on first search / hunt / target panel"
+    return T("ForeverDB data: installed, loads on first search / hunt / target panel")
   end
-  return string.format("ForeverDB data: build %s, %s npcs, %s items, %s drop tables, %s spawns, %s dungeons", tostring(i.build),
+  return string.format(T("ForeverDB data: build %s, %s npcs, %s items, %s drop tables, %s spawns, %s dungeons"), tostring(i.build),
     tostring(i.npcs or "?"), tostring(i.items or "?"), tostring(i.drops or "?"), tostring(i.spawns or "?"), tostring(i.dungeons or "?"))
 end
 
@@ -1046,7 +1047,7 @@ F.Slash = Guard("slash", function(rest)
       st.tried = false
       F.Load()
     end
-    Note("ForeverDB data " .. cmd)
+    Note(string.format(T("ForeverDB data %s"), T(cmd)))
   elseif cmd == "reload" then
     st.tried, st.failed = false, nil
     ResetIndexes()
@@ -1060,7 +1061,7 @@ F.Slash = Guard("slash", function(rest)
   elseif cmd == "" or cmd == "status" then
     Note((F.Status()))
   else
-    Note("usage: /sw fdb status/on/off/reload")
+    Note(T("usage: /sw fdb status/on/off/reload"))
   end
 end)
 

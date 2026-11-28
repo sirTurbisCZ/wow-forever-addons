@@ -62,6 +62,7 @@ Blizzard's own nameplate **buff** list, the **crowd-control** list beside the ba
 | `/pb watch on` / `off` | Print the card every ~2 s (off by default) |
 | `/pb selftest` | Quick check that the addon is wired correctly |
 | `/pb dev on` / `off` | Developer telemetry (off by default) |
+| `/pb lang auto` / `en` / `cs` | Interface language (see Language below) |
 | `/pb ac on` / `off` / `status` | The row is drawn by Blizzard's AuraContainer (default **on**): works in combat on friendly units. `off` = the older Lua-drawn row; `status` says whether this client supports the container |
 
 Alias: `/plateband`.
@@ -78,7 +79,13 @@ Type `/pb` or left-click the minimap button (drag it to move it; `/pb minimap` h
 | Hover tooltips | Tooltip when you point at an icon |
 | Most icons per row | 1-16 |
 
+Under the options a small **preview** shows the three border colours with a line each (the same colours as the real icons), and every option has a tooltip. The footer shows the version and has two buttons: **Reset to defaults** (click twice within 3 seconds; same as `/pb reset`) and **Report a problem**, which opens a text box you can copy (Ctrl+C) into a GitHub issue: versions, client, locale and your settings as `key=value` lines, no personal data. After a new install Plateband prints `First time with Plateband? Settings: the minimap button or /pb.` once.
+
 Enemy buffs row and Most icons per row are fixed when a plate's row is built, so the window shows "/reload needed" after you change them; these apply to plates created after a `/reload`, so a `/reload` is needed (nameplate frames are recycled, a row that is already built is not rebuilt). "Enemy buffs row" off also hides the dispellable enemy buffs of the older Lua-drawn row at once.
+
+## Language
+
+The window, tooltips and chat messages are available in English and Czech. `auto` (default) shows Czech with a Czech game client (`csCZ`) or when the **CzechForever** addon is loaded (it ships fonts with Czech diacritics), otherwise English. Force a language with `/pb lang auto`, `/pb lang en` or `/pb lang cs`, or with the **Language** button in the settings window (Auto / English / Čeština); open windows change at once. Command words, `key=value` diagnostics and the output of `/pb tree`, `/pb dump` and the problem report stay in English.
 
 ## Settings (saved variables)
 
@@ -93,11 +100,15 @@ Stored in `PlatebandDB.profile`:
 | `gapTooltip` | true | Tooltip on icon hover. Off = icons ignore the mouse (needs `/reload`) |
 | `enemyBuffs` | true | Dispellable / stealable enemy buffs (needs `/reload`) |
 | `minimap` | show, angle 230 | Minimap button state |
+| `language` | auto | Interface language: `auto`, `en` or `cs` (`/pb lang`) |
+| `welcomed` (in `PlatebandDB`, not the profile) | false until the first login | The one-time first-run line has been shown |
 | `iconSize` / `maxIcons` | 18 / 12 | Fallback icon size / most icons per row |
 | `useAuraContainer` | true | AuraContainer row (`/pb ac on/off`). Falls back to the older row when the client lacks the API |
 | `silentTrace`, `autoDiag` | false | Developer telemetry |
 
 ## Sending a bug report
+
+Quickest: open the settings window (`/pb`), click **Report a problem**, copy the text (Ctrl+C) into a new [issue](https://github.com/sirTurbisCZ/wow-forever-addons/issues) and describe what you saw. For plate problems add the lines below:
 
 1. Reproduce it with the problem plate **targeted**.
 2. Run `/pb diagnose` and `/pb tree` and copy the lines from chat.

@@ -18,6 +18,8 @@ Wayfarer.Modules = Wayfarer.Modules or {}
 local Mod = {}
 Wayfarer.Modules.ProcHUD = Mod
 
+local T = Wayfarer.Lang.T
+
 -- Arcane Blast constants. NOT verified in the Forever client (taken from an earlier addon):
 -- the real duration and refresh rule are learned from the aura whenever it is readable (saved in the profile).
 local AB_MAX_STACKS = 4
@@ -358,13 +360,55 @@ end
 -- Trigger verification
 -- ---------------------------------------------------------------------------
 
+local function UserIds()
+  local cfg = Cfg()
+  if type(cfg.userIds) ~= "table" then
+    cfg.userIds = {}
+  end
+  return cfg.userIds
+end
+
+local function LearnedIds()
+  local cfg = Cfg()
+  if type(cfg.learnedIds) ~= "table" then
+    cfg.learnedIds = {}
+  end
+  return cfg.learnedIds
+end
+
+local function ContainsId(list, id)
+  for i = 1, #list do
+    if list[i] == id then
+      return true
+    end
+  end
+  return false
+end
+
+--- One proc entry per buff the player ticked in Settings > Procs (any class, own icons when the container is off).
+local function AddUserEntries(known)
+  local ids = {}
+  for id in pairs(UserIds()) do
+    if type(id) == "number" and not known[id] then
+      ids[#ids + 1] = id
+    end
+  end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local saved = UserIds()[id]
+    local n, ic = SpellInfo(id)
+    local name = n or (type(saved) == "string" and saved) or ("Spell " .. id)
+    local e = { key = "user" .. id, kind = "proc", name = name, ids = {}, auras = { id }, names = { name }, user = true,
+      icon = ic or "Interface\\Icons\\INV_Misc_QuestionMark" }
+    entries[#entries + 1] = e
+    byKey[e.key] = e
+  end
+end
+
 local function VerifyTriggers()
   entries, byKey, stacksEntry, castIds, castNames = {}, {}, nil, {}, {}
   procCount = 0
-  local list = classFile and TRIGGERS[classFile]
-  if not list then
-    return 0, 0
-  end
+  local list = classFile and TRIGGERS[classFile] or {}
   local total = #list
   for i = 1, total do
     local t = list[i]
@@ -431,20 +475,29 @@ local function VerifyTriggers()
       end
     end
   end
-  -- the container follows the aura ids of the proc entries plus the ids learned earlier (saved)
+  local known = {}
+  for _, e in ipairs(entries) do
+    for _, id in ipairs(e.auras) do
+      known[id] = true
+    end
+  end
+  AddUserEntries(known)
+  -- the container follows the aura ids of the proc entries plus the ids learned or ticked earlier (saved)
   local seed = {}
   for _, e in ipairs(entries) do
     if e.kind == "proc" then
       procCount = procCount + 1
       for _, id in ipairs(e.auras) do
-        seed[#seed + 1] = id
+        seed[id] = true
       end
     end
   end
+  for _, id in ipairs(LearnedIds()) do
+    seed[id] = true
+  end
   local pcm = PCm()
-  if pcm and procCount > 0 then
-    pcm.AddIds(seed)
-    pcm.AddIds(Cfg().learnedIds)
+  if pcm then
+    pcm.SetIds(seed)
   end
   return #entries, total
 end
@@ -846,7 +899,7 @@ local function BuildHUD()
   meter.dumpLabel = meter:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   meter.dumpLabel:SetPoint("LEFT", meter, "RIGHT", 6 + 2 * 24, 0)
   meter.dumpLabel:SetTextColor(COLOR_PIP_MAX[1], COLOR_PIP_MAX[2], COLOR_PIP_MAX[3])
-  meter.dumpLabel:SetText("dump")
+  meter.dumpLabel:SetText(T("dump"))
   meter.dumpLabel:Hide()
   for i = 1, 2 do
     local d = MakeIcon(meter, 22)
@@ -1037,7 +1090,7 @@ Update = function()
   BuildHUD()
   if cfg.locked == false and unlockedAt and Now() - unlockedAt > UNLOCK_MAX_SEC then
     cfg.locked = true
-    Wayfarer.Print("procs: HUD locked again")
+    Wayfarer.Print(T("procs: HUD locked again"))
     RefreshSettings()
   end
   local unlocked = cfg.locked == false
@@ -1046,7 +1099,7 @@ Update = function()
   local pcm = PCm()
   if test.on and Now() - test.start > TEST_MAX_SEC then
     test.on = false
-    Wayfarer.Print("procs: test mode ended")
+    Wayfarer.Print(T("procs: test mode ended"))
     RefreshSettings()
   end
   if test.on then
@@ -1282,7 +1335,7 @@ local function OnEvent(_, event, a1, a2, a3)
     MaybeScan()
     if test.on then
       test.on = false
-      Wayfarer.Print("procs: test mode off (combat)")
+      Wayfarer.Print(T("procs: test mode off (combat)"))
     end
     SafeUpdate()
   elseif event == "PLAYER_REGEN_ENABLED" then
@@ -1354,7 +1407,7 @@ function Mod.Apply()
     active, whyInactive = false, "disabled"
   elseif not classFile then
     active, whyInactive = false, "class unknown"
-  elseif not TRIGGERS[classFile] or #TRIGGERS[classFile] == 0 then
+  elseif (not TRIGGERS[classFile] or #TRIGGERS[classFile] == 0) and n == 0 then
     active, whyInactive = false, "no triggers for " .. classFile
   elseif n == 0 then
     active, whyInactive = false, string.format("none of %d %s spells known to this client", total, classFile)
@@ -1392,14 +1445,20 @@ function Mod.Start()
   Mod.Apply()
 end
 
+Wayfarer.Lang.OnChange(function()
+  if meter and meter.dumpLabel then
+    meter.dumpLabel:SetText(T("dump"))
+  end
+end)
+
 function Mod.SetTest(on)
   if on and not active then
-    Wayfarer.Print("procs: test mode unavailable — " .. tostring(whyInactive))
+    Wayfarer.Print(string.format(T("procs: test mode unavailable — %s"), tostring(whyInactive)))
     test.on = false
     return false, true
   end
   if on and InCombat() then
-    Wayfarer.Print("procs: test mode only out of combat")
+    Wayfarer.Print(T("procs: test mode only out of combat"))
     return false, true
   end
   test.on = on and true or false
@@ -1448,6 +1507,120 @@ function Mod.Status()
     .. (pcm and (" | " .. pcm.Status() .. (cfg.container == false and " (off)" or "")) or "")
 end
 
+-- ---------------------------------------------------------------------------
+-- Buffs the player can tick as procs (Settings > Procs, /wf proc add)
+-- ---------------------------------------------------------------------------
+
+--- The player's auras cannot be read right now (combat, or the client says they are secret).
+local function AurasSecret()
+  if InCombat() then
+    return true
+  end
+  local f = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  if f then
+    local ok, v = pcall(f)
+    return ok and v == true
+  end
+  return false
+end
+
+--- The player's current buffs as { { id, name, icon } }, read out of combat only. nil, why when they cannot be read
+--- ("combat" while the auras are secret, "unavailable" when the client has no aura list).
+function Mod.ListBuffs()
+  if AurasSecret() then
+    return nil, "combat"
+  end
+  local fn = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+  if not fn then
+    return nil, "unavailable"
+  end
+  local list, seen = {}, {}
+  for n = 1, 40 do
+    local ok, data = pcall(fn, "player", n, "HELPFUL")
+    if not ok then
+      if n == 1 then
+        return nil, "combat"
+      end
+      break
+    end
+    if type(data) ~= "table" then
+      break
+    end
+    local id = Num(data.spellId)
+    if id and not seen[id] then
+      seen[id] = true
+      local nm, ic = SpellInfo(id)
+      local icon = data.icon
+      if IsSecret(icon) or not icon then
+        icon = ic
+      end
+      list[#list + 1] = { id = id, name = Str(data.name) or nm or string.format(T("Spell %d"), id), icon = icon }
+    end
+  end
+  return list
+end
+
+--- "builtin" (a trigger of the player's class, or learned automatically: always on), "user" (ticked by the player) or nil.
+function Mod.IdState(id)
+  if UserIds()[id] then
+    return "user"
+  end
+  ResolveClass()
+  for _, t in ipairs(classFile and TRIGGERS[classFile] or {}) do
+    if t.kind == "proc" and ContainsId(t.auras or {}, id) then
+      return "builtin"
+    end
+  end
+  return ContainsId(LearnedIds(), id) and "builtin" or nil
+end
+
+--- The ids the player ticked, sorted: { { id, name = saved name or nil } }.
+function Mod.UserList()
+  local out = {}
+  for id, v in pairs(UserIds()) do
+    if type(id) == "number" then
+      out[#out + 1] = { id = id, name = type(v) == "string" and v or nil }
+    end
+  end
+  table.sort(out, function(a, b)
+    return a.id < b.id
+  end)
+  return out
+end
+
+--- Tick (on) or untick one buff as a proc. Saved in learnedIds (what the container follows) and userIds (what the player
+--- may remove again); applied to the container filters (deferred to the end of combat) and to the proc entries.
+--- Returns "added", "removed", "known" (already followed), "full", "invalid" or "missing" (nothing to remove).
+function Mod.SetUserId(id, on, name)
+  id = Num(id)
+  if not id or id <= 0 or id ~= math.floor(id) or not PCm() then
+    return "invalid"
+  end
+  local users, saved = UserIds(), LearnedIds()
+  if on then
+    if Mod.IdState(id) or PCm().HasId(id) then
+      return "known"
+    end
+    if #saved >= LEARN_CAP then
+      return "full"
+    end
+    saved[#saved + 1] = id
+    users[id] = Str(name) or true
+  else
+    if not users[id] then
+      return "missing"
+    end
+    users[id] = nil
+    for i = #saved, 1, -1 do
+      if saved[i] == id then
+        table.remove(saved, i)
+      end
+    end
+  end
+  Mod.Apply()
+  return on and "added" or "removed"
+end
+
 RefreshSettings = function()
   if Wayfarer.Settings and Wayfarer.Settings.Refresh then
     Wayfarer.Settings.Refresh()
@@ -1456,19 +1629,21 @@ end
 
 local AURA_FILTERS = { "HELPFUL", "HARMFUL" } -- /wf proc auras (was an undefined global)
 
-local HELP = {
-  "/wf proc on/off — procs and timers module",
-  "/wf proc test — fake 0-4 stacks to place the HUD (again to stop)",
-  "/wf proc unlock/lock — drag the HUD / fix it",
-  "/wf proc reset — default position and scale",
-  "/wf proc status — what is running and why",
-  "/wf proc debug — print id and name of each cast (to find the right spell ids)",
-  "/wf proc auras — list your current auras with ids",
-  "/wf proc diag — run in combat with a proc up: shows what the client lets the addon read",
-  "/wf proc add <spellId> — let the combat proc icons (container) follow one more aura id",
-  "/wf proc ids — the aura ids the container follows",
-  "/wf proc container on/off/refresh — container proc icons (works in combat) or own icons only",
-}
+local function HelpLines()
+  return {
+    T("/wf proc on/off — procs and timers module"),
+    T("/wf proc test — fake 0-4 stacks to place the HUD (again to stop)"),
+    T("/wf proc unlock/lock — drag the HUD / fix it"),
+    T("/wf proc reset — default position and scale"),
+    T("/wf proc status — what is running and why"),
+    T("/wf proc debug — print id and name of each cast (to find the right spell ids)"),
+    T("/wf proc auras — list your current auras with ids"),
+    T("/wf proc diag — run in combat with a proc up: shows what the client lets the addon read"),
+    T("/wf proc add <spellId> — let the combat proc icons (container) follow one more aura id"),
+    T("/wf proc ids — the aura ids the container follows"),
+    T("/wf proc container on/off/refresh — container proc icons (works in combat) or own icons only"),
+  }
+end
 
 function Mod.Slash(rest)
   rest = (rest or ""):match("^%s*(.-)%s*$") or ""
@@ -1477,26 +1652,27 @@ function Mod.Slash(rest)
   local addId = rest:match("^add%s+(%d+)$")
   local cmode = rest:match("^container%s*(%a*)$")
   if rest == "" or rest == "help" then
-    for _, l in ipairs(HELP) do
+    for _, l in ipairs(HelpLines()) do
       P(l)
     end
   elseif rest == "on" or rest == "off" then
     cfg.enabled = rest == "on"
     Mod.Apply()
-    P("procs: " .. (cfg.enabled and "on" or "off") .. (active and "" or (cfg.enabled and (" — " .. tostring(whyInactive)) or "")))
+    P((cfg.enabled and T("procs: on") or T("procs: off"))
+      .. (active and "" or (cfg.enabled and (" — " .. tostring(whyInactive)) or "")))
   elseif rest == "test" then
     local on, refused = Mod.SetTest(not test.on)
     if on then
-      P("procs: test mode on (/wf proc test to stop)")
+      P(T("procs: test mode on (/wf proc test to stop)"))
     elseif active and not refused then
-      P("procs: test mode off")
+      P(T("procs: test mode off"))
     end
   elseif rest == "unlock" or rest == "lock" then
     Mod.SetLocked(rest == "lock")
-    P(rest == "lock" and "procs: HUD locked" or "procs: HUD unlocked — drag it, then /wf proc lock")
+    P(rest == "lock" and T("procs: HUD locked") or T("procs: HUD unlocked — drag it, then /wf proc lock"))
   elseif rest == "reset" then
     Mod.ResetPosition()
-    P("procs: position reset")
+    P(T("procs: position reset"))
   elseif rest == "status" then
     P("procs: " .. Mod.Status())
   elseif rest == "debug" then
@@ -1589,15 +1765,15 @@ function Mod.Slash(rest)
     local ok0, d0 = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL")
     P("diag: GetAuraDataByIndex(player,1,HELPFUL) -> " .. (ok0 and (type(d0) == "table" and ("table id=" .. tostring(Num(d0.spellId)) .. " name=" .. tostring(Str(d0.name))) or tostring(d0)) or ("ERROR " .. tostring(d0):sub(1, 80))))
   elseif addId then
-    local r = RememberId(tonumber(addId))
+    local r = Mod.SetUserId(tonumber(addId), true, (SpellInfo(tonumber(addId))))
     local pcm = PCm()
     local msgs = {
-      added = "added (applied to the container" .. (InCombat() and " after combat)" or ")"),
-      known = "already followed",
-      full = string.format("list full (%d learned ids)", LEARN_CAP),
-      invalid = "not usable (container module missing or bad id)",
+      added = InCombat() and T("added (applied to the container after combat)") or T("added (applied to the container)"),
+      known = T("already followed"),
+      full = string.format(T("list full (%d saved ids)"), LEARN_CAP),
+      invalid = T("not usable (container module missing or bad id)"),
     }
-    P(string.format("procs: aura id %s %s", addId, msgs[r] or r))
+    P(string.format(T("procs: aura id %s %s"), addId, msgs[r] or r))
     if pcm and r == "added" then
       P("procs: " .. pcm.Status())
     end
@@ -1608,20 +1784,20 @@ function Mod.Slash(rest)
     for _, id in ipairs(list) do
       parts[#parts + 1] = tostring(id) .. "=" .. tostring(SpellInfo(id) or "?")
     end
-    P(string.format("procs: container ids (%d): %s", #list, #parts > 0 and table.concat(parts, ", ") or "none"))
+    P(string.format(T("procs: container ids (%d): %s"), #list, #parts > 0 and table.concat(parts, ", ") or T("none")))
   elseif cmode then
     local pcm = PCm()
     if not pcm then
-      P("procs: container module missing")
+      P(T("procs: container module missing"))
     elseif cmode == "on" or cmode == "off" then
       cfg.container = cmode == "on"
       if cmode == "on" then
         pcm.Reset() -- a failed build is tried again out of combat
       end
       SafeUpdate()
-      P("procs: container " .. cmode .. " — " .. pcm.Status())
+      P(string.format(T("procs: container %s — %s"), cmode, pcm.Status()))
     elseif cmode == "refresh" then
-      P("procs: container refresh " .. (pcm.Refresh() and "done" or "not possible") .. " — " .. pcm.Status())
+      P(string.format(T("procs: container refresh %s — %s"), pcm.Refresh() and T("done") or T("not possible"), pcm.Status()))
     else
       P("procs: " .. pcm.Status() .. (cfg.container == false and " (switched off)" or ""))
     end
@@ -1639,7 +1815,7 @@ function Mod.Slash(rest)
     end
     P(string.format("procs: %d auras listed; stacks entry: %s", n, stacksEntry and (stacksEntry.localName or "?") or "none"))
   else
-    P("usage: /wf proc on/off/test/unlock/lock/reset/status/diag/add <id>/ids/container")
+    P(T("usage: /wf proc on/off/test/unlock/lock/reset/status/diag/add <id>/ids/container"))
   end
   RefreshSettings()
 end
@@ -1647,78 +1823,81 @@ end
 --- Settings section (Settings.lua calls this once with H = helpers); returns the content height.
 function Mod.BuildSettings(sec, H)
   local y = 0
-  H.Heading(sec, "Procs and timers", y)
+  H.Heading(sec, T("Procs and timers"), y)
   y = y - 30
-  H.Check(sec, "Enable procs and timers", y, function()
+  H.Check(sec, T("Enable procs and timers"), y, function()
     return H.Profile().procHUD.enabled
   end, function(on)
     H.Profile().procHUD.enabled = on
     Mod.Apply()
     RefreshSettings()
-  end)
+  end, T("Switch the whole procs and timers module on or off."))
   y = y - 28
-  H.Check(sec, "Arcane Blast stack meter (mage only)", y, function()
+  H.Check(sec, T("Arcane Blast stack meter (mage only)"), y, function()
     return H.Profile().procHUD.meter ~= false
   end, function(on)
     H.Profile().procHUD.meter = on
     SafeUpdate()
-  end)
+  end, T("Show the Arcane Blast stack meter (pips and timer) while you have stacks."))
   y = y - 28
-  H.Check(sec, "Show the next stack dimmed while the cast runs", y, function()
+  H.Check(sec, T("Show the next stack dimmed while the cast runs"), y, function()
     return H.Profile().procHUD.upcoming ~= false
   end, function(on)
     H.Profile().procHUD.upcoming = on
     SafeUpdate()
-  end)
+  end, T("Show the next Arcane Blast stack dimmed while its cast is still running."))
   y = y - 28
-  H.Check(sec, "Proc icons (Clearcasting, Missile Barrage, Flurry, ...)", y, function()
+  H.Check(sec, T("Proc icons (Clearcasting, Missile Barrage, Flurry, ...)"), y, function()
     return H.Profile().procHUD.procs ~= false
   end, function(on)
     H.Profile().procHUD.procs = on
     SafeUpdate()
-  end)
+  end, T("Show an icon for each proc buff of your class (and the buffs you tick below) while it is on you."))
   y = y - 28
-  H.Check(sec, "Dump hint at max stacks (Arcane Wrath, Missiles)", y, function()
+  H.Check(sec, T("Dump hint at max stacks (Arcane Wrath, Missiles)"), y, function()
     return H.Profile().procHUD.dumpHint ~= false
   end, function(on)
     H.Profile().procHUD.dumpHint = on
     SafeUpdate()
-  end)
+  end, T("At 4 stacks, show the spells to spend them on (Arcane Wrath, Arcane Missiles)."))
   y = y - 28
-  H.Check(sec, "Glow on action bar buttons (own overlay)", y, function()
+  H.Check(sec, T("Glow on action bar buttons (own overlay)"), y, function()
     return H.Profile().procHUD.actionGlow and true or false
   end, function(on)
     H.Profile().procHUD.actionGlow = on
     buttonsDirty = true
     MaybeScan()
     SafeUpdate()
-  end)
+  end, T("Draw an extra glow over the matching action bar buttons; the buttons themselves are not changed."))
   y = y - 46
-  H.Slider(sec, "Scale %", y, 50, 200, function()
+  H.Slider(sec, T("Scale %"), y, 50, 200, function()
     return tonumber(H.Profile().procHUD.scale) or 100
   end, function(v)
     H.Profile().procHUD.scale = v
     Place()
     SafeUpdate()
-  end)
+  end, T("Size of the whole procs HUD in percent, from 50 to 200."))
   y = y - 40
-  H.Check(sec, "Unlock position (drag the HUD)", y, function()
+  H.Check(sec, T("Unlock position (drag the HUD)"), y, function()
     return not H.Profile().procHUD.locked
   end, function(on)
     Mod.SetLocked(not on)
-  end)
+  end, T("Unlock the HUD so you can drag it to a new place; it locks itself again after 90 seconds."))
   y = y - 28
-  H.Check(sec, "Test mode (fake 0-4 stacks, out of combat)", y, function()
+  H.Check(sec, T("Test mode (fake 0-4 stacks, out of combat)"), y, function()
     return test.on
   end, function(on)
     Mod.SetTest(on)
     RefreshSettings()
-  end)
+  end, T("Show fake stacks and proc icons out of combat to place the HUD; it ends by itself after 30 seconds."))
   y = y - 32
   local btn = CreateFrame("Button", nil, sec, "UIPanelButtonTemplate")
   btn:SetSize(140, 22)
   btn:SetPoint("TOPLEFT", 18, y)
-  btn:SetText("Reset position")
+  H.Bind(function(s)
+    btn:SetText(s)
+  end, T("Reset position"))
+  H.Tip(btn, T("Put the procs HUD back to its default position and scale."))
   btn:SetScript("OnClick", function()
     Guard("settings reset", function()
       Mod.ResetPosition()
@@ -1728,9 +1907,14 @@ function Mod.BuildSettings(sec, H)
   y = y - 32
   local status = H.Note(sec, "", y)
   H.Register(function()
-    status:SetText("Status: " .. Mod.Status())
+    status:SetText(string.format(T("Status: %s"), Mod.Status()))
   end)
   y = y - 30
-  H.Note(sec, "Only your own class is tracked. Mage: stack meter, dump hint and proc icons. Shaman, druid, priest and warlock: proc icons only (Clearcasting, Flurry, Nature's Swiftness, Nature's Grace, Inner Focus, Spirit Tap, Power Infusion, Shadow Trance), shown while the buff is up; other classes have nothing and the module stays off. In combat the stack count is predicted from your casts and corrected from the real aura whenever the game lets addons read it. Chat: /wf proc help.", y)
-  return -y + 60
+  H.Note(sec, T("Only your own class is tracked. Mage: stack meter, dump hint and proc icons. Shaman, druid, priest and warlock: proc icons only (Clearcasting, Flurry, Nature's Swiftness, Nature's Grace, Inner Focus, Spirit Tap, Power Infusion, Shadow Trance), shown while the buff is up. Any other buff can be added in the list below, for every class. In combat the stack count is predicted from your casts and corrected from the real aura whenever the game lets addons read it. Chat: /wf proc help."), y)
+  y = y - 124
+  local list = Wayfarer.ProcList
+  if list and list.Build then
+    y = list.Build(sec, H, y)
+  end
+  return -y + 40
 end

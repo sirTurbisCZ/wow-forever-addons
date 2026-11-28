@@ -10,6 +10,13 @@ Seekwell.Modules = Seekwell.Modules or {}
 
 local L = Seekwell.L or {}
 local Config = Seekwell.Config
+local T = Seekwell.Lang.T
+
+-- the Key Bindings screen reads this global: keep it in the active language
+local function ApplyBindingNames()
+  BINDING_NAME_SEEKWELL_TARGET = T("Show my target's drops")
+end
+Seekwell.Lang.OnChange(ApplyBindingNames)
 
 local function Print(...)
   local parts = {}
@@ -79,6 +86,7 @@ local function Boot()
   booted = true
   Config.EnsureDB()
   Config.EnsureCharDB()
+  ApplyBindingNames()
   if Seekwell.Loot then
     SafeCall("loot.start", Seekwell.Loot.Start)
   end
@@ -93,7 +101,12 @@ local function Boot()
     SafeCall("start." .. st.name, st.fn)
   end
   local tinny = Seekwell.Tinny and Seekwell.Tinny.Available()
-  Print(string.format(L.LOADED or "v%s · /sw", tostring(Config.VERSION)) .. " · " .. (tinny and (L.TINNY_YES or "Tinny data: yes") or (L.TINNY_NO or "no Tinny data")))
+  Print(string.format(L.LOADED or "v%s · /sw", tostring(Config.VERSION)) .. " · " .. T(tinny and (L.TINNY_YES or "Tinny data: yes") or (L.TINNY_NO or "no Tinny data")))
+  -- one extra line, once per account (SeekwellDB.welcomed; /sw reset keeps it)
+  if type(SeekwellDB) == "table" and not SeekwellDB.welcomed then
+    SeekwellDB.welcomed = true
+    Print(T(L.WELCOME or "First time with Seekwell? Settings: the minimap button or /sw."))
+  end
 end
 
 local bootFrame = CreateFrame("Frame")
@@ -155,19 +168,22 @@ local function Probe()
 end
 
 local function Status()
-  local T = Seekwell.Tinny
-  local c = T.Counts()
-  Print(string.format("v%s · schema %d", tostring(Config.VERSION), Config.CURRENT_SCHEMA))
-  if T.Available() then
-    Print(string.format("Tinny data: Forever %d npc (asOf %s) · Classic %d npc", c.forever, tostring(T.AsOf() or "-"), c.starter))
+  local Ti = Seekwell.Tinny
+  local c = Ti.Counts()
+  local function OnOff(v)
+    return v and T("on") or T("off")
+  end
+  Print(string.format(T("v%s · schema %d"), tostring(Config.VERSION), Config.CURRENT_SCHEMA))
+  if Ti.Available() then
+    Print(string.format(T("Tinny data: Forever %d npc (asOf %s) · Classic %d npc"), c.forever, tostring(Ti.AsOf() or "-"), c.starter))
   else
-    Print(L.TINNY_MISSING or "Tinny data not available")
+    Print(T(L.TINNY_MISSING or "Tinny data not available"))
   end
   local st = Seekwell.Learned.Stats()
-  Print(string.format("learned: %d npc · %d kills · %d drops · ~%d KB · learning %s", st.npcs, st.kills, st.items,
-    math.floor(st.bytes / 1024 + 0.5), Config.Get().learn and "on" or "off"))
-  Print(string.format("wishlist: %d item(s) · tooltip lines %s (%d) · Classic estimates %s", Seekwell.Wish.Count(),
-    Config.Get().tooltip.enabled and "on" or "off", tonumber(Config.Get().tooltip.max) or 3, Config.Get().classic and "on" or "off"))
+  Print(string.format(T("learned: %d npc · %d kills · %d drops · ~%d KB · learning %s"), st.npcs, st.kills, st.items,
+    math.floor(st.bytes / 1024 + 0.5), OnOff(Config.Get().learn)))
+  Print(string.format(T("wishlist: %d item(s) · tooltip lines %s (%d) · Classic estimates %s"), Seekwell.Wish.Count(),
+    OnOff(Config.Get().tooltip.enabled), tonumber(Config.Get().tooltip.max) or 3, OnOff(Config.Get().classic)))
   for _, st in ipairs(Seekwell._status or {}) do
     local ok, text = pcall(st.fn)
     Print(st.name .. ": " .. (ok and tostring(text) or ("error " .. tostring(text))))
@@ -186,6 +202,15 @@ local function RefreshUI()
   end
 end
 
+--- Settings back to the defaults (learned data and the wishlist stay); /sw reset and the Settings page button.
+function Seekwell.ResetSettings()
+  Config.Reset()
+  Seekwell.Registry.ClearCache()
+  Seekwell.Lang.Notify() -- the language setting is back to auto
+  Print(T(L.CONFIG_RESET))
+  RefreshUI()
+end
+
 local function Slash(msg)
   msg = (msg or ""):match("^%s*(.-)%s*$") or ""
   local cmd, rest = msg:match("^(%S+)%s*(.*)$")
@@ -199,7 +224,7 @@ local function Slash(msg)
     end
   elseif cmd == "help" or cmd == "?" then
     for _, line in ipairs(L.HELP_LINES or {}) do
-      Print(line)
+      Print(T(line))
     end
   elseif cmd == "settings" or cmd == "options" then
     if Seekwell.Window and Seekwell.Window.ShowSettings then
@@ -217,38 +242,45 @@ local function Slash(msg)
     local M = Seekwell.Modules.Minimap
     if rest == "reset" then
       M.Reset()
-      Print(L.MINIMAP_RESET)
+      Print(T(L.MINIMAP_RESET))
     elseif rest == "on" or rest == "off" then
       M.SetShown(rest == "on")
-      Print(rest == "on" and L.MINIMAP_SHOWN or L.MINIMAP_HIDDEN)
+      Print(T(rest == "on" and L.MINIMAP_SHOWN or L.MINIMAP_HIDDEN))
     else
-      Print("usage: /sw minimap on/off/reset")
+      Print(T("usage: /sw minimap on/off/reset"))
     end
   elseif cmd == "reset" then
     if rest == "learned" then
       Seekwell.Learned.Clear()
       Seekwell.Registry.ClearCache()
-      Print(L.LEARNED_RESET)
+      Print(T(L.LEARNED_RESET))
     elseif rest == "" then
-      Config.Reset()
-      Seekwell.Registry.ClearCache()
-      Print(L.CONFIG_RESET)
+      Seekwell.ResetSettings()
+      return
     else
-      Print("usage: /sw reset | /sw reset learned")
+      Print(T("usage: /sw reset | /sw reset learned"))
       return
     end
     RefreshUI()
   elseif cmd == "dev" then
     if rest == "on" or rest == "off" then
       s.dev = rest == "on"
-      Print(s.dev and L.DEV_ON or L.DEV_OFF)
+      Print(T(s.dev and L.DEV_ON or L.DEV_OFF))
     else
-      Print("usage: /sw dev on/off (now " .. (s.dev and "on" or "off") .. ")")
+      Print(string.format(T("usage: /sw dev on/off (now %s)"), s.dev and T("on") or T("off")))
+    end
+  elseif cmd == "lang" or cmd == "language" then
+    if rest == "auto" or rest == "en" or rest == "cs" then
+      local Lg = Seekwell.Lang
+      Lg.Set(rest)
+      Print(string.format(T("language: %s"), Lg.ModeLabel(rest)))
+    else
+      Print(string.format(T("usage: /sw lang auto/en/cs (now %s)"), Seekwell.Lang.ModeLabel(Seekwell.Lang.Mode())))
     end
   elseif Seekwell._slash and Seekwell._slash[cmd] then
     SafeCall("slash " .. cmd, Seekwell._slash[cmd], rest)
   else
-    Print(L.UNKNOWN_CMD)
+    Print(T(L.UNKNOWN_CMD))
   end
 end
 
