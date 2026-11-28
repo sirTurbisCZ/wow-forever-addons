@@ -38,7 +38,7 @@ local function NewPin()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         Seekwell.Map.FillTooltip(GameTooltip, self.pt)
         if self.dist then
-          GameTooltip:AddLine(string.format("%d yd", self.dist), 0.8, 0.8, 0.8)
+          GameTooltip:AddLine(string.format(Seekwell.Lang.T("%d yd"), self.dist), 0.8, 0.8, 0.8)
         end
         GameTooltip:Show()
       end)

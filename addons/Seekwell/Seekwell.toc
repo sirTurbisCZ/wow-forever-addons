@@ -5,14 +5,18 @@
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
-## Version: 0.6.1
+## Version: 0.7.0
 ## SavedVariables: SeekwellDB
 ## SavedVariablesPerCharacter: SeekwellCharDB
 ## OptionalDeps: ForeverErrorLog, TnnysMobLoot, ForeverDungeonJournal, ForeverDBData
 ## DefaultState: enabled
 ## Category: Utility
 
+Locale/Lang.lua
 Locale/enUS.lua
+Locale/csCZ.lua
+Locale/csCZ_ui.lua
+Locale/csCZ_browser.lua
 Config.lua
 Util/Ext.lua
 Util/Secret.lua
@@ -36,7 +40,11 @@ Map/WorldPins.lua
 Map/MinimapPins.lua
 Net/Share.lua
 UI/Tooltip.lua
+UI/Tips.lua
 UI/Window.lua
+UI/DataSources.lua
+UI/Report.lua
+UI/SettingsPanel.lua
 UI/TargetPanel.lua
 UI/Alerts.lua
 UI/ZoneView.lua

@@ -16,7 +16,7 @@ Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
 Config.MAX_SESSION_LINES = MAX_SESSION_LINES
 Config.MAX_AGENT_EXPORT_LINES = MAX_AGENT_EXPORT_LINES
-Config.VERSION = "0.3.2"
+Config.VERSION = "0.4.0"
 
 local function Defaults()
   return {
@@ -30,6 +30,12 @@ local function Defaults()
     -- 0.3.0: record ADDON_ACTION_BLOCKED / ADDON_ACTION_FORBIDDEN as errors.
     captureTaint = true,
     minimapHide = false,
+    -- 0.4.0: the minimap button blinks about 2 s when a new error is recorded and the window is closed.
+    blink = true,
+    -- 0.4.0: false only in a brand-new database; the first-run line sets it (an older database counts as welcomed).
+    welcomed = false,
+    -- #64: "auto" (Czech with a Czech client or the CzechForever addon), "en" or "cs".
+    language = "auto",
     minimap = { angle = 245 },
     window = {},
     errors = {},
@@ -156,6 +162,15 @@ function Config.EnsureDB()
   if db.captureTaint == nil then
     db.captureTaint = true
   end
+  if db.blink == nil then
+    db.blink = true
+  end
+  if db.welcomed == nil then
+    db.welcomed = true -- a database from before 0.4.0: not a first run
+  end
+  if db.language ~= "auto" and db.language ~= "en" and db.language ~= "cs" then
+    db.language = "auto"
+  end
   if type(db.minimap) ~= "table" then
     db.minimap = { angle = 245 }
   end
@@ -169,7 +184,11 @@ end
 
 --- Reset config to defaults and clear the error ring; refresh the minimap button and window position.
 function Config.Reset()
+  local welcomed = type(ForeverErrorLogDB) == "table" and ForeverErrorLogDB.welcomed
   ForeverErrorLogDB = Defaults()
+  if welcomed ~= nil then
+    ForeverErrorLogDB.welcomed = welcomed -- a reset does not bring the first-run line back
+  end
   if ForeverErrorLog and ForeverErrorLog.ResetRepeatState then
     ForeverErrorLog.ResetRepeatState()
   end
@@ -180,6 +199,9 @@ function Config.Reset()
     end
     if W.ApplyPosition then
       pcall(W.ApplyPosition)
+    end
+    if W.ApplyLanguage then
+      pcall(W.ApplyLanguage)
     end
   end
   return ForeverErrorLogDB

@@ -411,6 +411,8 @@ function Wish.AddByText(text)
 end
 
 --- /sw wish add|del|list <text>
+local T = Seekwell.Lang.T
+
 local function Say(msg)
   if Seekwell.Print then
     Seekwell.Print(msg)
@@ -428,18 +430,18 @@ local function Slash(rest)
   elseif cmd == "add" then
     local st, info = Wish.AddByText(arg)
     if st == "added" then
-      Say("wishlist: added " .. info.name .. " (item " .. info.id .. ")" .. (Wish.Qty(info.id) > 1 and (" x" .. Wish.Qty(info.id)) or ""))
+      Say(string.format(T("wishlist: added %s (item %s)%s"), info.name, tostring(info.id), (Wish.Qty(info.id) > 1 and (" x" .. Wish.Qty(info.id)) or "")))
     elseif st == "qty" then
-      Say("wishlist: " .. info.name .. " now wanted x" .. Wish.Qty(info.id))
+      Say(string.format(T("wishlist: %s now wanted x%s"), info.name, tostring(Wish.Qty(info.id))))
     elseif st == "exists" then
-      Say("wishlist: " .. info.name .. " is already on the list")
+      Say(string.format(T("wishlist: %s is already on the list"), info.name))
     elseif st == "many" then
-      Say("wishlist: several items match, be more specific or use the id:")
+      Say(T("wishlist: several items match, be more specific or use the id:"))
       for _, f in ipairs(info) do
         Say("  " .. f.name .. "  (/sw wish add " .. f.id .. ")")
       end
     else
-      Say("wishlist: no item found for \"" .. arg .. "\" (names of items you have not met may need a second try after the client loads them; links and ids always work)")
+      Say(string.format(T("wishlist: no item found for \"%s\" (names of items you have not met may need a second try after the client loads them; links and ids always work)"), arg))
     end
     if Seekwell.Window and Seekwell.Window.Refresh then
       pcall(Seekwell.Window.Refresh)
@@ -447,7 +449,7 @@ local function Slash(rest)
   elseif cmd == "qty" then
     local name, n = arg:match("^(.-)%s+(%d+)$")
     if not name then
-      Say("usage: /sw wish qty <name/id> <amount>")
+      Say(T("usage: /sw wish qty <name/id> <amount>"))
     else
       local found = Wish.Find(name, 8)
       local hit
@@ -459,9 +461,9 @@ local function Slash(rest)
       end
       if hit and Wish.SetQty(hit.id, n) then
         Wish.RefreshOwned()
-        Say("wishlist: " .. hit.name .. " wanted x" .. Wish.Qty(hit.id) .. " (you have " .. Wish.Have(hit.id) .. ")")
+        Say(string.format(T("wishlist: %s wanted x%s (you have %s)"), hit.name, tostring(Wish.Qty(hit.id)), tostring(Wish.Have(hit.id))))
       else
-        Say("wishlist: nothing on the list matches \"" .. name .. "\"")
+        Say(string.format(T("wishlist: nothing on the list matches \"%s\""), name))
       end
     end
   elseif cmd == "del" or cmd == "remove" then
@@ -475,21 +477,21 @@ local function Slash(rest)
     end
     if hit then
       Wish.Remove(hit.id)
-      Say("wishlist: removed " .. hit.name)
+      Say(string.format(T("wishlist: removed %s"), hit.name))
       if Seekwell.Window and Seekwell.Window.Refresh then
         pcall(Seekwell.Window.Refresh)
       end
     else
-      Say("wishlist: nothing on the list matches \"" .. arg .. "\"")
+      Say(string.format(T("wishlist: nothing on the list matches \"%s\""), arg))
     end
   elseif cmd == "list" then
     local items = Wish.Items()
-    Say("wishlist: " .. #items .. " item(s)")
+    Say(string.format(T("wishlist: %d item(s)"), #items))
     for _, w in ipairs(items) do
-      Say("  " .. (CachedName(w.id) or ("item " .. w.id)) .. "  " .. Wish.Have(w.id) .. "/" .. Wish.Qty(w.id) .. (Wish.IsOwned(w.id) and "  (done)" or ""))
+      Say("  " .. (CachedName(w.id) or string.format(T("item %s"), tostring(w.id))) .. "  " .. Wish.Have(w.id) .. "/" .. Wish.Qty(w.id) .. (Wish.IsOwned(w.id) and ("  " .. T("(done)")) or ""))
     end
   else
-    Say("usage: /sw wish [add <name/link/id> [x20] | qty <name/id> <n> | del <name> | list]")
+    Say(T("usage: /sw wish [add <name/link/id> [x20] | qty <name/id> <n> | del <name> | list]"))
   end
 end
 

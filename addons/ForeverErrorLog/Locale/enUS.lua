@@ -30,6 +30,8 @@ L.HELP_LINES = {
   "/felog dev on/off — dev telemetry (default off)",
   "/felog [settings] — open the error window · /felog minimap — toggle the minimap button",
   "/felog taint on/off — record blocked/forbidden addon actions (default on)",
+  "/felog blink on/off — the minimap button blinks on a new error (default on)",
+  "/felog lang auto/en/cs — interface language (default auto)",
 }
 L.LIST_HEADER = "%d error(s) — last 15:"
 L.DUMP_HINT = "send WTF/.../SavedVariables/ForeverErrorLog.lua after /reload (sessionLog + errors)"
@@ -45,3 +47,5 @@ L.DEV_STATUS = "dev telemetry: %s — /felog dev on/off"
 L.BUGGRABBER = "hooked into BugGrabber"
 L.NO_SETHANDLER = "seterrorhandler missing — use /console scriptErrors 1 at least"
 L.TAINT_STATUS = "taint capture: %s — /felog taint on/off"
+L.BLINK_STATUS = "minimap blink: %s — /felog blink on/off"
+L.WELCOME = "First time with ForeverErrorLog? /felog opens the error window."

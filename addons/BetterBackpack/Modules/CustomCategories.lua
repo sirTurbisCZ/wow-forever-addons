@@ -358,6 +358,8 @@ local function PopupData(self)
   return parent and parent.data
 end
 
+local T = BetterBackpack.Lang.T
+local N = BetterBackpack.Lang.N
 local popupsReady = false
 local function EnsurePopups()
   if popupsReady or not StaticPopupDialogs then
@@ -365,7 +367,7 @@ local function EnsurePopups()
   end
   popupsReady = true
   StaticPopupDialogs.BETTERBACKPACK_NEW_LANE = {
-    text = "New lane name:",
+    text = N("New lane name:"),
     button1 = ACCEPT or "Accept",
     button2 = CANCEL or "Cancel",
     hasEditBox = true,
@@ -388,7 +390,7 @@ local function EnsurePopups()
     preferredIndex = 3,
   }
   StaticPopupDialogs.BETTERBACKPACK_RENAME_LANE = {
-    text = "Rename lane:",
+    text = N("Rename lane:"),
     button1 = ACCEPT or "Accept",
     button2 = CANCEL or "Cancel",
     hasEditBox = true,
@@ -411,7 +413,7 @@ local function EnsurePopups()
     preferredIndex = 3,
   }
   StaticPopupDialogs.BETTERBACKPACK_DELETE_LANE = {
-    text = "Delete lane \"%s\"? Its items go back to their default lanes.",
+    text = N("Delete lane \"%s\"? Its items go back to their default lanes."),
     button1 = DELETE or "Delete",
     button2 = CANCEL or "Cancel",
     OnAccept = function(self, data)
@@ -424,7 +426,7 @@ local function EnsurePopups()
     preferredIndex = 3,
   }
   StaticPopupDialogs.BETTERBACKPACK_FORGET_RULES = {
-    text = "Forget every item you taught by dragging? Items return to their default lanes.",
+    text = N("Forget every item you taught by dragging? Items return to their default lanes."),
     button1 = YES or "Yes",
     button2 = NO or "No",
     OnAccept = function()
@@ -441,6 +443,11 @@ end
 local function ShowPopup(which, textArg, data, prefill)
   if not EnsurePopups() or not StaticPopup_Show then
     return
+  end
+  local d = StaticPopupDialogs[which]
+  if d then
+    d.srcText = d.srcText or d.text
+    d.text = T(d.srcText) -- follow the language (#64)
   end
   local dialog = StaticPopup_Show(which, textArg, nil, data)
   if dialog then

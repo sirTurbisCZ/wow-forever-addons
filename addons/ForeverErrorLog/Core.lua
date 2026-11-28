@@ -1,6 +1,6 @@
 --[[
   Forever Error Log — lean capture of Lua errors into SavedVariables.
-  /felog [window]|help|list|dump|session|archive|clear|reset|minimap  (+ on|off, ui|dev|taint on|off)
+  /felog [window]|help|list|dump|session|archive|clear|reset|minimap|blink  (+ on|off, ui|dev|taint|blink on|off)
   Dev telemetry (diagnostic feed and session export) runs only after /felog dev on.
 ]]
 
@@ -9,6 +9,8 @@ local addonName = ...
 ForeverErrorLog = ForeverErrorLog or {}
 
 local L = ForeverErrorLog.L or {}
+local Lang = ForeverErrorLog.Lang
+local T = Lang.T -- UI and chat output only: never call T in Record/Dispatch/the error handler
 local Config = ForeverErrorLog.Config
 
 local installed
@@ -190,9 +192,13 @@ local function PrintLoadedLine()
   local db = EnsureDB()
   local ver = tostring(Config.VERSION or "?")
   if db.enabled == false then
-    Print(string.format(L.LOADED_OFF or "v%s · /felog · capture OFF (/felog on)", ver))
+    Print(string.format(T(L.LOADED_OFF or "v%s · /felog · capture OFF (/felog on)"), ver))
   else
-    Print(string.format(L.LOADED or "v%s · /felog", ver))
+    Print(string.format(T(L.LOADED or "v%s · /felog"), ver))
+  end
+  if db.welcomed == false then
+    db.welcomed = true
+    Print(T(L.WELCOME or "First time with ForeverErrorLog? /felog opens the error window."))
   end
 end
 
@@ -265,6 +271,10 @@ local function Record(msg, stack, addonOverride)
     table.remove(list, 1)
   end
   AppendSession(string.format("ERROR [%s] %s", tostring(addon), msg))
+  local W = ForeverErrorLog.Window
+  if W and W.NotifyNewError then
+    pcall(W.NotifyNewError) -- blink the minimap button (new errors only, window closed)
+  end
   -- At most one chat line per PRINT_GAP seconds; the rest is counted.
   local t = GetTime and GetTime() or 0
   if t - lastPrintAt >= PRINT_GAP then
@@ -305,22 +315,22 @@ local function ListSummary()
   local db = EnsureDB()
   local list = db.errors
   if #list == 0 then
-    Print(L.NO_ERRORS or "no errors stored")
+    Print(T(L.NO_ERRORS or "no errors stored"))
     return
   end
-  Print(string.format(L.LIST_HEADER or "%d error(s) — last 15:", #list))
+  Print(string.format(T(L.LIST_HEADER or "%d error(s) — last 15:"), #list))
   local from = math.max(1, #list - 14)
   for i = from, #list do
     print("|cffaaaaaa" .. FormatEntry(list[i], i) .. "|r")
   end
-  Print(L.DUMP_HINT or "full text is in ForeverErrorLogDB")
+  Print(T(L.DUMP_HINT or "full text is in ForeverErrorLogDB"))
 end
 
 local function DumpRecent()
   local db = EnsureDB()
   local list = db.errors
   if #list == 0 then
-    Print(L.NO_ERRORS or "no errors stored")
+    Print(T(L.NO_ERRORS or "no errors stored"))
     return
   end
   local from = math.max(1, #list - 9)
@@ -490,12 +500,12 @@ local function InstallHandler()
         end
       end)
     end)
-    Print(L.BUGGRABBER or "hooked into BugGrabber")
+    Print(T(L.BUGGRABBER or "hooked into BugGrabber"))
     return
   end
 
   if type(seterrorhandler) ~= "function" then
-    Print(L.NO_SETHANDLER or "seterrorhandler missing — use /console scriptErrors 1 at least")
+    Print(T(L.NO_SETHANDLER or "seterrorhandler missing — use /console scriptErrors 1 at least"))
     return
   end
 
@@ -723,6 +733,20 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     return
   end
 
+  if cmd == "blink" then
+    local a = (rest or ""):lower()
+    if a == "on" or a == "1" then
+      db.blink = true
+    elseif a == "off" or a == "0" then
+      db.blink = false
+      if W and W.StopBlink then
+        pcall(W.StopBlink)
+      end
+    end
+    Print(string.format(T(L.BLINK_STATUS or "minimap blink: %s — /felog blink on/off"), db.blink ~= false and T("on") or T("off")))
+    return
+  end
+
   if cmd == "taint" then
     local a = (rest or ""):lower()
     if a == "on" or a == "1" then
@@ -730,7 +754,22 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     elseif a == "off" or a == "0" then
       db.captureTaint = false
     end
-    Print(string.format(L.TAINT_STATUS or "taint capture: %s — /felog taint on/off", tostring(db.captureTaint ~= false)))
+    Print(string.format(T(L.TAINT_STATUS or "taint capture: %s — /felog taint on/off"), tostring(db.captureTaint ~= false)))
+    return
+  end
+
+  if cmd == "lang" or cmd == "language" then
+    local a = (rest or ""):lower()
+    if a ~= "" then
+      if not Lang.Set(a) then
+        Print(T("unknown language — /felog lang auto/en/cs"))
+        return
+      end
+      if W and W.ApplyLanguage then
+        pcall(W.ApplyLanguage)
+      end
+    end
+    Print(string.format(T("language: %s — /felog lang auto/en/cs"), Lang.Mode()))
     return
   end
 
@@ -738,11 +777,11 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     local lines = L.HELP_LINES
     if type(lines) == "table" then
       for i = 1, #lines do
-        Print(lines[i])
+        Print(T(lines[i]))
       end
     end
     Print(string.format(
-      L.STATUS_LINE or "stored: %d · enabled=%s · schema=%s",
+      T(L.STATUS_LINE or "stored: %d · enabled=%s · schema=%s"),
       #(db.errors or {}),
       tostring(db.enabled),
       tostring(db.schemaVersion)
@@ -764,31 +803,31 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     local slog = db.sessionLog or {}
     local lines = type(slog.lines) == "table" and slog.lines or {}
     local n = #lines
-    Print(string.format(L.SESSION_HEADER or "session lines=%d (this load)", n))
+    Print(string.format(T(L.SESSION_HEADER or "session lines=%d (this load)"), n))
     if n == 0 then
-      Print(L.NO_SESSION or "no session lines yet")
+      Print(T(L.NO_SESSION or "no session lines yet"))
       return
     end
     local from = math.max(1, n - 12)
     for i = from, n do
       print("|cff888888" .. tostring(lines[i]) .. "|r")
     end
-    print("|cffaaaaaa" .. (L.SESSION_HINT or "prior rings: /felog archive · live list: /felog list") .. "|r")
+    print("|cffaaaaaa" .. (T(L.SESSION_HINT or "prior rings: /felog archive · live list: /felog list")) .. "|r")
     return
   end
 
   if cmd == "clear" then
     local n = ClearErrors()
-    Print(string.format(L.LOG_CLEARED or "log cleared (archived %d)", n))
+    Print(string.format(T(L.LOG_CLEARED or "log cleared (archived %d)"), n))
     return
   end
 
   if cmd == "archive" or cmd == "history" then
     local arch = type(db.errorArchive) == "table" and db.errorArchive.sessions or {}
     local n = #arch
-    Print(string.format(L.ARCHIVE_HEADER or "%d archived session(s) — /felog archive dump", n))
+    Print(string.format(T(L.ARCHIVE_HEADER or "%d archived session(s) — /felog archive dump"), n))
     if n == 0 then
-      Print(L.NO_ARCHIVE or "no archived error rings yet")
+      Print(T(L.NO_ARCHIVE or "no archived error rings yet"))
       return
     end
     local from = math.max(1, n - 5)
@@ -816,19 +855,19 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
   if cmd == "reset" then
     Config.Reset()
     pcall(ApplyScriptErrorsPref)
-    Print(L.CONFIG_RESET or "config reset to defaults (log cleared)")
+    Print(T(L.CONFIG_RESET or "config reset to defaults (log cleared)"))
     return
   end
 
   if cmd == "on" then
     db.enabled = true
-    Print(L.CAPTURE_ON or "capture on")
+    Print(T(L.CAPTURE_ON or "capture on"))
     return
   end
 
   if cmd == "off" then
     db.enabled = false
-    Print(L.CAPTURE_OFF or "capture off — errors go to the default handler")
+    Print(T(L.CAPTURE_OFF or "capture off — errors go to the default handler"))
     return
   end
 
@@ -837,13 +876,13 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     if a == "on" or a == "1" then
       db.scriptErrors = true
       SetScriptErrorsCVar(true)
-      Print(L.UI_ON or "scriptErrors popup on")
+      Print(T(L.UI_ON or "scriptErrors popup on"))
     elseif a == "off" or a == "0" then
       db.scriptErrors = false
       ApplyScriptErrorsPref()
-      Print(L.UI_OFF or "scriptErrors popup off (capture still runs)")
+      Print(T(L.UI_OFF or "scriptErrors popup off (capture still runs)"))
     else
-      Print(string.format(L.UI_STATUS or "scriptErrors preference: %s", tostring(db.scriptErrors)))
+      Print(string.format(T(L.UI_STATUS or "scriptErrors preference: %s"), tostring(db.scriptErrors)))
     end
     return
   end
@@ -852,15 +891,15 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
     local a = (rest or ""):lower()
     if a == "on" or a == "1" then
       db.devTelemetry = true
-      Print(L.DEV_ON or "dev telemetry on")
+      Print(T(L.DEV_ON or "dev telemetry on"))
     elseif a == "off" or a == "0" then
       db.devTelemetry = false
-      Print(L.DEV_OFF or "dev telemetry off")
+      Print(T(L.DEV_OFF or "dev telemetry off"))
     else
-      Print(string.format(L.DEV_STATUS or "dev telemetry: %s — /felog dev on/off", tostring(db.devTelemetry == true)))
+      Print(string.format(T(L.DEV_STATUS or "dev telemetry: %s — /felog dev on/off"), tostring(db.devTelemetry == true)))
     end
     return
   end
 
-  Print(L.UNKNOWN_CMD or "unknown command — /felog help")
+  Print(T(L.UNKNOWN_CMD or "unknown command — /felog help"))
 end

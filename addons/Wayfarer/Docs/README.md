@@ -47,13 +47,15 @@ A small HUD of its own (it never attaches to Blizzard frames):
   - Warlock: Shadow Trance (Nightfall).
   - The buff is found by spell id or by name (English and Czech client text). The ids are not verified on Forever yet; if an icon does not appear, run `/wf proc auras` while the buff is up and report the id and name.
 - Only your own class is tracked. For other classes (warrior, rogue, hunter, paladin) the module does nothing (`/wf proc status` says why).
+- **Your own proc icons:** Settings > Procs lists the buffs you have right now (read out of combat; in combat the list keeps its last state). Tick **Show as proc** next to a buff and it gets an icon while it is on you, in and out of combat; untick to remove it. Your class's built-in procs are ticked and locked. This works for every class. A proc icon is simply a small icon of a buff that is shown while the buff is on you.
 - Place it: **Unlock** (or `/wf proc unlock`), **Test mode** shows fake 0–4 stacks (mage) and lights up the proc icons one by one, out of combat, drag, then **Lock**. Scale 50–200 %.
 - **Not verified in the Forever client yet:** the Arcane Blast window (assumed 18 s, carried over from an earlier addon) and whether a new cast refreshes it (assumed no). Both are learned from the real aura the first time it is readable and saved as `procHUD.abWindow` / `procHUD.abRefresh`; `/wf proc status` shows `default` or `learned`.
 
 ### Minimap button and settings
 
 - **Left-click** the button: settings. **Right-click**: party marks on/off. **Drag**: move it around the minimap (the position is saved).
-- The settings window has the options for every module.
+- The settings window has the options for every module; hover an option for a one-line explanation. At the bottom: the version, **Report a problem** (a text with your versions and settings to copy into an issue, no personal data) and **Reset to defaults** (click twice).
+- The first login prints one extra hint line (once).
 
 ## Commands
 
@@ -68,11 +70,20 @@ A small HUD of its own (it never attaches to Blizzard frames):
 | `/wf proc on` / `off` | Procs and timers |
 | `/wf proc test` / `unlock` / `lock` / `reset` | Place the HUD (fake stacks, drag, fix, default position) |
 | `/wf proc status` | Why the procs HUD runs or not, stacks, learned timer |
+| `/wf proc add <spellId>` / `ids` | Show one more buff as a proc (same as ticking it in Settings > Procs) / list the followed ids |
 | `/wf status` | What is enabled |
 | `/wf reset` | Restore the default settings |
+| `/wf lang auto/en/cs` | Interface language (see Language) |
 | `/wf help` | Command list |
 
 Also `/wayfarer`.
+
+## Language
+
+The interface (settings window, tooltips, chat lines) is available in English and Czech. Debug and status output (`/wf status`, `/wf proc diag`, `/wf proc status`) and the text of **Report a problem** stay in English so issues can be read on GitHub.
+
+- `auto` (default): Czech when the game client is `csCZ` or the **CzechForever** addon is loaded (it ships fonts with Czech letters), otherwise English. The default game fonts may lack Czech letters, so a non-Czech client without CzechForever stays in English.
+- `/wf lang auto`, `/wf lang en` or `/wf lang cs`, or the **Language** button in Settings > General (cycles Auto, English, Čeština). Open windows are updated at once; no `/reload` is needed.
 
 ## Settings
 
@@ -80,6 +91,7 @@ Stored in `WayfarerDB.profile`:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
+| `language` | `auto` | Interface language: `auto`, `en` or `cs` (kept by Reset) |
 | `minimap.show` / `minimap.angle` | true / 215 | Button visibility and position |
 | `partyMarks.enabled` | true | Marks on or off |
 | `partyMarks.outline` / `badge` | true / true | Outline around the bar / P and R tag |
@@ -90,6 +102,8 @@ Stored in `WayfarerDB.profile`:
 | `procHUD.meter` / `procs` / `dumpHint` | true / true / true | Arcane Blast meter / proc icons / dump hint at 4/4 |
 | `procHUD.actionGlow` | false | Glow frame over matching action bar buttons |
 | `procHUD.scale` / `locked` / `x` / `y` | 100 / true / 0 / -160 | HUD scale (%), lock, offset from the screen centre |
+| `procHUD.learnedIds` / `userIds` | empty | Extra proc aura ids (learned automatically or ticked in Settings > Procs) / the ticked ones that can be removed again |
+| `welcomed` (outside the profile) | — | Set after the one-time first-run hint |
 | `procHUD.abWindow` / `abRefresh` | — | Learned from the real aura (Arcane Blast duration, refresh on cast) |
 | `easyFish.enabled` / `easyFish.key` | true / not set | One-key fishing; nothing is bound until a key is set |
 | `easyFish.poleOnly` | true | Take the key only while a fishing pole is equipped |
@@ -111,6 +125,6 @@ Stored in `WayfarerDB.profile`:
 
 ## Procs in combat
 
-In combat the game hides your auras from addons, so Wayfarer cannot read a proc buff then. Proc icons therefore come from a Blizzard-managed aura container (an `AuraContainer` frame bound to your character): the game itself draws icon, duration swipe and stack count, and the addon never reads the aura. The container follows a list of aura ids: the ids of your class's procs, plus every proc aura id Wayfarer sees while it is readable out of combat (saved, at most 40, so the next fight already knows it). `/wf proc add <spellId>` adds one by hand, `/wf proc ids` lists them. The container is built out of combat only (login, entering the world, end of combat). If the client has no such container, or refuses it, the old Wayfarer icons are used instead (out of combat they always work); `/wf proc container off` forces that.
+In combat the game hides your auras from addons, so Wayfarer cannot read a proc buff then. Proc icons therefore come from a Blizzard-managed aura container (an `AuraContainer` frame bound to your character): the game itself draws icon, duration swipe and stack count, and the addon never reads the aura. The container follows a list of aura ids: the ids of your class's procs, plus every proc aura id Wayfarer sees while it is readable out of combat (saved, at most 40, so the next fight already knows it). Settings > Procs > "Buffs I can see now" (or `/wf proc add <spellId>`) adds one by hand, `/wf proc ids` lists them. The container is built out of combat only (login, entering the world, end of combat). If the client has no such container, or refuses it, the old Wayfarer icons are used instead (out of combat they always work); `/wf proc container off` forces that.
 
 Not yet verified in the game: that this client lets the container show your own auras in combat (it is known to work for party frames and nameplates, not yet for the player). Run `/wf proc diag` in combat with a proc up: `container=active ids=N unit=player` and `buttons made/shown` tell what happens; if proc icons are missing altogether, `/wf proc container off` brings the old icons back; if the container shows nothing in combat, the proc glow still marks Missile Barrage (glow on Arcane Missiles) and Shadow Trance (glow on Shadow Bolt). `/wf proc status` shows the container state and how many glow events arrived; `/wf proc auras` lists your auras with their ids.

@@ -21,6 +21,7 @@ local function SlotsMod()
 end
 
 local TRASH = "trash"
+local T = BetterBackpack.Lang.T
 
 local pumpToken = 0
 local pumpQueue
@@ -530,16 +531,16 @@ end
 
 local function ActionVerb(ctx)
   if ctx == "merchant" then
-    return "Sell lane at vendor"
+    return T("Sell lane at vendor")
   end
   if ctx == "mail" then
-    return "Attach lane to mail"
+    return T("Attach lane to mail")
   end
   if ctx == "auction" then
-    return "Put lane item in auction"
+    return T("Put lane item in auction")
   end
   if ctx == "bank" then
-    return "Deposit lane in bank"
+    return T("Deposit lane in bank")
   end
   return nil
 end
@@ -551,18 +552,18 @@ function BulkTransfer.HeaderTooltipLine()
   if not verb then
     return nil
   end
-  return "Ctrl+Shift+RMB header - " .. verb
+  return string.format(T("Ctrl+Shift+RMB header - %s"), verb)
 end
 
 function BulkTransfer.SlotShiftTooltipLine(ctx)
   if ctx == "merchant" then
-    return "Shift+RMB = sell all merged stacks"
+    return T("Shift+RMB = sell all merged stacks")
   end
   if ctx == "mail" then
-    return "Shift+RMB = attach all merged stacks"
+    return T("Shift+RMB = attach all merged stacks")
   end
   if ctx == "auction" then
-    return "RMB = put in auction sell slot"
+    return T("RMB = put in auction sell slot")
   end
   return nil
 end

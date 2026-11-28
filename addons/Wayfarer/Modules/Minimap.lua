@@ -11,6 +11,7 @@ local Mod = {}
 Wayfarer.Modules.Minimap = Mod
 
 local L = Wayfarer.L or {}
+local T = Wayfarer.Lang.T
 local button
 local dragging = false
 
@@ -54,10 +55,10 @@ local function ShowTooltip(self)
     return
   end
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-  GameTooltip:SetText(L.TIP_TITLE or "Wayfarer", 1, 1, 1)
-  GameTooltip:AddLine(L.TIP_LEFT or "", 0.8, 0.8, 0.8)
-  GameTooltip:AddLine(L.TIP_RIGHT or "", 0.8, 0.8, 0.8)
-  GameTooltip:AddLine(L.TIP_DRAG or "", 0.8, 0.8, 0.8)
+  GameTooltip:SetText(T(L.TIP_TITLE or "Wayfarer"), 1, 1, 1)
+  GameTooltip:AddLine(T(L.TIP_LEFT or ""), 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_RIGHT or ""), 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_DRAG or ""), 0.8, 0.8, 0.8)
   GameTooltip:Show()
 end
 
@@ -94,7 +95,7 @@ function Mod.Create()
         Wayfarer.Modules.PartyMarks.Apply()
       end
       if Wayfarer.Print then
-        Wayfarer.Print(p.enabled and (L.MARKS_ON or "marks on") or (L.MARKS_OFF or "marks off"))
+        Wayfarer.Print(T(p.enabled and L.MARKS_ON or L.MARKS_OFF))
       end
       if Wayfarer.Settings and Wayfarer.Settings.Refresh then
         Wayfarer.Settings.Refresh()

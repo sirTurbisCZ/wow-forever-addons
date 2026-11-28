@@ -10,6 +10,7 @@ local Pins = {}
 BetterBackpack.Modules.Pins = Pins
 
 local Config = BetterBackpack.Config
+local T = BetterBackpack.Lang.T
 local Slots = BetterBackpack.Modules.Slots
 
 local SLOT = 37
@@ -146,10 +147,10 @@ local function EnsureGhost(parent, itemID)
     if GameTooltip.SetItemByID then
       pcall(GameTooltip.SetItemByID, GameTooltip, itemID)
     else
-      GameTooltip:SetText("Pinned item " .. tostring(itemID))
+      GameTooltip:SetText(string.format(T("Pinned item %s"), tostring(itemID)))
     end
-    GameTooltip:AddLine("Not in bags — pin (no slot reserved)", 1, 0.4, 0.4, true)
-    GameTooltip:AddLine("Click to unpin", 0.7, 0.7, 0.7, true)
+    GameTooltip:AddLine(T("Not in bags — pin (no slot reserved)"), 1, 0.4, 0.4, true)
+    GameTooltip:AddLine(T("Click to unpin"), 0.7, 0.7, 0.7, true)
     GameTooltip:Show()
   end)
   g:SetScript("OnLeave", function()
@@ -219,7 +220,7 @@ function Pins.Layout(parent, startY, cols)
   section:ClearAllPoints()
   section:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -startY)
   section:Show()
-  section.header:SetText(string.format("Pinned — missing (%d)", #missing))
+  section.header:SetText(string.format(T("Pinned — missing (%d)"), #missing))
   section.header:SetTextColor(1, 0.35, 0.35)
 
   local y = HEADER_H + 2

@@ -11,6 +11,7 @@ local Mod = {}
 Seekwell.Modules.Minimap = Mod
 
 local L = Seekwell.L or {}
+local T = Seekwell.Lang.T
 local button
 local dragging = false
 local DEFAULT_ANGLE = 200
@@ -56,10 +57,10 @@ local function ShowTooltip(self)
   end
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:SetText(L.TIP_TITLE or "Seekwell", 1, 1, 1)
-  GameTooltip:AddLine(L.TIP_LEFT or "", 0.8, 0.8, 0.8)
-  GameTooltip:AddLine(L.TIP_RIGHT or "", 0.8, 0.8, 0.8)
-  GameTooltip:AddLine(L.TIP_SHIFT or "Shift+left-click: target drops", 0.8, 0.8, 0.8)
-  GameTooltip:AddLine(L.TIP_DRAG or "", 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_LEFT or ""), 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_RIGHT or ""), 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_SHIFT or "Shift+left-click: target drops"), 0.8, 0.8, 0.8)
+  GameTooltip:AddLine(T(L.TIP_DRAG or ""), 0.8, 0.8, 0.8)
   GameTooltip:Show()
 end
 

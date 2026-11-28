@@ -11,6 +11,7 @@ local Slots = {}
 BetterBackpack.Modules.Slots = Slots
 
 local SLOT = 37
+local T = BetterBackpack.Lang.T
 local buttons = {} -- BagSlotKey → button
 local preCreated = false
 local host -- invisible parent for parking unused / pre-create
@@ -1837,23 +1838,23 @@ local function WireScripts(btn)
     local ctx = Context and Context.SpecialRmbContext and Context.SpecialRmbContext()
     GameTooltip:AddLine(" ", 1, 1, 1, 0)
     if ctx == "merchant" then
-      GameTooltip:AddLine("RMB = sell to vendor", 0.2, 1, 0.4, true)
+      GameTooltip:AddLine(T("RMB = sell to vendor"), 0.2, 1, 0.4, true)
     elseif ctx == "mail" then
-      GameTooltip:AddLine("RMB = attach to mail", 0.2, 1, 0.4, true)
+      GameTooltip:AddLine(T("RMB = attach to mail"), 0.2, 1, 0.4, true)
     elseif ctx == "auction" then
-      GameTooltip:AddLine("RMB = put in auction", 0.2, 1, 0.4, true)
+      GameTooltip:AddLine(T("RMB = put in auction"), 0.2, 1, 0.4, true)
     elseif ctx == "bank" then
-      GameTooltip:AddLine("RMB = deposit to bank", 0.2, 1, 0.4, true)
+      GameTooltip:AddLine(T("RMB = deposit to bank"), 0.2, 1, 0.4, true)
     else
-      GameTooltip:AddLine("RMB = use / learn", 0.6, 0.8, 1, true)
+      GameTooltip:AddLine(T("RMB = use / learn"), 0.6, 0.8, 1, true)
     end
     if self._bbMergedStacks and self._bbMergedStacks > 1 then
       if ctx == "merchant" then
-        GameTooltip:AddLine("RMB = sell all merged stacks", 0.2, 1, 0.4, true)
+        GameTooltip:AddLine(T("RMB = sell all merged stacks"), 0.2, 1, 0.4, true)
       elseif ctx == "mail" then
-        GameTooltip:AddLine("RMB = attach all merged stacks", 0.2, 1, 0.4, true)
+        GameTooltip:AddLine(T("RMB = attach all merged stacks"), 0.2, 1, 0.4, true)
       elseif ctx == "auction" then
-        GameTooltip:AddLine("RMB = auction first stack (AH holds one)", 0.2, 1, 0.4, true)
+        GameTooltip:AddLine(T("RMB = auction first stack (AH holds one)"), 0.2, 1, 0.4, true)
       end
     end
     GameTooltip:Show()

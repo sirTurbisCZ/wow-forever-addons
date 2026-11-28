@@ -12,7 +12,7 @@ local Config = BetterBackpack.Config
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "1.5.0"
+Config.VERSION = "1.6.0"
 
 local function CharVendorDefaults()
   return {
@@ -69,6 +69,7 @@ local function ProfileDefaults()
     -- Silent session trace → BetterBackpackDB (no bulk/vendor chat spam).
     silentTrace = true,
     actionTraceOn = true,
+    language = "auto", -- "auto" | "en" | "cs" (#64); auto = Czech on csCZ clients or with CzechForever
   }
 end
 
@@ -419,11 +420,18 @@ end
 --- character only; other characters keep their lanes, rules and vendor settings.
 function Config.Reset(scope)
   if scope == "all" or type(BetterBackpackDB) ~= "table" then
+    local welcomed = type(BetterBackpackDB) == "table" and BetterBackpackDB.welcomed or nil
+    local lang = type(BetterBackpackDB) == "table" and type(BetterBackpackDB.profile) == "table"
+      and BetterBackpackDB.profile.language or nil
     BetterBackpackDB = Defaults()
+    BetterBackpackDB.welcomed = welcomed -- the first-run line is shown once, also after a full reset
+    BetterBackpackDB.profile.language = lang or BetterBackpackDB.profile.language -- the language choice survives a reset (#64)
     return BetterBackpackDB
   end
   local db = Config.EnsureDB()
+  local lang = db.profile and db.profile.language
   db.profile = ProfileDefaults()
+  db.profile.language = lang or db.profile.language -- the language choice survives a reset (#64)
   local key = Config.CharKey()
   if key and type(db.chars) == "table" then
     -- *Migrated=true: a reset character must not get the legacy account rules copied back.

@@ -8,6 +8,7 @@
 Seekwell = Seekwell or {}
 local P = {}
 Seekwell.TargetPanel = P
+local T = Seekwell.Lang.T
 
 local ROWS, ROW_H, W = 12, 20, 400
 local HEADER_H, FOOTER_H = 58, 24
@@ -130,9 +131,9 @@ local function HeaderText()
   local name = state.name or (drops and drops.name) or ("npc " .. state.npcID)
   local lvl = state.level
   if lvl and lvl < 0 then
-    name = name .. "  (level ??)"
+    name = name .. "  " .. T("(level ??)")
   elseif lvl and lvl > 0 then
-    name = name .. "  (level " .. math.floor(lvl) .. ")"
+    name = name .. "  " .. string.format(T("(level %d)"), math.floor(lvl))
   end
   local parts = {}
   if drops then
@@ -140,18 +141,18 @@ local function HeaderText()
       parts[#parts + 1] = "Forever" .. (drops.foreverKills and (" n=" .. drops.foreverKills) or "")
     end
     if drops.learnedKills and drops.learnedKills > 0 then
-      parts[#parts + 1] = "learned " .. drops.learnedKills .. " kill" .. (drops.learnedKills == 1 and "" or "s")
+      parts[#parts + 1] = string.format(drops.learnedKills == 1 and T("learned %s kill") or T("learned %s kills"), tostring(drops.learnedKills))
     end
     if drops.hasFdb then
       parts[#parts + 1] = "ForeverDB"
     end
     if drops.hasClassic then
-      parts[#parts + 1] = Lx.ORIGIN_CLASSIC or "Classic estimate"
+      parts[#parts + 1] = T(Lx.ORIGIN_CLASSIC or "Classic estimate")
     end
   end
   local fdbOn = Seekwell.FDB and Seekwell.FDB.Data and Seekwell.FDB.Data() ~= nil
   if not Seekwell.Tinny.Available() and not fdbOn then
-    parts[#parts + 1] = Lx.TINNY_MISSING or "Tinny data not available"
+    parts[#parts + 1] = T(Lx.TINNY_MISSING or "Tinny data not available")
   end
   return name, table.concat(parts, " \194\183 ")
 end
@@ -159,20 +160,20 @@ end
 local function MessageText()
   local Lx = L()
   if not state or state.kind == "hint" then
-    return Lx.PANEL_HINT
+    return T(Lx.PANEL_HINT)
   elseif state.kind == "player" then
-    return Lx.PANEL_PLAYER
+    return T(Lx.PANEL_PLAYER)
   elseif state.kind == "pet" then
-    return Lx.PANEL_PET
+    return T(Lx.PANEL_PET)
   elseif state.kind == "secret" then
-    return Lx.PANEL_SECRET
+    return T(Lx.PANEL_SECRET)
   elseif state.kind == "notnpc" then
-    return Lx.PANEL_NOTNPC
+    return T(Lx.PANEL_NOTNPC)
   elseif not drops or #drops.rows == 0 then
     if not Seekwell.Tinny.Available() and not (Seekwell.FDB and Seekwell.FDB.Data and Seekwell.FDB.Data()) then
-      return Lx.PANEL_NOTINNY or Lx.PANEL_NODATA
+      return T(Lx.PANEL_NOTINNY or Lx.PANEL_NODATA)
     end
-    return Lx.PANEL_NODATA
+    return T(Lx.PANEL_NODATA)
   end
   return nil
 end
@@ -204,7 +205,7 @@ local function Render()
     if r then
       local name, _, quality, icon = ItemInfo(r.id)
       rf.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-      rf.name:SetText(name or ("item " .. r.id))
+      rf.name:SetText(name or string.format(T("item %s"), tostring(r.id)))
       rf.name:SetTextColor(QualityColor(quality))
       rf.pct:SetText(R.FormatPct(r.p))
       rf.origin:SetText(R.OriginLabel(r))
@@ -283,15 +284,15 @@ local function RowTooltip(self)
     ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. r.id)
   end
   if not ok then
-    GameTooltip:SetText("item " .. r.id)
+    GameTooltip:SetText(string.format(T("item %s"), tostring(r.id)))
   end
   local R = Seekwell.Registry
   GameTooltip:AddLine(R.FormatPct(r.p) .. " \194\183 " .. R.OriginLabel(r), 0.6, 0.8, 1)
   if r.mine and r.origin ~= "learned" then
-    GameTooltip:AddLine("yours: " .. r.mine.d .. " drop(s) in " .. r.mine.k .. " kill(s)", 0.6, 0.8, 1)
+    GameTooltip:AddLine(string.format(T("yours: %s drop(s) in %s kill(s)"), tostring(r.mine.d), tostring(r.mine.k)), 0.6, 0.8, 1)
   end
   if r.quest then
-    GameTooltip:AddLine("quest item", 1, 0.82, 0)
+    GameTooltip:AddLine(T("quest item"), 1, 0.82, 0)
   end
   GameTooltip:Show()
 end
@@ -312,8 +313,8 @@ local function RowClick(self, button)
     return
   end
   local on = Seekwell.Wish.Toggle(r.id)
-  local name = ItemInfo(r.id) or ("item " .. r.id)
-  Seekwell.Print(string.format(on and (L().WISH_ADDED or "added: %s") or (L().WISH_REMOVED or "removed: %s"), name))
+  local name = ItemInfo(r.id) or string.format(T("item %s"), tostring(r.id))
+  Seekwell.Print(string.format(T(on and (L().WISH_ADDED or "added: %s") or (L().WISH_REMOVED or "removed: %s")), name))
   Render()
   if Seekwell.Window and Seekwell.Window.Refresh then
     Seekwell.Window.Refresh()
@@ -455,7 +456,7 @@ local function Build()
   f.msg:SetJustifyH("LEFT")
   f.foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.foot:SetPoint("BOTTOMLEFT", 12, 8)
-  f.foot:SetText(L().PANEL_FOOTER or "")
+  f.foot:SetText(T(L().PANEL_FOOTER or ""))
 
   for i = 1, ROWS do
     rowFrames[i] = MakeRow(f, i)
@@ -506,6 +507,13 @@ local function Build()
   f:Hide()
   return f
 end
+
+Seekwell.Lang.OnChange(function()
+  if frame then
+    frame.foot:SetText(T(L().PANEL_FOOTER or ""))
+    Render()
+  end
+end)
 
 if Seekwell.RegisterStart then
   Seekwell.RegisterStart("panel.fdbready", function()

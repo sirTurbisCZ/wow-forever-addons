@@ -1,5 +1,14 @@
 # ForeverErrorLog changelog
 
+## Release 0.4.0 — blink, addon filter, issue text (#63)
+
+- **Minimap blink:** the button glows for about 2 seconds (a glow texture with an animation, nothing per frame) when a new error is recorded while the error window is closed; it stops as soon as the window opens. Repeats of a known error do not blink. `/felog blink on` / `/felog blink off` (default on, saved).
+- **Addon filter:** a **Filter** button in the window cycles through "All addons" and the addons found in the current list; the list, its page count and the copy text follow.
+- **Copy for GitHub issue:** opens a small frame with one selectable text box: `Title: <addon>: <first line of the error, 80 characters>`, the report header (issues link, versions, client, locale) and the error with its stack. Click into an error in the list first to pick it; otherwise the first error of the page is used.
+- **Footer** in the window with the version and the issues link.
+- **First-run line:** a brand-new install prints "First time with ForeverErrorLog? /felog opens the error window." once (`welcomed` in the saved variables; existing installs and `/felog reset` do not bring it back).
+- **Czech translation (#64):** the error window, minimap tooltip, chat messages and help lines are available in Czech. `/felog lang auto/en/cs` or the **Language** button in the window (default `auto`: Czech with a Czech client or the CzechForever addon). Error messages, stacks, the report header and the *Copy for GitHub issue* text stay English; the error capture path is untouched.
+
 ## Release 0.3.2 — repeat counters after clear/reset (#52)
 
 - Help and usage lines use a slash instead of a pipe between words (#54): the client reads `|r`, `|t`, `|n`, `|k` and similar as escape codes and swallowed part of the text.

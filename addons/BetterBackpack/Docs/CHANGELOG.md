@@ -1,5 +1,16 @@
 # BetterBackpack changelog
 
+## Release 1.6.0 — easier to use: Sell button, lane rules list, hints, settings footer (#60)
+
+- **New (#60):** a small **Sell** button on the right of the Junk lane header, only while a vendor window is open and never in combat. One click sells the Junk lane, exactly like Ctrl+Shift+right-click on the header (same `BulkTransfer.TransferLane`, same guards and the same `Sold N items for ...` summary); the hidden gesture keeps working. The button tooltip says what it sells and shows the `Sell value`; the Junk header tooltip names the button. New module `Modules/HeaderSell.lua`: four events, each only shows or hides the button, no per-frame work, nothing protected.
+- **New (#60):** Settings → **Lane rules** (the former "Learned" section): every item-to-lane rule with icon, name, lane and default lane, a **Remove** button (deletes the rule and refreshes the bag), **Remove all**, and an empty-state sentence.
+- **New (#60):** hints: an empty lane (Junk, Trash, custom lanes) shows `No items` next to its count, an empty search or filter shows `Nothing matches` (was `No matches`). The Trash header tooltip now says clearly that items dropped there are destroyed, that this cannot be undone, and points to the Junk lane for selling. It also shows while a vendor window is open (before, the generic "sell lane" tooltip replaced it).
+- **New (#60):** every checkbox in Settings has a one-sentence tooltip (lanes, Trash confirm, Features). No setting needs a `/reload`; all apply at once.
+- **New (#60):** Settings footer: `BetterBackpack v1.6.0`, **Reset to defaults** (two clicks: the first changes the label to `Really reset?` for 3 seconds; same reset as `/bb reset`, then the bag and the window are repainted; not in combat) and **Report a problem** (a small window with one selectable text: issues link, addon and client versions, locale, versions of the other addons of the collection and the active settings as `key=value`; no item names, no lane names, no typed search text, no character name).
+- **New (#60):** one-time first-run line `First time with BetterBackpack? Settings: /bb settings or the gear button on the bag.` The flag `welcomed` is in SavedVariables (also set for existing users once, and kept by `/bb reset all`).
+- **Tests (#60):** new suites `bb_ui_sell`, `bb_ui_settings`, `bb_ui_hints`.
+- **New (#64):** Czech translation of the whole interface (settings, tooltips, lane names, chat messages, Sell button, help). New `Locale/Lang.lua` (`Active`, `T`, `Set`) and `Locale/csCZ.lua`. Setting `language` = `auto` (default: Czech on a `csCZ` client or with the CzechForever addon) / `en` / `cs`; `/bb lang auto/en/cs` and a **Language** button in Settings → Features switch it at once. The saved lane keys and the report text stay English. Tests: new suite `bb_lang_smoke` (every text has a Czech entry, placeholder parity, rendered windows, switch).
+
 ## Release 1.5.0 — sold summary and Junk lane sell value (#49)
 
 - **New (#49):** when a bulk sell (Ctrl+Shift+RMB on a lane header) or the auto-sell finishes at a vendor, one chat line reports `Sold N items for Xg Ys Zc`: the vendor price times stack count of what was actually sold (counted from the slot before each sale, and only when the slot verifiably changed). Items whose info is not cached yet are not counted; the line then ends with `(N unknown)`.

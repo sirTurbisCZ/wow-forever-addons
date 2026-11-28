@@ -2,7 +2,7 @@
 ## Title: Forever Error Log
 ## Notes: Captures Lua errors from all addons into SavedVariables. /felog
 ## Author: tuma
-## Version: 0.3.2
+## Version: 0.4.0
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
@@ -11,7 +11,9 @@
 ## DefaultState: enabled
 ## Category: Development Tools
 
+Locale/Lang.lua
 Locale/enUS.lua
+Locale/csCZ.lua
 Config.lua
 Core.lua
 Modules/Window.lua

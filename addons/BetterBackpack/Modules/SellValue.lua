@@ -8,6 +8,7 @@ BetterBackpack.Modules = BetterBackpack.Modules or {}
 local SellValue = {}
 BetterBackpack.Modules.SellValue = SellValue
 
+local T = BetterBackpack.Lang.T
 local priceCache = {} -- itemID -> copper (only known prices are cached)
 
 local function InCombat()
@@ -122,11 +123,11 @@ function SellValue.Summary(tally)
     return nil
   end
   if tally.items == 0 then
-    return string.format("Sold %d items (value unknown)", unknown)
+    return string.format(T("Sold %d items (value unknown)"), unknown)
   end
-  local text = string.format("Sold %d items for %s", tally.items, SellValue.Format(tally.copper))
+  local text = string.format(T("Sold %d items for %s"), tally.items, SellValue.Format(tally.copper))
   if unknown > 0 then
-    text = text .. string.format(" (%d unknown)", unknown)
+    text = text .. string.format(T(" (%d unknown)"), unknown)
   end
   return text
 end
@@ -150,9 +151,9 @@ function SellValue.LaneTooltipLine(laneKey, list)
   if tally.items == 0 then
     return nil
   end
-  local text = "Sell value: " .. SellValue.Format(tally.copper, true)
+  local text = string.format(T("Sell value: %s"), SellValue.Format(tally.copper, true))
   if tally.unknownItems > 0 then
-    text = text .. string.format(" (%d unknown)", tally.unknownItems)
+    text = text .. string.format(T(" (%d unknown)"), tally.unknownItems)
   end
   return text
 end

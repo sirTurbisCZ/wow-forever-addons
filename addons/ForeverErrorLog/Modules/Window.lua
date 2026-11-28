@@ -1,11 +1,14 @@
 --[[
-  Forever Error Log — copyable error window + minimap button (0.3.1).
+  Forever Error Log — copyable error window + minimap button (0.4.0).
   Built lazily on first open. Plain frames, no libraries, no OnUpdate except while dragging the button.
+  The minimap button blinks (glow texture + AnimationGroup, about 2 s) when a new error arrives while the window is closed.
 ]]
 
 ForeverErrorLog = ForeverErrorLog or {}
 local FE = ForeverErrorLog
 local Config = FE.Config
+local Lang = FE.Lang
+local T = Lang.T -- UI text only; the error capture path (Core) never calls it
 
 local W = {}
 FE.Window = W
@@ -17,10 +20,14 @@ local MONOREPO = { "ForeverErrorLog", "BetterBackpack", "Plateband", "Wayfarer",
 local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
 local CLEAR_CONFIRM_SECS = 3
 
-local frame, edit, scroll, pageLabel, titleLabel, clearBtn
+local frame, edit, scroll, pageLabel, titleLabel, clearBtn, filterBtn
 local clearArmedUntil = 0
 local view, page = "session", 1
-local minimapBtn
+local filter -- addon name the list is limited to; nil = all addons
+local spans = {} -- character ranges of the entries on the current page: { from, to, e, i }
+local minimapBtn, glow, glowAnim
+local issueFrame, issueEdit, issueHint
+local bSession, bPrev, bClose, footer, langBtn
 
 local function DB()
   return Config.EnsureDB()
@@ -69,9 +76,42 @@ local function CurrentList()
   if view == "previous" then
     local arch = db.errorArchive and db.errorArchive.sessions or {}
     local s = arch[#arch]
-    return (s and s.errors) or {}, "previous session" .. (s and s.at and (" (saved " .. tostring(s.at) .. ")") or "")
+    local label = (s and s.at) and string.format(T("previous session (saved %s)"), tostring(s.at)) or T("previous session")
+    return (s and s.errors) or {}, label
   end
-  return db.errors or {}, "this session"
+  return db.errors or {}, T("this session")
+end
+
+--- Distinct addon names of a list, sorted.
+local function AddonNames(list)
+  local seen, names = {}, {}
+  for i = 1, #list do
+    local a = tostring(list[i].addon or "?")
+    if not seen[a] then
+      seen[a] = true
+      names[#names + 1] = a
+    end
+  end
+  table.sort(names)
+  return names
+end
+
+--- The entries of the current view that pass the addon filter, each with its number in the stored list.
+local function Filtered(list)
+  local items = {}
+  for i = 1, #list do
+    local e = list[i]
+    if not filter or tostring(e.addon or "?") == filter then
+      items[#items + 1] = { e = e, i = i }
+    end
+  end
+  return items
+end
+
+--- Number of characters (UTF-8 aware) of a string.
+local function CharLen(str)
+  local _, cont = str:gsub("[\128-\191]", "")
+  return #str - cont
 end
 
 --- Escape '|' for display, then cut to `max` bytes on a UTF-8 character boundary without splitting a '||' pair.
@@ -103,10 +143,23 @@ local function PageCount(n)
   return math.max(1, math.ceil(n / PAGE_SIZE))
 end
 
---- Builds the report text for the current view/page (newest entries first).
+--- Builds the report text for the current view/page (newest entries first), limited to the filtered addon.
 function W.BuildText()
   local list, label = CurrentList()
-  local n = #list
+  if filter then
+    local found = false
+    for i = 1, #list do
+      if tostring(list[i].addon or "?") == filter then
+        found = true
+        break
+      end
+    end
+    if not found then
+      filter = nil -- that addon has no entries in this view
+    end
+  end
+  local items = Filtered(list)
+  local n = #items
   local pages = PageCount(n)
   if page > pages then
     page = pages
@@ -114,26 +167,51 @@ function W.BuildText()
   if page < 1 then
     page = 1
   end
-  local out = { Header(), string.format("View: %s - %d error(s) - page %d/%d", label, n, page, pages), "" }
+  local view_line
+  if filter then
+    view_line = string.format(T("View: %s - addon %s - %d error(s) - page %d/%d"), label, filter, n, page, pages)
+  else
+    view_line = string.format(T("View: %s - %d error(s) - page %d/%d"), label, n, page, pages)
+  end
+  local out = {
+    Header(),
+    view_line,
+    "",
+  }
+  local pos = 0
+  local function Advance(str)
+    pos = pos + CharLen((str:gsub("|", "||"))) + 1 -- shown text doubles '|'; +1 for the newline
+  end
+  for i = 1, #out do
+    Advance(out[i])
+  end
+  spans = {}
   if n == 0 then
-    out[#out + 1] = "No errors stored."
+    out[#out + 1] = T("No errors stored.")
   end
   local first = n - (page - 1) * PAGE_SIZE
   local last = math.max(1, first - PAGE_SIZE + 1)
   local fmt = FE.FormatEntry
-  for i = first, last, -1 do
-    local e = list[i]
-    if e then
-      out[#out + 1] = fmt and fmt(e, i) or tostring(e.msg)
+  for k = first, last, -1 do
+    local it = items[k]
+    if it then
+      local e = it.e
+      local from = pos
+      local parts = { fmt and fmt(e, it.i) or tostring(e.msg) }
       if e.stack and e.stack ~= "" then
-        out[#out + 1] = e.stack
+        parts[#parts + 1] = e.stack
       end
-      out[#out + 1] = ""
+      parts[#parts + 1] = ""
+      for j = 1, #parts do
+        out[#out + 1] = parts[j]
+        Advance(parts[j])
+      end
+      spans[#spans + 1] = { from = from, to = pos, e = e, i = it.i }
     end
   end
   local text, cut = FitText(table.concat(out, "\n"), MAX_TEXT)
   if cut then
-    text = text .. "\n... (page truncated, use Next)"
+    text = text .. "\n" .. T("... (page truncated, use Next)")
   end
   return text, page, pages
 end
@@ -141,7 +219,7 @@ end
 local function DisarmClear()
   clearArmedUntil = 0
   if clearBtn then
-    clearBtn:SetText("Clear")
+    clearBtn:SetText(T("Clear"))
   end
 end
 
@@ -160,7 +238,173 @@ function W.Refresh()
     scroll:SetVerticalScroll(0)
   end
   pageLabel:SetText(string.format("%d / %d", p, pages))
-  titleLabel:SetText("Forever Error Log - " .. (view == "previous" and "Previous" or "This session"))
+  if filterBtn then
+    filterBtn:SetText(string.format(T("Filter: %s"), filter and filter:sub(1, 18) or T("All addons")))
+  end
+  titleLabel:SetText("Forever Error Log - " .. (view == "previous" and T("Previous") or T("This session")))
+end
+
+--- Next entry of "All addons" + the addon names found in the current view.
+function W.CycleFilter()
+  local list = CurrentList()
+  local names = AddonNames(list)
+  local nextName
+  if not filter then
+    nextName = names[1]
+  else
+    for i = 1, #names do
+      if names[i] == filter then
+        nextName = names[i + 1]
+        break
+      end
+    end
+  end
+  filter = nextName
+  page = 1
+  W.Refresh()
+end
+
+function W.GetFilter()
+  return filter
+end
+
+--- The entry under the cursor of the list box (click into an error first), else the first entry of the page.
+function W.SelectedEntry()
+  local c = 0
+  if edit and edit.GetCursorPosition then
+    c = tonumber(edit:GetCursorPosition()) or 0
+  end
+  if c > 0 then
+    for i = 1, #spans do
+      if c >= spans[i].from and c < spans[i].to then
+        return spans[i].e, spans[i].i
+      end
+    end
+  end
+  if spans[1] then
+    return spans[1].e, spans[1].i
+  end
+end
+
+--- Cut a string to `max` bytes without splitting a UTF-8 character.
+local function CutBytes(str, max)
+  if #str <= max then
+    return str
+  end
+  local cut = max
+  while cut > 0 do
+    local b = str:byte(cut + 1)
+    if b and b >= 0x80 and b < 0xC0 then
+      cut = cut - 1
+    else
+      break
+    end
+  end
+  return str:sub(1, cut)
+end
+
+--- "Title: <addon>: <first line, 80 chars>", the report header (it starts with the issues link) and the selected error.
+function W.IssueText(e, i)
+  if not e then
+    e, i = W.SelectedEntry()
+  end
+  local out = {}
+  if e then
+    local first = tostring(e.msg or "?"):match("[^\r\n]+") or "?"
+    first = CutBytes(first:match("^%s*(.-)%s*$"), 80)
+    out[#out + 1] = "Title: " .. tostring(e.addon or "?") .. ": " .. first
+  else
+    out[#out + 1] = "Title: (no error selected)"
+  end
+  out[#out + 1] = ""
+  out[#out + 1] = Header()
+  out[#out + 1] = ""
+  if e then
+    local fmt = FE.FormatEntry
+    out[#out + 1] = fmt and fmt(e, i or 1) or tostring(e.msg)
+    if e.stack and e.stack ~= "" then
+      out[#out + 1] = e.stack
+    end
+  else
+    out[#out + 1] = "No errors stored."
+  end
+  local text = FitText(table.concat(out, "\n"), MAX_TEXT)
+  return text
+end
+
+local function BuildIssue()
+  local f = CreateFrame("Frame", "ForeverErrorLogIssue", UIParent, "BackdropTemplate")
+  f:SetSize(600, 320)
+  f:SetPoint("CENTER", 0, 20)
+  f:SetFrameStrata("FULLSCREEN_DIALOG")
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  if f.SetBackdrop then
+    f:SetBackdrop({
+      bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 32,
+      insets = { left = 8, right = 8, top = 8, bottom = 8 },
+    })
+  end
+  f:SetScript("OnDragStart", function(self)
+    self:StartMoving()
+  end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+  end)
+  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOP", 0, -16)
+  title:SetText("Copy for GitHub issue")
+  local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  hint:SetPoint("TOPLEFT", 22, -36)
+  hint:SetText(T("Press Ctrl+C to copy, then paste it into a new issue. Esc closes."))
+  issueHint = hint
+  local sc = CreateFrame("ScrollFrame", "ForeverErrorLogIssueScroll", f, "UIPanelScrollFrameTemplate")
+  sc:SetPoint("TOPLEFT", 20, -56)
+  sc:SetPoint("BOTTOMRIGHT", -40, 20)
+  local box = CreateFrame("EditBox", nil, sc)
+  box:SetMultiLine(true)
+  box:SetAutoFocus(false)
+  box:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+  box:SetWidth(520)
+  box:SetMaxLetters(MAX_TEXT + 100)
+  box.fullText = ""
+  box:SetScript("OnEditFocusGained", function(self)
+    self:HighlightText()
+  end)
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if userInput and self:GetText() ~= (self.fullText or "") then
+      self:SetText(self.fullText or "")
+    end
+  end)
+  box:SetScript("OnEscapePressed", function()
+    f:Hide()
+  end)
+  sc:SetScrollChild(box)
+  if UISpecialFrames then
+    table.insert(UISpecialFrames, "ForeverErrorLogIssue")
+  end
+  f:Hide()
+  issueFrame, issueEdit = f, box
+end
+
+--- Open the small copy frame with the issue text of the selected error (see SelectedEntry).
+function W.ShowIssue()
+  local text = W.IssueText()
+  if not issueFrame then
+    BuildIssue()
+  end
+  issueEdit.fullText = text
+  issueEdit:SetText(text)
+  if issueEdit.SetCursorPosition then
+    issueEdit:SetCursorPosition(0)
+  end
+  issueFrame:Show()
+  issueEdit:SetFocus() -- focus gained selects everything
+  return issueFrame
 end
 
 local function SavePosition()
@@ -191,9 +435,35 @@ function W.ApplyPosition()
   end
 end
 
+--- Static texts of the window for the active language (the list itself is set by Refresh).
+local function ApplyTexts()
+  bSession:SetText(T("This session"))
+  bPrev:SetText(T("Previous"))
+  bClose:SetText(T("Close"))
+  local mode = Lang.Mode()
+  langBtn:SetText(string.format(T("Language: %s"), mode == "en" and "English" or (mode == "cs" and "Čeština" or T("Auto"))))
+  footer:SetText(string.format(T("Forever Error Log v%s - Report issues: %s"), tostring(Config.VERSION or "?"), ISSUES_URL))
+  filterBtn:SetText(string.format(T("Filter: %s"), filter and filter:sub(1, 18) or T("All addons")))
+  DisarmClear()
+end
+
+--- The language setting changed: re-set the texts of the built widgets and refresh an open window.
+function W.ApplyLanguage()
+  if issueHint then
+    issueHint:SetText(T("Press Ctrl+C to copy, then paste it into a new issue. Esc closes."))
+  end
+  if not frame then
+    return
+  end
+  ApplyTexts()
+  if frame:IsShown() then
+    W.Refresh()
+  end
+end
+
 local function Build()
   frame = CreateFrame("Frame", "ForeverErrorLogWindow", UIParent, "BackdropTemplate")
-  frame:SetSize(640, 440)
+  frame:SetSize(640, 480)
   frame:SetFrameStrata("DIALOG")
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -221,7 +491,7 @@ local function Build()
 
   scroll = CreateFrame("ScrollFrame", "ForeverErrorLogScroll", frame, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 20, -40)
-  scroll:SetPoint("BOTTOMRIGHT", -40, 48)
+  scroll:SetPoint("BOTTOMRIGHT", -40, 96)
 
   edit = CreateFrame("EditBox", nil, scroll)
   edit:SetMultiLine(true)
@@ -241,12 +511,12 @@ local function Build()
   end)
   scroll:SetScrollChild(edit)
 
-  local bSession = Button(frame, "This session", 90, function()
+  bSession = Button(frame, "", 90, function()
     view, page = "session", 1
     W.Refresh()
   end)
   bSession:SetPoint("BOTTOMLEFT", 20, 16)
-  local bPrev = Button(frame, "Previous", 80, function()
+  bPrev = Button(frame, "", 80, function()
     view, page = "previous", 1
     W.Refresh()
   end)
@@ -266,19 +536,43 @@ local function Build()
   end)
   bPgNext:SetPoint("LEFT", pageLabel, "RIGHT", 2, 0)
 
-  local bClose = Button(frame, "Close", 70, function()
+  bClose = Button(frame, "", 70, function()
     frame:Hide()
   end)
   bClose:SetPoint("BOTTOMRIGHT", -20, 16)
-  clearBtn = Button(frame, "Clear", 70, function()
+  clearBtn = Button(frame, "", 70, function()
     W.ClearClicked()
   end)
   clearBtn:SetPoint("RIGHT", bClose, "LEFT", -4, 0)
+
+  filterBtn = Button(frame, "", 170, function()
+    W.CycleFilter()
+  end)
+  filterBtn:SetPoint("BOTTOMLEFT", 20, 44)
+  local bIssue = Button(frame, "Copy for GitHub issue", 160, function()
+    W.ShowIssue()
+  end)
+  bIssue:SetPoint("LEFT", filterBtn, "RIGHT", 4, 0)
+  frame.issueButton = bIssue
+
+  langBtn = Button(frame, "", 150, function()
+    local m = Lang.Mode()
+    Lang.Set(m == "auto" and "en" or (m == "en" and "cs" or "auto"))
+    W.ApplyLanguage()
+  end)
+  langBtn:SetPoint("LEFT", bIssue, "RIGHT", 4, 0)
+
+  footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  footer:SetPoint("BOTTOMLEFT", 22, 74)
+  footer:SetTextColor(0.65, 0.65, 0.65)
+  frame.footerText = footer
+  ApplyTexts()
 
   if UISpecialFrames then
     table.insert(UISpecialFrames, "ForeverErrorLogWindow")
   end
   frame:SetScript("OnShow", function()
+    W.StopBlink()
     W.Refresh()
   end)
   frame:Hide()
@@ -295,7 +589,7 @@ function W.ClearClicked()
     return W.Clear()
   end
   clearArmedUntil = t + CLEAR_CONFIRM_SECS
-  clearBtn:SetText("Really clear?")
+  clearBtn:SetText(T("Really clear?"))
   if C_Timer and C_Timer.After then
     local armed = clearArmedUntil
     C_Timer.After(CLEAR_CONFIRM_SECS, function()
@@ -351,19 +645,80 @@ local function PlaceButton()
   minimapBtn:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * radius, math.sin(a) * radius)
 end
 
+--- Glow pulse on the minimap button: three fade-in/fade-out pairs of 1/3 s (about 2 s), then the glow hides again.
+local function BuildGlow()
+  if glow or not minimapBtn then
+    return
+  end
+  glow = minimapBtn:CreateTexture(nil, "OVERLAY")
+  glow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  glow:SetBlendMode("ADD")
+  glow:SetSize(44, 44)
+  glow:SetPoint("CENTER", minimapBtn, "CENTER", 0, 0)
+  glow:Hide()
+  glowAnim = glow:CreateAnimationGroup()
+  for i = 1, 6 do
+    local a = glowAnim:CreateAnimation("Alpha")
+    a:SetOrder(i)
+    a:SetDuration(1 / 3)
+    if i % 2 == 1 then
+      a:SetFromAlpha(0)
+      a:SetToAlpha(1)
+    else
+      a:SetFromAlpha(1)
+      a:SetToAlpha(0)
+    end
+  end
+  glowAnim:SetScript("OnFinished", function()
+    glow:Hide()
+  end)
+end
+
+function W.StopBlink()
+  if glowAnim then
+    glowAnim:Stop()
+  end
+  if glow then
+    glow:Hide()
+  end
+end
+
+function W.Blink()
+  BuildGlow()
+  if not glow or not minimapBtn or not minimapBtn:IsShown() then
+    return
+  end
+  if glowAnim:IsPlaying() then
+    return
+  end
+  glow:Show()
+  glowAnim:Play()
+end
+
+--- Called by Core for every NEW error (not for repeats): blink when the window is closed and the setting is on.
+function W.NotifyNewError()
+  if DB().blink == false then
+    return
+  end
+  if frame and frame:IsShown() then
+    return
+  end
+  W.Blink()
+end
+
 local function ShowTooltip(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("ForeverErrorLog")
   local list = DB().errors or {}
-  GameTooltip:AddLine(string.format("%d error(s) this session", #list), 1, 1, 1)
+  GameTooltip:AddLine(string.format(T("%d error(s) this session"), #list), 1, 1, 1)
   for i = #list, math.max(1, #list - 4), -1 do
     local e = list[i]
     local m = tostring(e.msg or "?"):gsub("%s+", " ")
     GameTooltip:AddLine(string.format("[%s] %s", tostring(e.addon or "?"), m:sub(1, 70)), 1, 0.4, 0.4)
   end
-  GameTooltip:AddLine("Left-click: error window", 0.7, 0.7, 0.7)
-  GameTooltip:AddLine("Right-click: settings hint /felog help", 0.7, 0.7, 0.7)
-  GameTooltip:AddLine("Drag: move", 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(T("Left-click: error window"), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(T("Right-click: settings hint /felog help"), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(T("Drag: move"), 0.7, 0.7, 0.7)
   GameTooltip:Show()
 end
 
@@ -439,7 +794,7 @@ function W.ToggleMinimap()
   local db = DB()
   db.minimapHide = not db.minimapHide
   W.UpdateMinimap()
-  print((FE.L and FE.L.PREFIX or "[ForeverErrorLog]") .. " minimap button " .. (db.minimapHide and "hidden" or "shown"))
+  print((FE.L and FE.L.PREFIX or "[ForeverErrorLog]") .. " " .. (db.minimapHide and T("minimap button hidden") or T("minimap button shown")))
 end
 
 local ev = CreateFrame("Frame")

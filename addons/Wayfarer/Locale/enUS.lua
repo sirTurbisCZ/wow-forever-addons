@@ -16,6 +16,7 @@ L.HELP_LINES = {
   "/wf fish — one-key fishing: on/off/key <KEY>/clear",
   "/wf status — what is enabled",
   "/wf reset — restore default settings",
+  "/wf lang auto/en/cs — interface language",
 }
 L.MARKS_ON = "party / raid marks on"
 L.MARKS_OFF = "party / raid marks off"
@@ -27,3 +28,4 @@ L.TIP_TITLE = "Wayfarer"
 L.TIP_LEFT = "Left-click: settings"
 L.TIP_RIGHT = "Right-click: party marks on/off"
 L.TIP_DRAG = "Drag: move"
+L.WELCOME = "First time with Wayfarer? Settings: the minimap button or /wf. Procs: tick buffs under Settings > Procs."

@@ -1,5 +1,14 @@
 # Plateband changelog
 
+## Release 0.9.0 — easier to understand and to report (#63)
+
+- **Preview strip** in the settings window: three fake icons with the real border colours and one line each saying what the colour means (red debuff, green helpful effect on a friendly unit, gold enemy buff you can dispel or steal). Plain textures, no AuraContainer, nothing runs per frame.
+- **Option tooltips:** every checkbox and the slider has a one-sentence tooltip; the two options that need a `/reload` say so.
+- **Footer:** `Plateband vX.Y.Z`, **Reset to defaults** (first click turns the label into "Really reset?" for 3 seconds, the second click resets; same logic as `/pb reset`, and the window and the minimap button follow at once) and **Report a problem** (a small frame with one selectable text box: issues link, addon and client versions, locale, versions of the other Forever addons and the settings as `key=value` lines; no character or account data).
+- **First-run line:** a brand-new install prints "First time with Plateband? Settings: the minimap button or /pb." once (`welcomed` in the saved variables; existing installs and `/pb reset` do not bring it back).
+- `/pb reset` and the new button share one function (`Plateband.ResetToDefaults`).
+- **Czech translation (#64):** the settings window, tooltips, minimap tooltip, chat messages and help are available in Czech (`Locale/csCZ.lua`). `/pb lang auto/en/cs` and a Language button in the settings window; `auto` (default, profile key `language`) shows Czech with a `csCZ` client or when CzechForever is loaded. Command words, `key=value` diagnostics, `/pb tree`, `/pb dump` and the report text stay English.
+
 ## Release 0.8.2 — help text and small fixes (#54)
 
 - **#58:** the gap policy call no longer names an undefined variable (`auraUnit`, always nil); behaviour unchanged, found by luacheck.

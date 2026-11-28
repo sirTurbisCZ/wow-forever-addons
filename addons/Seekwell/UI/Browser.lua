@@ -16,6 +16,12 @@ local B = {}
 Seekwell.Browser = B
 local MV = {}
 Seekwell.MobView = MV
+B.T, B.TN = Seekwell.Lang.T, Seekwell.Lang.N -- (the main chunk is near the 200 locals limit: no file-level T)
+
+--- "3 mobs": one / many are the already translated format strings.
+function B.Count(n, one, many)
+  return string.format(n == 1 and one or many, n)
+end
 
 local SCAN_CAP = 300
 local POOL = 20
@@ -268,7 +274,7 @@ local function DJ()
   return Seekwell.DJ
 end
 
-local ENTRANCE_ONLY = "entrance only \226\128\148 install ForeverDungeonJournal for bosses"
+local ENTRANCE_ONLY = B.TN("entrance only \226\128\148 install ForeverDungeonJournal for bosses")
 
 --- Entrance-only dungeon (ForeverDB, not in the Dungeon Journal): ids are negative session positions in FDB.Dungeons().
 local function FdbDungeon(id)
@@ -381,7 +387,7 @@ local function FdbHint()
   end)
   if F and ok and F.Enabled() and not avail then
     fdbHint = false
-    return "For full Forever coverage install the ForeverDB data addon (see README)"
+    return B.T("For full Forever coverage install the ForeverDB data addon (see README)")
   end
   return nil
 end
@@ -413,14 +419,14 @@ function B.CoverageText(kind, id)
       return ""
     end
     if nLoc == n then
-      return string.format("Locations known for all %d mob(s) (Classic data + your loot)", n)
+      return string.format(B.T("Locations known for all %d mob(s) (Classic data + your loot)"), n)
     end
-    return string.format("Locations known for %d of %d mobs (Classic data + your loot) \226\128\148 the rest: loot them to learn where they live", nLoc, n)
+    return string.format(B.T("Locations known for %d of %d mobs (Classic data + your loot) \226\128\148 the rest: loot them to learn where they live"), nLoc, n)
   elseif kind == "mob" then
     if Located(id) then
-      return "Location known (Classic data + your loot)"
+      return B.T("Location known (Classic data + your loot)")
     end
-    return "Location not known yet (no Classic spawn data for this mob) \226\128\148 loot it once to learn where it lives"
+    return B.T("Location not known yet (no Classic spawn data for this mob) \226\128\148 loot it once to learn where it lives")
   end
   return ""
 end
@@ -721,35 +727,35 @@ function B.StatusText()
   local filtered = s.onlyLocated or s.onlyWish or (s.minPct or 0) > 0
   if s.mode == "dungeons" then
     if not (DJ() and DJ().Available()) and #dungRes == 0 then
-      return "Dungeons come from the ForeverDungeonJournal addon (not loaded) or the ForeverDB data (entrances only)."
+      return B.T("Dungeons come from the ForeverDungeonJournal addon (not loaded) or the ForeverDB data (entrances only).")
     end
-    return string.format("%d dungeon(s)%s", #dungRes, q ~= "" and (" match \"" .. q .. "\"") or "")
+    return string.format(B.T("%d dungeon(s)%s"), #dungRes, q ~= "" and (" " .. string.format(B.T("match \"%s\""), q)) or "")
   end
   if q == "" then
     if total == 0 then
-      return "Type part of an item or mob name. Your wishlist and recently viewed pages appear here."
+      return B.T("Type part of an item or mob name. Your wishlist and recently viewed pages appear here.")
     end
-    return "Wishlist and recently viewed:"
+    return B.T("Wishlist and recently viewed:")
   end
   if #q < 2 and not tonumber(q) then
-    return "Type at least 2 letters."
+    return B.T("Type at least 2 letters.")
   end
   if ni == 0 and nm == 0 then
     local hint = FdbHint()
-    return "Nothing found for \"" .. q .. "\"" .. (filtered and " with these filters." or ".") .. (hint and (" " .. hint) or "")
+    return string.format(filtered and B.T("Nothing found for \"%s\" with these filters.") or B.T("Nothing found for \"%s\"."), q) .. (hint and (" " .. hint) or "")
   end
   if s.mode == "items" and ni == 0 then
-    return string.format("No items - %d mob%s match (click Mobs)", nm, nm == 1 and "" or "s")
+    return string.format(B.T("No items - %s match (click Mobs)"), B.Count(nm, B.T("%d mob"), B.T("%d mobs")))
   elseif s.mode == "mobs" and nm == 0 then
-    return string.format("No mobs - %d item%s match (click Items)", ni, ni == 1 and "" or "s")
+    return string.format(B.T("No mobs - %s match (click Items)"), B.Count(ni, B.T("%d item"), B.T("%d items")))
   elseif s.mode == "all" and ni == 0 then
-    return string.format("No items match \"%s\" - %d mob%s do", q, nm, nm == 1 and "" or "s")
+    return string.format(B.T("No items match \"%s\" - %s do"), q, B.Count(nm, B.T("%d mob"), B.T("%d mobs")))
   elseif s.mode == "all" and nm == 0 then
-    return string.format("%d item%s, no mobs named \"%s\"", ni, ni == 1 and "" or "s", q)
+    return string.format(B.T("%s, no mobs named \"%s\""), B.Count(ni, B.T("%d item"), B.T("%d items")), q)
   end
   local nf = B.ForeverCount()
-  return string.format("%d%s result(s)%s%s", total, capped and "+" or "", nf > 0 and (" \194\183 Forever " .. nf) or "",
-    capped and " - refine your search" or "")
+  return string.format(B.T("%d%s result(s)%s%s"), total, capped and "+" or "", nf > 0 and (" \194\183 " .. string.format(B.T("Forever %d"), nf)) or "",
+    capped and (" - " .. B.T("refine your search")) or "")
 end
 
 -- selection and history --------------------------------------------------------------------------
@@ -980,7 +986,7 @@ local function FillItemRow(r, id, fallbackName, sub, located)
   local name, quality, icon = IV().ItemName(id)
   r.kind, r.item, r.mob = "item", id, nil
   r.icon:SetTexture(icon or UNKNOWN_ICON)
-  r.l1:SetText((name or fallbackName or ("item " .. id)) .. (IsForever("item", id) and FTAG or ""))
+  r.l1:SetText((name or fallbackName or string.format(B.T("item %s"), tostring(id))) .. (IsForever("item", id) and FTAG or ""))
   r.l1:SetTextColor(IV().QualityRGB(quality))
   r.l2:SetText(sub or "")
   r.l2:SetTextColor(0.65, 0.65, 0.65)
@@ -994,14 +1000,14 @@ local function SourceText(srcs)
   local R = Seekwell.Registry
   local s = srcs[1]
   if not s then
-    return "no known source"
+    return B.T("no known source")
   end
   local t = (R.NpcName(s.npc) or ("npc " .. s.npc)) .. " " .. R.FormatPct(s.p)
   if s.origin == "dj" then
     t = tostring(s.dungeon) .. " \226\128\148 " .. tostring(s.boss) .. " (Dungeon Journal)"
   end
   if #srcs > 1 then
-    t = t .. " \194\183 +" .. (#srcs - 1) .. " more"
+    t = t .. " \194\183 " .. string.format(B.T("+%d more"), #srcs - 1)
   end
   return t
 end
@@ -1009,15 +1015,15 @@ end
 local function LocationText(npc)
   local zs = IV().Where(npc)
   if #zs == 0 then
-    return "location unknown"
+    return B.T("location unknown")
   end
-  return "seen in " .. zs[1] .. (#zs > 1 and (" +" .. (#zs - 1)) or "")
+  return string.format(B.T("seen in %s"), zs[1] .. (#zs > 1 and (" +" .. (#zs - 1)) or ""))
 end
 
 local function MobSub(d, npc, minP)
   local parts = {}
   if d and (d.learnedKills or 0) > 0 then
-    parts[#parts + 1] = "learned " .. d.learnedKills .. " kills"
+    parts[#parts + 1] = string.format(B.T("learned %s kills"), tostring(d.learnedKills))
   elseif d and d.foreverKills then
     parts[#parts + 1] = "Forever n=" .. tostring(d.foreverKills)
   end
@@ -1027,7 +1033,7 @@ local function MobSub(d, npc, minP)
       n = n + 1
     end
   end
-  parts[#parts + 1] = n .. " drop(s)"
+  parts[#parts + 1] = string.format(B.T("%d drop(s)"), n)
   parts[#parts + 1] = LocationText(npc)
   return table.concat(parts, " \194\183 ")
 end
@@ -1055,7 +1061,7 @@ local function FillDungeonRow(r, e)
     r.icon:SetTexture(DUNGEON_ICON)
     r.l1:SetText(fe.name .. FTAG)
     r.l1:SetTextColor(0.95, 0.55, 1)
-    r.l2:SetText((IV().MapName(fe.mapID) or ("map " .. tostring(fe.mapID))) .. " \194\183 " .. ENTRANCE_ONLY)
+    r.l2:SetText((IV().MapName(fe.mapID) or string.format(B.T("map %s"), tostring(fe.mapID))) .. " \194\183 " .. B.T(ENTRANCE_ONLY))
     r.l2:SetTextColor(0.65, 0.65, 0.65)
     r.star:Hide()
     r.own:Hide()
@@ -1068,8 +1074,8 @@ local function FillDungeonRow(r, e)
   r.l1:SetText((d and d.name or e.name or "?") .. (d and d.level and (" (" .. d.level .. ")") or "") .. FTAG)
   r.l1:SetTextColor(0.95, 0.55, 1)
   local m = d and DJ().Entrance(d.name)
-  local zone = m and IV().MapName(m) or (d and d.location) or "entrance not known"
-  r.l2:SetText(string.format("%d boss(es) \194\183 %d quest(s) \194\183 %s", d and d.bosses or 0, d and d.quests or 0, zone))
+  local zone = m and IV().MapName(m) or (d and d.location) or B.T("entrance not known")
+  r.l2:SetText(string.format(B.T("%d boss(es) \194\183 %d quest(s) \194\183 %s"), d and d.bosses or 0, d and d.quests or 0, zone))
   r.l2:SetTextColor(0.65, 0.65, 0.65)
   r.star:Hide()
   r.own:Hide()
@@ -1095,11 +1101,11 @@ Render = function()
   local s = BS()
   local ni, nm, nd = #itemsRes, #mobsRes, #dungRes
   if tabs.all then
-    SetTab(tabs.all, "All " .. (ni + nm + (Trim(query) ~= "" and nd or 0)), s.mode == "all")
-    SetTab(tabs.items, "Items " .. ni, s.mode == "items")
-    SetTab(tabs.mobs, "Mobs " .. nm, s.mode == "mobs")
+    SetTab(tabs.all, B.T("All") .. " " .. (ni + nm + (Trim(query) ~= "" and nd or 0)), s.mode == "all")
+    SetTab(tabs.items, B.T("Items") .. " " .. ni, s.mode == "items")
+    SetTab(tabs.mobs, B.T("Mobs") .. " " .. nm, s.mode == "mobs")
     if tabs.dungeons then
-      SetTab(tabs.dungeons, "Dungeons " .. nd, s.mode == "dungeons")
+      SetTab(tabs.dungeons, B.T("Dungeons") .. " " .. nd, s.mode == "dungeons")
     end
   end
   offset = math.max(0, math.min(offset, total - visible))
@@ -1136,7 +1142,7 @@ Render = function()
   local fs = BS()
   local nOn = (fs.onlyLocated and 1 or 0) + (fs.onlyWish and 1 or 0) + ((fs.minPct or 0) > 0 and 1 or 0) + (fs.foreverOnly and 1 or 0)
   if filterBtn then
-    filterBtn.text:SetText((fs.filtersOpen and "[-] " or "[+] ") .. "Filters" .. (nOn > 0 and (" (" .. nOn .. " on)") or ""))
+    filterBtn.text:SetText((fs.filtersOpen and "[-] " or "[+] ") .. B.T("Filters") .. (nOn > 0 and (" " .. string.format(B.T("(%d on)"), nOn)) or ""))
   end
 end
 B.Render = function()
@@ -1217,7 +1223,7 @@ function B.ZonesFor(kind, id)
     end
     local z = byMap[mapID]
     if not z then
-      z = { mapID = mapID, name = IV().MapName(mapID) or ("map " .. mapID), points = {} }
+      z = { mapID = mapID, name = IV().MapName(mapID) or string.format(B.T("map %s"), tostring(mapID)), points = {} }
       byMap[mapID] = z
       out[#out + 1] = z
     end
@@ -1225,7 +1231,7 @@ function B.ZonesFor(kind, id)
   end
   if fe and fe.mapID then
     local z = Zone(fe.mapID)
-    z.points[#z.points + 1] = { x = fe.x, y = fe.y, label = "Dungeon entrance: " .. fe.name, src = "entrance", dungeon = fe.name }
+    z.points[#z.points + 1] = { x = fe.x, y = fe.y, label = string.format(B.T("Dungeon entrance: %s"), fe.name), src = "entrance", dungeon = fe.name }
   end
   for _, n in ipairs(npcs) do
     local label = R.NpcName(n.npc) or ("npc " .. tostring(n.npc))
@@ -1328,10 +1334,10 @@ local function PaintMap()
     nSpots = nSpots + #zz.points
   end
   if #zones == 0 then
-    zoneLabel:SetText("No known zone yet \226\128\148 loot or meet it once to learn where it lives.")
+    zoneLabel:SetText(B.T("No known zone yet \226\128\148 loot or meet it once to learn where it lives."))
   else
-    zoneLabel:SetText((#zones > MAX_ZONE_BTNS and ("+" .. (#zones - MAX_ZONE_BTNS) .. " more \194\183 ") or "")
-      .. string.format("%d spot(s) in %d zone(s)", nSpots, #zones))
+    zoneLabel:SetText((#zones > MAX_ZONE_BTNS and (string.format(B.T("+%d more"), #zones - MAX_ZONE_BTNS) .. " \194\183 ") or "")
+      .. string.format(B.T("%d spot(s) in %d zone(s)"), nSpots, #zones))
   end
 end
 
@@ -1366,7 +1372,7 @@ local function DRow(i)
   r.btn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
   r.btn:SetSize(62, 22)
   r.btn:SetPoint("RIGHT", -76, 0)
-  r.btn:SetText("On map")
+  r.btn:SetText(B.T("On map"))
   r.btn:SetScript("OnClick", Safe("onmap", function()
     if r.npc and Seekwell.Map and Seekwell.Map.Hunt then
       Seekwell.Map.Hunt("mob", r.npc)
@@ -1375,7 +1381,7 @@ local function DRow(i)
   r.wp = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
   r.wp:SetSize(72, 22)
   r.wp:SetPoint("RIGHT", 0, 0)
-  r.wp:SetText("Waypoint")
+  r.wp:SetText(B.T("Waypoint"))
   r.wp:SetScript("OnClick", Safe("waypoint", function()
     if r.npc then
       IV().WaypointTo(r.npc)
@@ -1505,11 +1511,11 @@ local function DetailRowsItem(id, width)
     local zs, spots, src = IV().Where(s.npc)
     local l2, r2, g2, b2
     if #zs > 0 then
-      l2 = "seen in: " .. table.concat(zs, ", ", 1, math.min(3, #zs)) .. (#zs > 3 and ", ..." or "")
-        .. " \194\183 " .. spots .. " known spot(s)" .. (src and (" \194\183 " .. src) or "")
+      l2 = string.format(B.T("seen in: %s \194\183 %s known spot(s)"), table.concat(zs, ", ", 1, math.min(3, #zs)) .. (#zs > 3 and ", ..." or ""), tostring(spots))
+        .. (src and (" \194\183 " .. src) or "")
       r2, g2, b2 = 0.55, 0.8, 0.55
     else
-      l2 = "location not known yet \226\128\148 loot this mob once to learn it"
+      l2 = B.T("location not known yet \226\128\148 loot this mob once to learn it")
     end
     local classic = s.origin == "classic"
     n = n + 1
@@ -1532,29 +1538,29 @@ local function DetailRowsItem(id, width)
       nj = nj + 1
       local m = DJ() and DJ().Entrance(s.dungeon)
       FillDRow(n, y, width, "dungeon", { dungeon = s.dungeon, entrance = m,
-        l1 = (s.kind == "dungeon" and "Dungeon: " or "Dungeon quest: ") .. (s.label or "?") .. "   " .. R.FormatPct(nil),
-        l2 = "Dungeon Journal" .. (m and (" \194\183 entrance in " .. (IV().MapName(m) or ("map " .. m))) or " \194\183 entrance not known"),
+        l1 = string.format(s.kind == "dungeon" and B.T("Dungeon: %s") or B.T("Dungeon quest: %s"), s.label or "?") .. "   " .. R.FormatPct(nil),
+        l2 = "Dungeon Journal \194\183 " .. (m and string.format(B.T("entrance in %s"), IV().MapName(m) or string.format(B.T("map %s"), tostring(m))) or B.T("entrance not known")),
         r = 0.95, g = 0.75, b = 0.35 })
     elseif s.kind == "vendor" then
       nv = nv + 1
-      FillDRow(n, y, width, "text", { l1 = "Vendor: " .. (s.name or ("npc " .. tostring(s.npc))),
-        l2 = IV().MapName(s.mapID) or "unknown zone", r = 0.9, g = 0.85, b = 0.5 })
+      FillDRow(n, y, width, "text", { l1 = string.format(B.T("Vendor: %s"), s.name or ("npc " .. tostring(s.npc))),
+        l2 = IV().MapName(s.mapID) or B.T("unknown zone"), r = 0.9, g = 0.85, b = 0.5 })
     else
       nq = nq + 1
-      FillDRow(n, y, width, "text", { l1 = "Quest reward: " .. (s.name or ("quest " .. tostring(s.questID))),
-        l2 = s.giverName and ("from " .. s.giverName) or "", r = 0.9, g = 0.85, b = 0.5 })
+      FillDRow(n, y, width, "text", { l1 = string.format(B.T("Quest reward: %s"), s.name or ("quest " .. tostring(s.questID))),
+        l2 = s.giverName and string.format(B.T("from %s"), s.giverName) or "", r = 0.9, g = 0.85, b = 0.5 })
     end
     y = y - DROW_H
   end
-  local head = nDrop > 0 and string.format("Drops from (%d)", nDrop) or "Drops from: no mob is known to drop this item"
+  local head = nDrop > 0 and string.format(B.T("Drops from (%d)"), nDrop) or B.T("Drops from: no mob is known to drop this item")
   if nj > 0 then
-    head = head .. string.format(" \194\183 %d Dungeon Journal", nj)
+    head = head .. " \194\183 " .. string.format(B.T("%d Dungeon Journal"), nj)
   end
   if nv > 0 then
-    head = head .. string.format(" \194\183 %d vendor(s)", nv)
+    head = head .. " \194\183 " .. string.format(B.T("%d vendor(s)"), nv)
   end
   if nq > 0 then
-    head = head .. string.format(" \194\183 %d quest(s)", nq)
+    head = head .. " \194\183 " .. string.format(B.T("%d quest(s)"), nq)
   end
   return n, y, head
 end
@@ -1570,14 +1576,14 @@ local function DetailRowsMob(id, width)
       local name, quality, icon = IV().ItemName(row.id)
       local rr, gg, bb = IV().QualityRGB(quality)
       n = n + 1
-      FillDRow(n, y, width, "item", { id = row.id, icon = icon, l1 = name or ("item " .. row.id), r = rr, g = gg, b = bb,
-        l2 = R.FormatPct(row.p) .. " \194\183 " .. R.OriginLabel(row) .. (row.quest and " \194\183 quest item" or "") })
+      FillDRow(n, y, width, "item", { id = row.id, icon = icon, l1 = name or string.format(B.T("item %s"), tostring(row.id)), r = rr, g = gg, b = bb,
+        l2 = R.FormatPct(row.p) .. " \194\183 " .. R.OriginLabel(row) .. (row.quest and (" \194\183 " .. B.T("quest item")) or "") })
       y = y - DROW_H
     end
   end
-  local head = #lst > 0 and string.format("Drops (%d)", #lst) or "Drops: no drop known for this mob"
+  local head = #lst > 0 and string.format(B.T("Drops (%d)"), #lst) or B.T("Drops: no drop known for this mob")
   if #lst > DETAIL_MAX then
-    head = head .. string.format(" \194\183 the best %d are shown", DETAIL_MAX)
+    head = head .. " \194\183 " .. string.format(B.T("the best %d are shown"), DETAIL_MAX)
   end
   return n, y, head
 end
@@ -1585,20 +1591,20 @@ end
 local function DetailRowsDungeon(id, width)
   local fe = FdbDungeon(id)
   if fe then
-    FillDRow(1, 0, width, "text", { l1 = ENTRANCE_ONLY, l2 = "ForeverDB data \194\183 " .. (IV().MapName(fe.mapID) or ("map " .. tostring(fe.mapID))),
+    FillDRow(1, 0, width, "text", { l1 = B.T(ENTRANCE_ONLY), l2 = B.T("ForeverDB data") .. " \194\183 " .. (IV().MapName(fe.mapID) or string.format(B.T("map %s"), tostring(fe.mapID))),
       r = 0.9, g = 0.85, b = 0.5 })
-    return 1, -DROW_H, "Entrance only \194\183 ForeverDB data"
+    return 1, -DROW_H, B.T("Entrance only \194\183 ForeverDB data")
   end
   local p = DJ() and DJ().Page(id)
   local n, y = 0, 0
   if not p then
-    return n, y, "Dungeon Journal not loaded"
+    return n, y, B.T("Dungeon Journal not loaded")
   end
   local function Item(it, extra)
     local name, quality, icon = IV().ItemName(it.id)
     local rr, gg, bb = IV().QualityRGB(quality or it.quality)
     n = n + 1
-    FillDRow(n, y, width, "item", { id = it.id, icon = icon, l1 = "   " .. (name or it.name or ("item " .. it.id)) .. (IsForever("item", it.id) and FTAG or ""),
+    FillDRow(n, y, width, "item", { id = it.id, icon = icon, l1 = "   " .. (name or it.name or string.format(B.T("item %s"), tostring(it.id))) .. (IsForever("item", it.id) and FTAG or ""),
       r = rr, g = gg, b = bb, l2 = "   " .. (extra or "") })
     y = y - DROW_H
   end
@@ -1608,12 +1614,12 @@ local function DetailRowsDungeon(id, width)
     end
     n = n + 1
     local open = djBoss == b.index
-    FillDRow(n, y, width, "boss", { boss = b.index, l1 = (open and "[-] " or "[+] ") .. b.name .. (b.trash and " (trash)" or ""),
-      l2 = #b.loot .. " item(s) \194\183 click to " .. (open and "hide" or "show") .. " loot", r = 1, g = 0.82, b = 0 })
+    FillDRow(n, y, width, "boss", { boss = b.index, l1 = (open and "[-] " or "[+] ") .. b.name .. (b.trash and (" " .. B.T("(trash)")) or ""),
+      l2 = string.format(open and B.T("%d item(s) \194\183 click to hide loot") or B.T("%d item(s) \194\183 click to show loot"), #b.loot), r = 1, g = 0.82, b = 0 })
     y = y - DROW_H
     if open then
       for _, it in ipairs(b.loot) do
-        Item(it, (it.slot or "") .. " \194\183 chance unknown (" .. (Seekwell.L and Seekwell.L.UNKNOWN or "-") .. ")")
+        Item(it, (it.slot or "") .. " \194\183 " .. string.format(B.T("chance unknown (%s)"), Seekwell.L and Seekwell.L.UNKNOWN or "-"))
       end
     end
   end
@@ -1622,21 +1628,21 @@ local function DetailRowsDungeon(id, width)
       break
     end
     n = n + 1
-    FillDRow(n, y, width, "text", { l1 = "Quest: " .. q.name .. (q.level and (" (" .. tostring(q.level) .. ")") or ""),
-      l2 = #q.rewards > 0 and (#q.rewards .. " reward item(s)") or "no reward item", r = 0.9, g = 0.85, b = 0.5 })
+    FillDRow(n, y, width, "text", { l1 = string.format(B.T("Quest: %s"), q.name .. (q.level and (" (" .. tostring(q.level) .. ")") or "")),
+      l2 = #q.rewards > 0 and string.format(B.T("%d reward item(s)"), #q.rewards) or B.T("no reward item"), r = 0.9, g = 0.85, b = 0.5 })
     y = y - DROW_H
     for _, it in ipairs(q.rewards) do
-      Item(it, "quest reward")
+      Item(it, B.T("quest reward"))
     end
   end
-  return n, y, string.format("Bosses (%d) \194\183 quests (%d) \194\183 Dungeon Journal", #p.bosses, #p.quests)
+  return n, y, string.format(B.T("Bosses (%d) \194\183 quests (%d) \194\183 Dungeon Journal"), #p.bosses, #p.quests)
 end
 
 local function HeaderDungeon(id)
   local D = DJ()
   local fe = FdbDungeon(id)
   local e = (not fe) and D and D.Get(id) or nil
-  hName:SetText((e and e.name or "dungeon") .. (e and e.level and (" (" .. e.level .. ")") or "") .. "  |cffe6b422Forever|r")
+  hName:SetText((e and e.name or B.T("dungeon")) .. (e and e.level and (" (" .. e.level .. ")") or "") .. "  |cffe6b422Forever|r")
   hName:SetTextColor(0.95, 0.55, 1)
   hIcon:SetTexture(DUNGEON_ICON)
   hWish:Hide()
@@ -1649,7 +1655,7 @@ local function HeaderDungeon(id)
   end
   if fe then
     hName:SetText(fe.name .. "  |cffe6b422Forever|r")
-    hInfo:SetText("entrance: " .. (IV().MapName(fe.mapID) or ("map " .. tostring(fe.mapID))) .. " \194\183 " .. ENTRANCE_ONLY)
+    hInfo:SetText(string.format(B.T("entrance: %s"), IV().MapName(fe.mapID) or string.format(B.T("map %s"), tostring(fe.mapID))) .. " \194\183 " .. B.T(ENTRANCE_ONLY))
     return
   end
   local m, learned
@@ -1659,9 +1665,9 @@ local function HeaderDungeon(id)
   end
   local txt
   if m then
-    txt = "entrance: " .. (IV().MapName(m) or ("map " .. m)) .. (learned and " (learned)" or "")
+    txt = string.format(B.T("entrance: %s"), IV().MapName(m) or string.format(B.T("map %s"), tostring(m))) .. (learned and (" " .. B.T("(learned)")) or "")
   else
-    txt = "entrance not placed" .. ((e and e.location) and (" \194\183 " .. e.location) or "")
+    txt = B.T("entrance not placed") .. ((e and e.location) and (" \194\183 " .. e.location) or "")
   end
   hInfo:SetText(txt)
 end
@@ -1669,11 +1675,11 @@ end
 local function HeaderItem(id)
   local W = Seekwell.Wish
   local name, quality, icon = IV().ItemName(id)
-  hName:SetText(name or ("item " .. id))
+  hName:SetText(name or string.format(B.T("item %s"), tostring(id)))
   hName:SetTextColor(IV().QualityRGB(quality))
   hIcon:SetTexture(icon or UNKNOWN_ICON)
   local on = W.Has(id)
-  hWish:SetText(on and "Remove from wishlist" or "Add to wishlist")
+  hWish:SetText(on and B.T("Remove from wishlist") or B.T("Add to wishlist"))
   Fit(hWish, 150)
   hWish:Show()
   hQty:SetShown(on)
@@ -1682,12 +1688,12 @@ local function HeaderItem(id)
     if not (hQty.HasFocus and hQty:HasFocus()) then
       hQty:SetText(tostring(W.Qty(id)))
     end
-    hQtyLabel:SetText(string.format("have %d, want", W.Have(id) or 0))
+    hQtyLabel:SetText(string.format(B.T("have %d, want"), W.Have(id) or 0))
   end
   hLink:Show()
   hOwn:SetShown(W.IsOwned and W.IsOwned(id) or false)
   local srcs = Seekwell.Registry.ItemSources(id, 200)
-  hInfo:SetText(#srcs > 0 and ("best source: " .. SourceText(srcs)) or "no known drop source")
+  hInfo:SetText(#srcs > 0 and string.format(B.T("best source: %s"), SourceText(srcs)) or B.T("no known drop source"))
   if IsForever("item", id) then
     hName:SetText(hName:GetText() .. "  |cffe6b422Forever|r")
   end
@@ -1707,15 +1713,15 @@ local function HeaderMob(id)
   hQtyLabel:Hide()
   hLink:Hide()
   hOwn:Hide()
-  local parts = { "learned kills: " .. tostring(d.learnedKills or 0) }
+  local parts = { string.format(B.T("learned kills: %s"), tostring(d.learnedKills or 0)) }
   if d.foreverKills then
-    parts[#parts + 1] = "Forever kills: " .. tostring(d.foreverKills)
+    parts[#parts + 1] = string.format(B.T("Forever kills: %s"), tostring(d.foreverKills))
   end
   local zs, spots, src = IV().Where(id)
   if #zs > 0 then
-    parts[#parts + 1] = spots .. " known spot(s)" .. (src and (" (" .. src .. ")") or "")
+    parts[#parts + 1] = string.format(B.T("%s known spot(s)"), tostring(spots)) .. (src and (" (" .. src .. ")") or "")
   else
-    parts[#parts + 1] = "location not known"
+    parts[#parts + 1] = B.T("location not known")
   end
   hInfo:SetText(table.concat(parts, " \194\183 "))
 end
@@ -1788,7 +1794,7 @@ RenderDetail = function()
   end
   if bLocFirst then
     bLocFirst:SetShown(sel.kind == "item")
-    bLocFirst:SetText("Located first: " .. (BS().locatedFirst == false and "off" or "on"))
+    bLocFirst:SetText(string.format(B.T("Located first: %s"), BS().locatedFirst == false and B.T("off") or B.T("on")))
   end
   for i = n + 1, #drows do
     drows[i].npc, drows[i].item, drows[i].dungeon, drows[i].boss = false, false, false, false
@@ -1825,7 +1831,7 @@ end
 
 function B.OpenWorldMap()
   if InCombatLockdown and InCombatLockdown() then
-    Print("the world map can be opened from here only out of combat")
+    Print(B.T("the world map can be opened from here only out of combat"))
     return false
   end
   local wmf = rawget(_G, "WorldMapFrame")
@@ -1984,7 +1990,7 @@ local function BuildLeft(s, H)
     self:ClearFocus()
   end)
   box = eb
-  local sb = H.Button(L, "Search", LEFT_W - 82, 0, 76, function()
+  local sb = H.Button(L, B.T("Search"), LEFT_W - 82, 0, 76, function()
     query = tostring(box:GetText() or "")
     Run(false)
   end)
@@ -2009,7 +2015,7 @@ local function BuildLeft(s, H)
   fp = CreateFrame("Frame", nil, L)
   fp:SetPoint("TOPLEFT", 0, -78)
   fp:SetSize(LEFT_W, 74)
-  local c1 = H.Check(fp, "Only with known location", 0, function()
+  local c1 = H.Check(fp, B.T("Only with known location"), 0, function()
     return BS().onlyLocated
   end, function(on)
     BS().onlyLocated = on
@@ -2017,7 +2023,7 @@ local function BuildLeft(s, H)
   end)
   c1:ClearAllPoints()
   c1:SetPoint("TOPLEFT", fp, "TOPLEFT", 2, 0)
-  local c2 = H.Check(fp, "Only wishlist", 0, function()
+  local c2 = H.Check(fp, B.T("Only wishlist"), 0, function()
     return BS().onlyWish
   end, function(on)
     BS().onlyWish = on
@@ -2025,7 +2031,7 @@ local function BuildLeft(s, H)
   end)
   c2:ClearAllPoints()
   c2:SetPoint("TOPLEFT", fp, "TOPLEFT", 200, 0)
-  local c3 = H.Check(fp, "Pin the selection on the map", 0, function()
+  local c3 = H.Check(fp, B.T("Pin the selection on the map"), 0, function()
     return BS().autoPin ~= false
   end, function(on)
     BS().autoPin = on and true or false
@@ -2035,13 +2041,13 @@ local function BuildLeft(s, H)
   end)
   c3:ClearAllPoints()
   c3:SetPoint("TOPLEFT", fp, "TOPLEFT", 2, -24)
-  local sl = H.Slider(fp, "Min drop %", 0, 0, 50, function()
+  local sl = H.Slider(fp, B.T("Min drop %"), 0, 0, 50, function()
     return BS().minPct or 0
   end, function(v)
     BS().minPct = v
     Debounce()
   end)
-  local c4 = H.Check(fp, "Forever content only", 0, function()
+  local c4 = H.Check(fp, B.T("Forever content only"), 0, function()
     return BS().foreverOnly
   end, function(on)
     BS().foreverOnly = on and true or false
@@ -2122,8 +2128,7 @@ local function BuildRight(s, H)
   hint:SetPoint("TOPLEFT", 10, -40)
   hint:SetJustifyH("LEFT")
   hint:SetTextColor(0.65, 0.65, 0.65)
-  hint:SetText("Select an item or a mob on the left.\n\nHere you will see where it drops, its known spots on a map of the zone, "
-    .. "and buttons to pin it on the world map and minimap or set a waypoint.")
+  hint:SetText(B.T("Select an item or a mob on the left.\n\nHere you will see where it drops, its known spots on a map of the zone, and buttons to pin it on the world map and minimap or set a waypoint."))
   body = CreateFrame("Frame", nil, Rt)
   body:SetAllPoints()
   hIcon = body:CreateTexture(nil, "ARTWORK")
@@ -2143,12 +2148,12 @@ local function BuildRight(s, H)
   hInfo:SetJustifyH("LEFT")
   hInfo:SetWordWrap(false)
   hInfo:SetTextColor(0.7, 0.7, 0.7)
-  hBack = H.Button(body, "< Back", 0, 0, 64, function()
+  hBack = H.Button(body, B.T("< Back"), 0, 0, 64, function()
     B.Back()
   end)
   hBack:ClearAllPoints()
   hBack:SetPoint("TOPRIGHT", body, "TOPRIGHT", -4, 0)
-  hWish = H.Button(body, "Add to wishlist", 0, -42, 150, function()
+  hWish = H.Button(body, B.T("Add to wishlist"), 0, -42, 150, function()
     if sel and sel.kind == "item" then
       Seekwell.Wish.Toggle(sel.id)
       AfterWish()
@@ -2170,16 +2175,16 @@ local function BuildRight(s, H)
   hQty:SetScript("OnEscapePressed", function(self)
     self:ClearFocus()
   end)
-  hDJ = H.Button(body, "Open in DungeonJournal", 0, -42, 180, function()
+  hDJ = H.Button(body, B.T("Open in DungeonJournal"), 0, -42, 180, function()
     local e = sel and sel.kind == "dungeon" and DJ() and DJ().Get(sel.id)
     if e and not DJ().Open(e.name, djBoss) then
-      Print("ForeverDungeonJournal could not open that page (not loaded, or in combat)")
+      Print(B.T("ForeverDungeonJournal could not open that page (not loaded, or in combat)"))
     elseif e and Seekwell.Window and Seekwell.Window.Hide then
       Seekwell.Window.Hide()
     end
   end)
   hDJ:Hide()
-  hLink = H.Button(body, "Link", 312, -42, 60, function()
+  hLink = H.Button(body, B.T("Link"), 312, -42, 60, function()
     if sel and sel.kind == "item" then
       local TP = Seekwell.TargetPanel
       local link
@@ -2196,20 +2201,20 @@ local function BuildRight(s, H)
       end
     end
   end)
-  bMap = H.Button(body, "Show on map", 0, -70, 104, function()
+  bMap = H.Button(body, B.T("Show on map"), 0, -70, 104, function()
     if sel and Seekwell.Map and Seekwell.Map.Hunt then
       Seekwell.Map.Hunt(sel.kind, DungeonArg(sel.kind, sel.id))
     end
   end)
-  bClear = H.Button(body, "Clear map", 108, -70, 84, function()
+  bClear = H.Button(body, B.T("Clear map"), 108, -70, 84, function()
     if Seekwell.Map and Seekwell.Map.Clear then
       Seekwell.Map.Clear()
     end
   end)
-  bWorld = H.Button(body, "Open world map", 196, -70, 124, function()
+  bWorld = H.Button(body, B.T("Open world map"), 196, -70, 124, function()
     B.OpenWorldMap()
   end)
-  bWp = H.Button(body, "Waypoint to nearest", 324, -70, 150, function()
+  bWp = H.Button(body, B.T("Waypoint to nearest"), 324, -70, 150, function()
     local npc = NearestOfSelection()
     local z = CurrentZone()
     local ep
@@ -2219,11 +2224,11 @@ local function BuildRight(s, H)
       end
     end
     if (not npc or (sel and sel.kind == "dungeon")) and ep and z then
-      Seekwell.Waypoint.Set(z.mapID, ep.x, ep.y, ep.dungeon and (ep.dungeon .. " Entrance") or ep.label)
+      Seekwell.Waypoint.Set(z.mapID, ep.x, ep.y, ep.dungeon and string.format(B.T("%s Entrance"), ep.dungeon) or ep.label)
     elseif npc then
       IV().WaypointTo(npc)
     else
-      Print("no known spot for this selection yet")
+      Print(B.T("no known spot for this selection yet"))
     end
   end)
   -- one row, each button as wide as its label needs
@@ -2273,7 +2278,7 @@ local function BuildRight(s, H)
   dCover:SetJustifyH("LEFT")
   dCover:SetWordWrap(false)
   dCover:SetTextColor(0.55, 0.8, 1)
-  bLocFirst = H.Button(body, "Located first: on", 0, 0, 120, function()
+  bLocFirst = H.Button(body, B.T("Located first: on"), 0, 0, 120, function()
     BS().locatedFirst = BS().locatedFirst == false
     RenderDetail()
   end)
@@ -2317,6 +2322,29 @@ if Seekwell.Window and Seekwell.Window.RegisterSection then
   Seekwell.Window.RegisterSection({ id = "search", label = "Search", build = Build, layout = Layout, fixed = true,
     mode = "browser", before = "wishlist" })
 end
+
+-- the language changed: static texts of the page that are not built through the window helpers, then the lists
+Seekwell.Lang.OnChange(function()
+  if not Rt then
+    return
+  end
+  hint:SetText(B.T("Select an item or a mob on the left.\n\nHere you will see where it drops, its known spots on a map of the zone, and buttons to pin it on the world map and minimap or set a waypoint."))
+  for _, r in ipairs(drows) do
+    r.btn:SetText(B.T("On map"))
+    r.wp:SetText(B.T("Waypoint"))
+  end
+  Safe("lang", function()
+    Render()
+    RenderDetail()
+    for _, b in ipairs({ bMap, bClear, bWorld, bWp }) do
+      Fit(b, 80)
+    end
+    Fit(hBack, 64)
+    Fit(hWish, 150)
+    Fit(hLink, 60)
+    Fit(bLocFirst, 120)
+  end)()
+end)
 
 if Seekwell.RegisterStart then
   Seekwell.RegisterStart("browser.fdbready", function()

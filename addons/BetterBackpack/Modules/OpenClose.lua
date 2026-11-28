@@ -1564,20 +1564,21 @@ function OpenClose.WarnBagConflicts()
   end
   if #loaded > 0 then
     Print(
-      "|cffff5050BetterBackpack:|r Incompatible bag replacers loaded: "
-        .. table.concat(loaded, ", ")
-        .. " — disable at character login (AddOns). B will not work reliably."
+      string.format(
+        BetterBackpack.Lang.T("|cffff5050BetterBackpack:|r Incompatible bag replacers loaded: %s — disable at character login (AddOns). B will not work reliably."),
+        table.concat(loaded, ", ")
+      )
     )
     pcall(OpenClose.EnsureBagKeyReplace)
     return
   end
   if _G.BagShelvesDB and _G.BagShelvesDB.enabled ~= false and AddOnFolderExists("BagShelves") then
     Print(
-      "|cffff8800BetterBackpack:|r BagShelves is enabled in settings — disable BagShelves at login if both replace bags."
+      BetterBackpack.Lang.T("|cffff8800BetterBackpack:|r BagShelves is enabled in settings — disable BagShelves at login if both replace bags.")
     )
   elseif _G.BagShelvesDB and _G.BagShelvesDB.enabled ~= false and not AddOnFolderExists("BagShelves") then
     Print(
-      "BetterBackpack: BagShelves saved vars only (addon not installed) — no BagShelves conflict."
+      BetterBackpack.Lang.T("BetterBackpack: BagShelves saved vars only (addon not installed) — no BagShelves conflict.")
     )
   end
 end

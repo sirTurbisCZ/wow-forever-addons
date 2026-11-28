@@ -376,11 +376,11 @@ function R.OriginLabel(row)
   elseif row.origin == "learned" then
     local m = row.mine
     if m and m.k then
-      return "learned " .. tostring(m.d or 0) .. "/" .. tostring(m.k)
+      return string.format(Seekwell.Lang.T("learned %s/%s"), tostring(m.d or 0), tostring(m.k))
     end
-    return Lx.ORIGIN_LEARNED or "learned (yours)"
+    return Seekwell.Lang.T(Lx.ORIGIN_LEARNED or "learned (yours)")
   elseif row.origin == "classic" then
-    return (Lx.ORIGIN_CLASSIC or "Classic estimate") .. (row.skin and " (skinning)" or "")
+    return Seekwell.Lang.T(Lx.ORIGIN_CLASSIC or "Classic estimate") .. (row.skin and (" " .. Seekwell.Lang.T("(skinning)")) or "")
   elseif type(row.label) == "string" then
     return row.label
   end

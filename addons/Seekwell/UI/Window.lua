@@ -7,6 +7,8 @@
 Seekwell = Seekwell or {}
 local Win = {}
 Seekwell.Window = Win
+local T = Seekwell.Lang.T
+local relabels = {} -- functions that put the (re-translated) text back into a built widget when the language changes
 
 local frame
 local widgets = {} -- refreshers
@@ -43,10 +45,24 @@ local function Obj(v)
   return (t == "table" or t == "userdata") and v or nil
 end
 
+--- Keep a built text widget in step with the language: setter(text) is called with the re-translated text.
+local function Relabel(text, setter)
+  if type(text) ~= "string" or text == "" then
+    return
+  end
+  local en = Seekwell.Lang.EN(text)
+  relabels[#relabels + 1] = function()
+    setter(T(en))
+  end
+end
+
 local function Heading(parent, text, y)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   fs:SetPoint("TOPLEFT", 16, y)
   fs:SetText(text)
+  Relabel(text, function(s)
+    fs:SetText(s)
+  end)
   return fs
 end
 
@@ -57,11 +73,54 @@ local function Note(parent, text, y)
   fs:SetJustifyH("LEFT")
   fs:SetTextColor(0.65, 0.65, 0.65)
   fs:SetText(text)
+  Relabel(text, function(s)
+    fs:SetText(s)
+  end)
   notes[#notes + 1] = { fs = fs, sec = parent }
   return fs
 end
 
-local function Check(parent, label, y, get, set)
+--- Mouse-over tooltip: title = the label, one sentence from Seekwell.Tips (or the explicit tip).
+local function AttachTip(w, label, tip)
+  local enLabel = Seekwell.Lang.EN(label)
+  tip = tip or (Seekwell.Tips and Seekwell.Tips[enLabel]) -- Tips is keyed and written in English
+  w.swTipTitle = label
+  if type(tip) ~= "string" or tip == "" or not w.HookScript then
+    return
+  end
+  local enTip = Seekwell.Lang.EN(tip)
+  w.swTip = T(enTip)
+  relabels[#relabels + 1] = function()
+    w.swTipTitle = T(enLabel)
+    w.swTip = T(enTip)
+  end
+  w:HookScript("OnEnter", Seekwell.Safe("window.tip", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(self.swTipTitle or label, 1, 1, 1)
+      GameTooltip:AddLine(self.swTip or tip, 0.85, 0.85, 0.85, true)
+      GameTooltip:Show()
+    end
+  end))
+  w:HookScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+end
+Win.AttachTip = AttachTip
+
+local function SubHeading(parent, text, y)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  fs:SetPoint("TOPLEFT", 16, y)
+  fs:SetText(text)
+  Relabel(text, function(s)
+    fs:SetText(s)
+  end)
+  return fs
+end
+
+local function Check(parent, label, y, get, set, tip)
   local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, y)
   cb:SetSize(24, 24)
@@ -71,6 +130,9 @@ local function Check(parent, label, y, get, set)
     text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
   end
   text:SetText(label)
+  Relabel(label, function(s)
+    text:SetText(s)
+  end)
   cb:SetScript("OnClick", Seekwell.Safe("window.check", function(self)
     local raw = self:GetChecked()
     set(raw == true or raw == 1)
@@ -78,10 +140,11 @@ local function Check(parent, label, y, get, set)
   widgets[#widgets + 1] = function()
     cb:SetChecked(get() and true or false)
   end
+  AttachTip(cb, label, tip)
   return cb
 end
 
-local function Slider(parent, label, y, min, max, get, set)
+local function Slider(parent, label, y, min, max, get, set, tip)
   local s = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
   s:SetPoint("TOPLEFT", 48, y)
   s:SetWidth(170)
@@ -118,15 +181,23 @@ local function Slider(parent, label, y, min, max, get, set)
       tx:SetText(label .. ": " .. get())
     end
   end
+  Relabel(label, function(txt)
+    label = txt
+  end)
+  AttachTip(s, label, tip)
   return s
 end
 
-local function Button(parent, label, x, y, w, onClick)
+local function Button(parent, label, x, y, w, onClick, tip)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 160, 22)
   b:SetPoint("TOPLEFT", x, y)
   b:SetText(label)
+  Relabel(label, function(s)
+    b:SetText(s)
+  end)
   b:SetScript("OnClick", Seekwell.Safe("window.button", onClick))
+  AttachTip(b, label, tip)
   return b
 end
 
@@ -282,6 +353,14 @@ local function SetTitle(text)
   end
 end
 
+--- The mode button and the title follow the mode and the language.
+local function Chrome()
+  if frame and frame.modeBtn then
+    frame.modeBtn:SetText(mode == "browser" and T("Settings >") or T("< Browser"))
+  end
+  SetTitle(mode == "browser" and "Seekwell" or T("Seekwell - Settings"))
+end
+
 local function ShowSection(id)
   current = id
   local def = SecDef(id)
@@ -314,10 +393,7 @@ local function ShowSection(id)
       b.text:SetTextColor(sel and 1 or 0.75, sel and 0.82 or 0.75, sel and 0 or 0.75)
     end
   end
-  if frame and frame.modeBtn then
-    frame.modeBtn:SetText(mode == "browser" and "Settings >" or "< Browser")
-  end
-  SetTitle(mode == "browser" and "Seekwell" or "Seekwell - Settings")
+  Chrome()
   if frame and frame.scroll then
     frame.scroll:SetVerticalScroll(0)
   end
@@ -347,7 +423,7 @@ local function NavButton(f, i, slot)
   btn.bar = bar
   btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   btn.text:SetPoint("LEFT", 10, 0)
-  btn.text:SetText(SECTIONS[i].label)
+  btn.text:SetText(T(SECTIONS[i].label))
   btn:SetScript("OnClick", Seekwell.Safe("window.nav", function()
     ShowSection(SECTIONS[i].id)
   end))
@@ -365,29 +441,38 @@ end
 local function BindingKeyText()
   local key = GetBindingKey and Seekwell.Secret.Get(GetBindingKey, "SEEKWELL_TARGET")
   if type(key) == "string" and key ~= "" then
-    return "Current key: |cffffd100" .. key .. "|r"
+    return string.format(T("Current key: |cffffd100%s|r"), key)
   end
-  return "No key set yet: Game Menu > Options > Key Bindings > AddOns > Seekwell > \"Show my target's drops\"."
+  return string.format(T("No key set yet. Click Set key, then pick a key for \"%s\"."), T("Show my target's drops"))
 end
 
 local function BuildTarget(sec)
   local y = 0
-  Heading(sec, "My target's drops", y)
+  Heading(sec, T("My target's drops"), y)
   y = y - 30
-  Note(sec, "A compact panel lists what drops from the mob in your target (or under the mouse): drop chance, where the value comes from (Forever n = measured kills, Classic estimate, learned = your own loot), a tick when you own the item and a star for your wishlist. It works in combat.", y)
+  Note(sec, T("A compact panel lists what drops from the mob in your target (or under the mouse): drop chance, where the value comes from (Forever n = measured kills, Classic estimate, learned = your own loot), a tick when you own the item and a star for your wishlist. It works in combat."), y)
   y = y - 58
-  Button(sec, "Open the target panel", 16, y, 190, function()
+  Button(sec, T("Open the target panel"), 16, y, 190, function()
     Seekwell.TargetPanel.Toggle()
   end)
-  Button(sec, "Browse items and mobs", 214, y, 170, function()
+  Button(sec, T("Browse items and mobs"), 214, y, 170, function()
     if Seekwell.Browser and Seekwell.Browser.Open then
       Seekwell.Browser.Open()
     end
   end)
   y = y - 34
-  bindingText = Note(sec, "", y)
+  Button(sec, T("Set key"), 16, y, 90, function()
+    if Seekwell.SettingsPanel and Seekwell.SettingsPanel.OpenBindings then
+      Seekwell.SettingsPanel.OpenBindings()
+    end
+  end, T("Opens the game's Key Bindings, where Seekwell has its own entry (AddOns > Seekwell): pick a key for \"Show my target's drops\"."))
+  bindingText = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bindingText:SetPoint("TOPLEFT", 114, y - 4)
+  bindingText:SetWidth(WIDTH - 140)
+  bindingText:SetJustifyH("LEFT")
+  bindingText:SetTextColor(0.65, 0.65, 0.65)
   y = y - 34
-  Note(sec, "Also /sw target, or right-click the minimap button. In the panel: click a row = wishlist star, Shift+click = link the item in chat.", y)
+  Note(sec, T("Also /sw target, or right-click the minimap button. In the panel: click a row = wishlist star, Shift+click = link the item in chat."), y)
   sec.height = -y + 50
 end
 
@@ -461,7 +546,10 @@ local function WishItemLine(sec, i)
   end))
   b.remove = CreateFrame("Button", nil, sec, "UIPanelButtonTemplate")
   b.remove:SetSize(70, 18)
-  b.remove:SetText("Remove")
+  b.remove:SetText(T("Remove"))
+  Relabel("Remove", function(s)
+    b.remove:SetText(s)
+  end)
   b.remove:SetPoint("LEFT", b, "RIGHT", 6, 0)
   b.remove:SetScript("OnClick", Seekwell.Safe("window.wish.remove", function()
     if b.itemID then
@@ -525,7 +613,7 @@ local function RenderWishlist()
     line:SetPoint("TOPLEFT", 16, y)
     local owned = Seekwell.Wish.IsOwned(w.id)
     local wq, have = Seekwell.Wish.Qty(w.id), Seekwell.Wish.Have(w.id)
-    line.text:SetText((owned and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or "") .. (name or ("item " .. w.id)))
+    line.text:SetText((owned and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or "") .. (name or string.format(T("item %s"), tostring(w.id))))
     local _, _, _, icon = TP.ItemInfo(w.id)
     if icon then
       line.icon:SetTexture(icon)
@@ -573,7 +661,7 @@ local function RenderWishlist()
       local fs = WishSourceLine(sec, nl)
       fs:ClearAllPoints()
       fs:SetPoint("TOPLEFT", 30, y)
-      fs:SetText("you have it \194\183 left out of alerts and hunts")
+      fs:SetText(T("you have it \194\183 left out of alerts and hunts"))
       fs:SetTextColor(0.4, 0.75, 0.4)
       fs:Show()
       y = y - 16
@@ -582,7 +670,7 @@ local function RenderWishlist()
       local fs = WishSourceLine(sec, nl)
       fs:ClearAllPoints()
       fs:SetPoint("TOPLEFT", 30, y)
-      fs:SetText("no known source (" .. (Seekwell.L.UNKNOWN or "-") .. ")")
+      fs:SetText(string.format(T("no known source (%s)"), Seekwell.L.UNKNOWN or "-"))
       fs:SetTextColor(0.55, 0.55, 0.55)
       fs:Show()
       y = y - 16
@@ -606,7 +694,7 @@ local function RenderWishlist()
       local fs = WishSourceLine(sec, nl)
       fs:ClearAllPoints()
       fs:SetPoint("TOPLEFT", 30, y)
-      fs:SetText(r.label .. "  \194\183 Dungeon Journal")
+      fs:SetText(string.format(T("%s  \194\183 Dungeon Journal"), r.label))
       fs:SetTextColor(0.95, 0.75, 0.35)
       fs:Show()
       y = y - 16
@@ -622,11 +710,11 @@ local function RenderWishlist()
     wishLines[i]:Hide()
   end
   if #items == 0 then
-    wishEmpty:SetText("Your wishlist is empty. Type an item name above, or click a row in the target panel.")
+    wishEmpty:SetText(T("Your wishlist is empty. Type an item name above, or click a row in the target panel."))
   elseif #items > MAX_WISH_SHOWN then
-    wishEmpty:SetText(string.format("%d items, the newest %d are shown.", #items, MAX_WISH_SHOWN))
+    wishEmpty:SetText(string.format(T("%d items, the newest %d are shown."), #items, MAX_WISH_SHOWN))
   else
-    wishEmpty:SetText(string.format("%d item(s). Row box = wanted amount; tick = you have that many.", #items))
+    wishEmpty:SetText(string.format(T("%d item(s). Row box = wanted amount; tick = you have that many."), #items))
   end
   sec.height = -y + 30
 end
@@ -641,13 +729,13 @@ local function WishAdd()
   end
   local st, info = Seekwell.Wish.AddByText(text)
   if st == "added" then
-    wishMsg:SetText("Added " .. info.name .. (Seekwell.Wish.Qty(info.id) > 1 and (" x" .. Seekwell.Wish.Qty(info.id)) or "") .. ".")
+    wishMsg:SetText(string.format(T("Added %s."), info.name .. (Seekwell.Wish.Qty(info.id) > 1 and (" x" .. Seekwell.Wish.Qty(info.id)) or "")))
     wishInput:SetText("")
   elseif st == "qty" then
-    wishMsg:SetText(info.name .. ": wanted amount is now " .. Seekwell.Wish.Qty(info.id) .. ".")
+    wishMsg:SetText(string.format(T("%s: wanted amount is now %s."), info.name, tostring(Seekwell.Wish.Qty(info.id))))
     wishInput:SetText("")
   elseif st == "exists" then
-    wishMsg:SetText(info.name .. " is already on the list.")
+    wishMsg:SetText(string.format(T("%s is already on the list."), info.name))
   elseif st == "many" then
     local names = {}
     for i, f in ipairs(info) do
@@ -656,18 +744,21 @@ local function WishAdd()
       end
       names[#names + 1] = f.name
     end
-    wishMsg:SetText("Several match: " .. table.concat(names, ", ") .. " \226\128\148 type more of the name.")
+    wishMsg:SetText(string.format(T("Several match: %s \226\128\148 type more of the name."), table.concat(names, ", ")))
   else
-    wishMsg:SetText("Nothing found. Items you have not met may need a second try; links and ids always work.")
+    wishMsg:SetText(T("Nothing found. Items you have not met may need a second try; links and ids always work."))
   end
   RenderWishlist()
 end
 
 local function BuildWishlist(sec)
-  Heading(sec, "Wishlist (this character)", 0)
+  Heading(sec, T("Wishlist (this character)"), 0)
   local label = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetPoint("TOPLEFT", 18, -24)
-  label:SetText("Add an item (name, link or id; e.g. linen cloth x20):")
+  label:SetText(T("Add an item (name, link or id; e.g. linen cloth x20):"))
+  Relabel("Add an item (name, link or id; e.g. linen cloth x20):", function(s)
+    label:SetText(s)
+  end)
   local ok, eb = pcall(CreateFrame, "EditBox", nil, sec, "InputBoxTemplate")
   if not ok or not eb then
     eb = CreateFrame("EditBox", nil, sec)
@@ -684,7 +775,7 @@ local function BuildWishlist(sec)
     self:ClearFocus()
   end)
   wishInput = eb
-  Button(sec, "Add", 262, -38, 60, WishAdd)
+  Button(sec, T("Add"), 262, -38, 60, WishAdd)
   wishMsg = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   wishMsg:SetPoint("TOPLEFT", 18, -62)
   wishMsg:SetWidth(WIDTH - 40)
@@ -699,121 +790,40 @@ local function RenderLearned()
     return
   end
   local st = Seekwell.Learned.Stats()
-  local T = Seekwell.Tinny
+  local Ti = Seekwell.Tinny
   local tinny
-  if T.Available() then
-    local c = T.Counts()
-    tinny = string.format("Tinny data: Forever %d mobs (as of %s), Classic estimates %d mobs.", c.forever, tostring(T.AsOf() or "-"), c.starter)
+  if Ti.Available() then
+    local c = Ti.Counts()
+    tinny = string.format(T("Tinny data: Forever %d mobs (as of %s), Classic estimates %d mobs."), c.forever, tostring(Ti.AsOf() or "-"), c.starter)
   else
-    tinny = Seekwell.L.TINNY_MISSING or "Tinny data not available"
+    tinny = T(Seekwell.L.TINNY_MISSING or "Tinny data not available")
   end
-  learnedText:SetText(string.format("Learned from your loot: %d mobs, %d kills, %d drops.\nSaved data about %d KB (limit about %d mobs, the oldest are dropped).\n%s",
+  learnedText:SetText(string.format(T("Learned from your loot: %d mobs, %d kills, %d drops.\nSaved data about %d KB (limit about %d mobs, the oldest are dropped).\n%s"),
     st.npcs, st.kills, st.items, math.floor(st.bytes / 1024 + 0.5), Seekwell.Learned.CAP, tinny))
 end
 
 local function BuildLearned(sec)
   local y = 0
-  Heading(sec, "Learned data", y)
+  Heading(sec, T("Learned data"), y)
   y = y - 30
   learnedText = sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   learnedText:SetPoint("TOPLEFT", 18, y)
   learnedText:SetWidth(WIDTH - 40)
   learnedText:SetJustifyH("LEFT")
   y = y - 70
-  Check(sec, "Learn drops from my loot windows", y, function()
+  Check(sec, T("Learn drops from my loot windows"), y, function()
     return Settings().learn
   end, function(on)
     Settings().learn = on
   end)
   y = y - 36
-  Button(sec, "Clear learned data", 16, y, 170, function()
+  Button(sec, T("Clear learned data"), 16, y, 170, function()
     if StaticPopup_Show and StaticPopupDialogs then
       StaticPopup_Show("SEEKWELL_CLEAR_LEARNED")
     end
   end)
   y = y - 32
-  Note(sec, "Only item ids, kill counts and the zone are stored, no positions. Tinny's data is read while you play and is never copied into Seekwell's saved data.", y)
-  sec.height = -y + 50
-end
-
-local function ApplyTooltipChange()
-  Seekwell.Registry.ClearCache()
-  if Seekwell.TargetPanel then
-    Seekwell.TargetPanel.Refresh(true)
-  end
-end
-
-local function BuildSettings(sec)
-  local y = 0
-  Heading(sec, "Settings", y)
-  y = y - 30
-  Check(sec, "Show the minimap button", y, function()
-    return Settings().minimap.show ~= false
-  end, function(on)
-    if Seekwell.Modules.Minimap then
-      Seekwell.Modules.Minimap.SetShown(on)
-    end
-  end)
-  y = y - 28
-  Check(sec, "\"Drops from\" lines on item tooltips", y, function()
-    return Settings().tooltip.enabled
-  end, function(on)
-    Settings().tooltip.enabled = on
-  end)
-  y = y - 28
-  Check(sec, "Skip ours when the tooltip already has a \"Drops from\" list", y, function()
-    return Settings().tooltip.skipIfDropsShown ~= false
-  end, function(on)
-    Settings().tooltip.skipIfDropsShown = on
-  end)
-  y = y - 28
-  Check(sec, "Show \"Seekwell: wishlist 3/20\" on tooltips of wishlist items", y, function()
-    return Settings().tooltip.wish ~= false
-  end, function(on)
-    Settings().tooltip.wish = on
-  end)
-  y = y - 46
-  Slider(sec, "Tooltip sources", y, 1, 5, function()
-    return tonumber(Settings().tooltip.max) or 3
-  end, function(v)
-    Settings().tooltip.max = v
-  end)
-  y = y - 40
-  Check(sec, "Include Classic estimates (Tinny's Classic data)", y, function()
-    return Settings().classic
-  end, function(on)
-    Settings().classic = on
-    ApplyTooltipChange()
-  end)
-  y = y - 28
-  Check(sec, "Wishlist: leave items I already own out of alerts and hunts", y, function()
-    return Settings().wishIgnoreOwned ~= false
-  end, function(on)
-    Settings().wishIgnoreOwned = on
-    Seekwell.Wish.RefreshOwned()
-    Seekwell.Wish.generation = Seekwell.Wish.generation + 1
-  end)
-  y = y - 28
-  Check(sec, "Hide quest items in drop lists", y, function()
-    return Settings().hideQuest
-  end, function(on)
-    Settings().hideQuest = on
-    ApplyTooltipChange()
-  end)
-  y = y - 28
-  Check(sec, "Share learned data with group / guild", y, function()
-    return Settings().share
-  end, function(on)
-    if Seekwell.Share and Seekwell.Share.Apply then
-      Seekwell.Share.Apply(on)
-    else
-      Settings().share = on
-    end
-  end)
-  y = y - 26
-  Note(sec, "Off by default. Details, channels and counters: the Sharing section.", y)
-  y = y - 34
-  Note(sec, "Hotkey for the target panel: Game Menu > Options > Key Bindings > AddOns > Seekwell. Chat commands: /sw help.", y)
+  Note(sec, T("Only item ids, kill counts and the zone are stored, no positions. Tinny's data is read while you play and is never copied into Seekwell's saved data."), y)
   sec.height = -y + 50
 end
 
@@ -830,6 +840,14 @@ local function OnEvent(_, event)
       run()
     end
   end
+end
+
+--- The widget helpers a section builder gets (feature modules and UI/SettingsPanel.lua).
+local function MakeH(sm, fixed)
+  local fw, fh = Win.FixedArea(sm)
+  return { Heading = Heading, SubHeading = SubHeading, Note = Note, Check = Check, Slider = Slider, Button = Button, Obj = Obj,
+    Settings = Settings, AttachTip = AttachTip, width = fixed and fw or Win.ContentWidth(sm), height = fh,
+    ContentWidth = Win.ContentWidth }
 end
 
 local function Build()
@@ -931,6 +949,13 @@ local function Build()
     sections[def.id] = sec
   end
 
+  local function BuildSettings(sec)
+    local P = Seekwell.SettingsPanel
+    if not (P and P.Build) then
+      error("SettingsPanel missing")
+    end
+    sec.height = P.Build(sec, MakeH("settings"))
+  end
   local builders = { target = BuildTarget, wishlist = BuildWishlist, learned = BuildLearned, settings = BuildSettings }
   for id, fn in pairs(builders) do
     local okB, err = pcall(fn, sections[id])
@@ -941,11 +966,7 @@ local function Build()
   end
 
   for _, def in ipairs(registered) do
-    local sm = def.mode or "settings"
-    local fw, fh = Win.FixedArea(sm)
-    local H = { Heading = Heading, Note = Note, Check = Check, Slider = Slider, Button = Button, Obj = Obj,
-      Settings = Settings, width = def.fixed and fw or Win.ContentWidth(sm), height = fh, ContentWidth = Win.ContentWidth }
-    local okR, h = pcall(def.build, sections[def.id], H)
+    local okR, h = pcall(def.build, sections[def.id], MakeH(def.mode or "settings", def.fixed))
     if okR and type(h) == "number" then
       sections[def.id].height = h
     else
@@ -966,13 +987,13 @@ local function Build()
 
   if StaticPopupDialogs and not StaticPopupDialogs.SEEKWELL_CLEAR_LEARNED then
     StaticPopupDialogs.SEEKWELL_CLEAR_LEARNED = {
-      text = "Seekwell: forget all learned loot data? This cannot be undone.",
+      text = T("Seekwell: forget all learned loot data? This cannot be undone."),
       button1 = YES or "Yes",
       button2 = NO or "No",
       OnAccept = Seekwell.Safe("window.clear", function()
         Seekwell.Learned.Clear()
         Seekwell.Registry.ClearCache()
-        Seekwell.Print(Seekwell.L.LEARNED_RESET or "learned data cleared")
+        Seekwell.Print(T(Seekwell.L.LEARNED_RESET or "learned data cleared"))
         Win.Refresh()
       end),
       timeout = 0,
@@ -988,7 +1009,7 @@ local function Build()
   local mb = CreateFrame("Button", nil, f.nav, "UIPanelButtonTemplate")
   mb:SetSize(NAV_W - 16, 22)
   mb:SetPoint("BOTTOMLEFT", f.nav, "BOTTOMLEFT", 6, 4)
-  mb:SetText("Settings >")
+  mb:SetText(T("Settings >"))
   mb:SetScript("OnClick", Seekwell.Safe("window.mode", function()
     if mode == "browser" then
       Win.ShowSettings()
@@ -1013,7 +1034,8 @@ end
 --- build(sec, H): H = { Heading, Note, Check, Slider, Button, Obj, Settings, width }; returns the content height.
 --- Optional: mode = "browser"|"settings" (default "settings"), hidden = true (no nav entry), navAs = id (nav entry highlighted while shown), before = id,
 --- fixed = true (the section fills the content area instead of the scroll frame; it scrolls its own lists),
---- layout(sec, w, h) called when the window is resized for the section's mode.
+--- layout(sec, w, h) called when the window is resized for the section's mode,
+--- refresh(sec) called whenever the window refreshes while the section is the visible one.
 function Win.RegisterSection(def)
   local pos = #SECTIONS
   for i = 1, #SECTIONS do
@@ -1026,6 +1048,23 @@ function Win.RegisterSection(def)
     mode = def.mode or "settings", fixed = def.fixed })
   registered[#registered + 1] = def
 end
+
+-- the language changed: every built label, tip, nav entry, the title and the dynamic content
+Seekwell.Lang.OnChange(function()
+  for i = 1, #relabels do
+    pcall(relabels[i])
+  end
+  for i = 1, #navBtns do
+    if navBtns[i] and SECTIONS[i] then
+      navBtns[i].text:SetText(T(SECTIONS[i].label))
+    end
+  end
+  if StaticPopupDialogs and StaticPopupDialogs.SEEKWELL_CLEAR_LEARNED then
+    StaticPopupDialogs.SEEKWELL_CLEAR_LEARNED.text = T("Seekwell: forget all learned loot data? This cannot be undone.")
+  end
+  pcall(Chrome)
+  Win.Refresh()
+end)
 
 function Win.Refresh()
   if not frame or not (frame.IsShown and frame:IsShown()) then
@@ -1046,6 +1085,15 @@ function Win.Refresh()
     end
   elseif current == "target" and bindingText then
     bindingText:SetText(BindingKeyText())
+  else
+    for _, def in ipairs(registered) do
+      if def.id == current and type(def.refresh) == "function" then
+        local ok, err = pcall(def.refresh, sections[current])
+        if not ok then
+          Seekwell.RecordError("window.refresh." .. current, err)
+        end
+      end
+    end
   end
   UpdateScrollHeight()
 end
@@ -1110,6 +1158,11 @@ end
 
 function Win.Current()
   return current
+end
+
+--- The frame of a section (tests, UI modules); nil before the window was built.
+function Win.Section(id)
+  return sections[id]
 end
 
 function Win.CurrentMode()

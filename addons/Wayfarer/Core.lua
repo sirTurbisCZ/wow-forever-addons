@@ -10,6 +10,7 @@ Wayfarer.Modules = Wayfarer.Modules or {}
 
 local L = Wayfarer.L or {}
 local Config = Wayfarer.Config
+local T = Wayfarer.Lang.T
 
 local function Print(...)
   local parts = {}
@@ -55,7 +56,35 @@ local function Boot()
   if M.EasyFish and M.EasyFish.Start then
     SafeCall("easyfish", M.EasyFish.Start)
   end
-  Print(string.format(L.LOADED or "v%s · /wf", tostring(Config.VERSION)))
+  Print(string.format(T(L.LOADED or "v%s · /wf"), tostring(Config.VERSION)))
+  -- one-time hint, only on the very first login (the flag survives /wf reset)
+  local db = WayfarerDB
+  if type(db) == "table" and not db.welcomed then
+    db.welcomed = true
+    Print(T(L.WELCOME or "First time with Wayfarer? Settings: the minimap button or /wf."))
+  end
+end
+
+--- Restore the default settings and re-apply them everywhere (/wf reset and the Settings button).
+function Wayfarer.ResetAll()
+  local M = Wayfarer.Modules
+  Config.Reset()
+  if M.PartyMarks then
+    M.PartyMarks.Apply()
+  end
+  if M.Minimap then
+    M.Minimap.Apply()
+  end
+  if M.ProcHUD and M.ProcHUD.Apply then
+    M.ProcHUD.Apply()
+  end
+  if M.EasyFish and M.EasyFish.Apply then
+    M.EasyFish.Apply()
+  end
+  if Wayfarer.Settings then
+    Wayfarer.Settings.Refresh()
+  end
+  Print(T(L.CONFIG_RESET))
 end
 
 local bootFrame = CreateFrame("Frame")
@@ -87,7 +116,7 @@ SlashCmdList.WAYFARER = function(msg)
   end
   if cmd == "help" or cmd == "?" then
     for _, line in ipairs(L.HELP_LINES or {}) do
-      Print(line)
+      Print(T(line))
     end
     return
   end
@@ -97,24 +126,24 @@ SlashCmdList.WAYFARER = function(msg)
       if M.PartyMarks then
         M.PartyMarks.Apply()
       end
-      Print(p.partyMarks.enabled and L.MARKS_ON or L.MARKS_OFF)
+      Print(T(p.partyMarks.enabled and L.MARKS_ON or L.MARKS_OFF))
       if Wayfarer.Settings then
         Wayfarer.Settings.Refresh()
       end
     else
-      Print("usage: /wf marks on/off")
+      Print(T("usage: /wf marks on/off"))
     end
     return
   end
   if cmd == "minimap" then
     if rest == "reset" then
       M.Minimap.Reset()
-      Print(L.MINIMAP_RESET)
+      Print(T(L.MINIMAP_RESET))
     elseif rest == "on" or rest == "off" then
       M.Minimap.SetShown(rest == "on")
-      Print(rest == "on" and L.MINIMAP_SHOWN or L.MINIMAP_HIDDEN)
+      Print(T(rest == "on" and L.MINIMAP_SHOWN or L.MINIMAP_HIDDEN))
     else
-      Print("usage: /wf minimap on/off/reset")
+      Print(T("usage: /wf minimap on/off/reset"))
     end
     return
   end
@@ -125,7 +154,7 @@ SlashCmdList.WAYFARER = function(msg)
     if mod and mod.Slash then
       SafeCall("slash " .. cmd, mod.Slash, rest)
     else
-      Print("module not available")
+      Print(T("module not available"))
     end
     return
   end
@@ -144,24 +173,16 @@ SlashCmdList.WAYFARER = function(msg)
     return
   end
   if cmd == "reset" then
-    Config.Reset()
-    if M.PartyMarks then
-      M.PartyMarks.Apply()
-    end
-    if M.Minimap then
-      M.Minimap.Apply()
-    end
-    if M.ProcHUD and M.ProcHUD.Apply then
-      M.ProcHUD.Apply()
-    end
-    if M.EasyFish and M.EasyFish.Apply then
-      M.EasyFish.Apply()
-    end
-    if Wayfarer.Settings then
-      Wayfarer.Settings.Refresh()
-    end
-    Print(L.CONFIG_RESET)
+    Wayfarer.ResetAll()
     return
   end
-  Print(L.UNKNOWN_CMD)
+  if cmd == "lang" then
+    if Wayfarer.Lang.Set(rest) then
+      Print(string.format(T("language: %s"), Wayfarer.Lang.Name(rest)))
+    else
+      Print(T("usage: /wf lang auto/en/cs"))
+    end
+    return
+  end
+  Print(T(L.UNKNOWN_CMD))
 end

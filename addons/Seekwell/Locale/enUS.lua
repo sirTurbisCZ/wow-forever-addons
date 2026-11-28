@@ -24,8 +24,11 @@ L.HELP_LINES = {
   "/sw reset — restore default settings (learned data and wishlist stay)",
   "/sw reset learned — forget all learned loot data",
   "/sw dev on/off — debug output",
+  "/sw lang auto/en/cs — the language of the windows and messages (auto = Czech with a Czech client or CzechForever)",
 }
 L.CONFIG_RESET = "settings reset"
+L.WELCOME = "First time with Seekwell? Settings: the minimap button or /sw. Set a key for target drops: Settings > Target > Set key."
+L.KEYS_HINT = "Key bindings: Options > Key Bindings > AddOns > Seekwell"
 L.LEARNED_RESET = "learned data cleared"
 L.DEV_ON = "debug output on"
 L.DEV_OFF = "debug output off"
