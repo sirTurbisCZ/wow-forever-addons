@@ -707,6 +707,9 @@ local function OpenOurs()
 
   if InCombat() then
     BagCombatDiag("OpenOurs-combat")
+    if Layout and Layout.CombatNote then
+      Layout.CombatNote("open", "in combat")
+    end
     local shown = false
     if Layout and Layout.CombatShow then
       shown = Layout.CombatShow() and true or false
@@ -832,6 +835,9 @@ function OpenClose.CloseOurs(opts)
   openBusy = false
   OpenClose._openBusy = false
   pulseToken = pulseToken + 1
+  if InCombat() and Layout and Layout.CombatNote then
+    Layout.CombatNote("close", "in combat")
+  end
   OpenClose.SuppressReplace(opts.suppress or 0.25)
   pcall(ClearFocusBag)
 

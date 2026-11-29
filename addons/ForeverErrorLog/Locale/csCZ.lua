@@ -47,6 +47,7 @@ ForeverErrorLog.CS = {
   ["/felog taint on/off — record blocked/forbidden addon actions (default on)"] = "/felog taint on/off — zaznamená blokované/zakázané akce addonů (výchozí: zapnuto)",
   ["/felog blink on/off — the minimap button blinks on a new error (default on)"] = "/felog blink on/off — tlačítko na minimapě bliká při nové chybě (výchozí: zapnuto)",
   ["/felog lang auto/en/cs — interface language (default auto)"] = "/felog lang auto/en/cs — jazyk rozhraní (výchozí: auto)",
+  ["/felog selftest — check the handler, taint events, stacks and the issue text (PASS / FAIL / SKIP)"] = "/felog selftest — zkontroluje handler, události taintu, stacky a text hlášení (PASS / FAIL / SKIP)",
 
   -- language command
   ["unknown language — /felog lang auto/en/cs"] = "neznámý jazyk — /felog lang auto/en/cs",
@@ -72,10 +73,12 @@ ForeverErrorLog.CS = {
   ["Language: %s"] = "Jazyk: %s",
   ["Auto"] = "Auto",
   ["Forever Error Log v%s - Report issues: %s"] = "Forever Error Log v%s - Nahlásit problém: %s",
-  ["Press Ctrl+C to copy, then paste it into a new issue. Esc closes."] = "Zkopíruj pomocí Ctrl+C a vlož do nového issue. Esc zavře.",
+  ["Press Ctrl+C to copy, then paste it into a new issue. Esc closes. Check for character, guild and realm names before posting publicly."] = "Zkopíruj pomocí Ctrl+C a vlož do nového issue. Esc zavře. Před zveřejněním zkontroluj jména postav, guildy a realmu.",
+  ["Blizzard combat restriction in %s; report it to that addon's author"] = "Bojové omezení od Blizzardu v %s; nahlas to autorovi toho addonu",
 
   -- minimap button tooltip
   ["%d error(s) this session"] = "chyb v této relaci: %d",
+  ["Open settings"] = "Otevřít nastavení",
   ["Left-click: error window"] = "Levý klik: okno s chybami",
   ["Right-click: settings hint /felog help"] = "Pravý klik: nápověda /felog help",
   ["Drag: move"] = "Tažení: přesun",

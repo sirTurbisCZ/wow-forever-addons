@@ -70,6 +70,34 @@ local function Header()
   return table.concat(lines, "\n")
 end
 
+local HINT_EN = "Press Ctrl+C to copy, then paste it into a new issue. Esc closes. Check for character, guild and realm names before posting publicly."
+local PRIVACY_EN = "Check for character, guild and realm names before posting publicly"
+
+--- Blizzard combat restriction (secret values, taint, blocked actions): returns the addon name, or nil for other errors.
+function W.RestrictionAddon(e)
+  if type(e) ~= "table" then
+    return nil
+  end
+  local m = tostring(e.msg or ""):lower()
+  local hit = m:find("secret value", 1, true) or m:find("tainted", 1, true) or m:find("addon_action_blocked", 1, true)
+    or m:find("addon_action_forbidden", 1, true) or m:find("^%[blocked%]") or m:find("^%[forbidden%]")
+    or (m:find("secret", 1, true) and (m:find("restrict", 1, true) or m:find("secure", 1, true)))
+  if hit then
+    return tostring(e.addon or "?")
+  end
+end
+
+--- One plain note line for a restriction error; `loc` localises it (window), otherwise English (issue text).
+function W.RestrictionNote(e, loc)
+  local who = W.RestrictionAddon(e)
+  if not who then
+    return nil
+  end
+  local f = loc and T("Blizzard combat restriction in %s; report it to that addon's author")
+    or "Blizzard combat restriction in %s; report it to that addon's author"
+  return string.format(f, who)
+end
+
 --- Returns the list shown for the current view and a label.
 local function CurrentList()
   local db = DB()
@@ -198,6 +226,10 @@ function W.BuildText()
       local e = it.e
       local from = pos
       local parts = { fmt and fmt(e, it.i) or tostring(e.msg) }
+      local note = W.RestrictionNote(e, true)
+      if note then
+        parts[#parts + 1] = note
+      end
       if e.stack and e.stack ~= "" then
         parts[#parts + 1] = e.stack
       end
@@ -318,10 +350,15 @@ function W.IssueText(e, i)
   end
   out[#out + 1] = ""
   out[#out + 1] = Header()
+  out[#out + 1] = PRIVACY_EN
   out[#out + 1] = ""
   if e then
     local fmt = FE.FormatEntry
     out[#out + 1] = fmt and fmt(e, i or 1) or tostring(e.msg)
+    local note = W.RestrictionNote(e)
+    if note then
+      out[#out + 1] = note
+    end
     if e.stack and e.stack ~= "" then
       out[#out + 1] = e.stack
     end
@@ -360,7 +397,7 @@ local function BuildIssue()
   title:SetText("Copy for GitHub issue")
   local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", 22, -36)
-  hint:SetText(T("Press Ctrl+C to copy, then paste it into a new issue. Esc closes."))
+  hint:SetText(T(HINT_EN))
   issueHint = hint
   local sc = CreateFrame("ScrollFrame", "ForeverErrorLogIssueScroll", f, "UIPanelScrollFrameTemplate")
   sc:SetPoint("TOPLEFT", 20, -56)
@@ -450,7 +487,7 @@ end
 --- The language setting changed: re-set the texts of the built widgets and refresh an open window.
 function W.ApplyLanguage()
   if issueHint then
-    issueHint:SetText(T("Press Ctrl+C to copy, then paste it into a new issue. Esc closes."))
+    issueHint:SetText(T(HINT_EN))
   end
   if not frame then
     return

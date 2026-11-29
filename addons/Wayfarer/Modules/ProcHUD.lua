@@ -1,5 +1,5 @@
 --[[
-  Wayfarer.ProcHUD — procs and time-based triggers of the player's own class (mage: meter + procs; shaman, druid, priest, warlock: proc icons).
+  Wayfarer.ProcHUD — procs and time-based triggers of the player's own class (mage: meter + procs; every other class: proc icons).
   - Arcane Blast meter: pips + timer. In combat the player's own aura stacks may be secret, so the count is
     predicted from UNIT_SPELLCAST_SUCCEEDED and re-synced from the real aura whenever it is readable.
   - At max stacks: pulse + "dump" hint (Arcane Wrath / Arcane Missiles icons, optional action button glow).
@@ -72,13 +72,28 @@ local TRIGGERS = {
       -- in combat auras are secret, but the game lights up Arcane Missiles while the proc is up (readable)
       overlay = { 5143, 5144, 5145, 8416, 8417, 10211, 10212, 25345 },
     },
-    { key = "presenceOfMind", kind = "proc", name = "Presence of Mind", spellID = 12043, auras = { 12043 } },
+    {
+      key = "presenceOfMind", kind = "proc", name = "Presence of Mind", spellID = 12043, auras = { 12043 },
+      names = { "Duchap\197\153\195\173tomnost" },
+    },
+    -- #75: ids below come from a public source (ProcDoc, Forever build 1.60.1.70862) and are UNVERIFIED in game:
+    -- check each with /wf proc auras while the buff is up. The Czech names are the fallback.
+    -- Crits stack and cut the next Pyroblast cast time; the game lights up Pyroblast meanwhile.
+    {
+      key = "heatingUp", kind = "proc", name = "Heating Up", spellID = 400625, auras = { 400625 },
+      names = { "Rozpalov\195\161n\195\173" }, overlay = { 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809 },
+    },
+    -- 2 charges, 15 s (400647 = rune/talent id)
+    {
+      key = "fingersOfFrost", kind = "proc", name = "Fingers of Frost", spellID = 400670, auras = { 400670, 400669, 400647 },
+      names = { "Mraziv\195\169 prsty" },
+    },
   },
   -- Presence-only proc icons (#34). Aura ids are UNVERIFIED (from memory); the name list (English + Czech client
   -- text) is the fallback, so a wrong id is harmless. Names confirmed on Forever (ForeverDB talents/coach data).
   SHAMAN = {
     {
-      key = "elementalFocus", kind = "proc", name = "Clearcasting", spellID = 16246, auras = { 16246 },
+      key = "elementalFocus", kind = "proc", name = "Clearcasting", spellID = 16246, auras = { 16246, 12536 },
       names = { "Elemental Focus", "Jasn\195\161 mysl", "\197\189iveln\195\169 soust\197\153ed\196\155n\195\173" },
     },
     {
@@ -88,6 +103,11 @@ local TRIGGERS = {
     {
       key = "naturesSwiftness", kind = "proc", name = "Nature's Swiftness", spellID = 16188, auras = { 16188 },
       names = { "Rychlost p\197\153\195\173rody" },
+    },
+    -- #75 (unverified id): stacks to 5, each -20% Lightning Bolt cast time and mana
+    {
+      key = "maelstromWeapon", kind = "proc", name = "Maelstrom Weapon", spellID = 408505, auras = { 408505 },
+      names = { "Zbra\197\136 v\195\173ru" },
     },
   },
   DRUID = {
@@ -103,6 +123,11 @@ local TRIGGERS = {
       key = "naturesSwiftness", kind = "proc", name = "Nature's Swiftness", spellID = 17116, auras = { 17116 },
       names = { "Rychlost p\197\153\195\173rody" },
     },
+    -- #75 (unverified id): Wrath charges the next Starfires, up to 4
+    {
+      key = "eclipse", kind = "proc", name = "Eclipse", spellID = 408255, auras = { 408255 },
+      names = { "Zatm\196\155n\195\173" },
+    },
   },
   PRIEST = {
     {
@@ -117,6 +142,11 @@ local TRIGGERS = {
       key = "powerInfusion", kind = "proc", name = "Power Infusion", spellID = 10060, auras = { 10060 },
       names = { "P\197\153\195\173liv moci" },
     },
+    -- #75 (unverified id): Searing Light, the next Holy Nova costs no mana
+    {
+      key = "holyPurpose", kind = "proc", name = "Holy Purpose", spellID = 1284536, auras = { 1284536 },
+      names = { "Searing Light", "Pal\196\141iv\195\169 Sv\196\155tlo", "Svat\195\189 \195\186\196\141el" },
+    },
   },
   WARLOCK = {
     {
@@ -124,7 +154,60 @@ local TRIGGERS = {
       overlay = { 686, 695, 705, 1088, 1106, 7641, 11659, 11660, 11661, 25307 }, -- Shadow Bolt lights up
       names = { "Nightfall", "St\195\173nov\195\189 trans" },
     },
+    -- #75 (unverified id): 10 s window that empowers Soul Fire
+    {
+      key = "decimation", kind = "proc", name = "Decimation", spellID = 440873, auras = { 440873 },
+      names = { "Decimace" },
+    },
   },
+  -- #75: classes without a table before. All ids below are UNVERIFIED (public source, see the note above).
+  PALADIN = {
+    -- next Holy Light is faster
+    {
+      key = "infusionOfLight", kind = "proc", name = "Infusion of Light", spellID = 437063, auras = { 437063 },
+      names = { "P\197\153\195\173liv Sv\196\155tla" },
+    },
+    -- +block chance for 10 s after being hit (Classic id, medium confidence)
+    {
+      key = "redoubt", kind = "proc", name = "Redoubt", spellID = 20128, auras = { 20128 },
+      names = { "Reduta" },
+    },
+    -- LOW confidence, left out: Vengeance (Classic ids 20050-20055, Czech name unknown):
+    -- { key = "vengeance", kind = "proc", name = "Vengeance", spellID = 20053, auras = { 20050, 20052, 20053, 20054, 20055 }, names = { "Pomsta" } },
+  },
+  WARRIOR = {
+    -- 30% chance after any damaging hit
+    {
+      key = "enrage", kind = "proc", name = "Enrage", spellID = 12880, auras = { 12880, 14201, 14202, 14203, 14204 },
+      names = { "Rozzu\197\153en\195\173" },
+    },
+    -- +10% attack speed for 15 s (12967-12970 inferred)
+    {
+      key = "flurry", kind = "proc", name = "Flurry", spellID = 12966, auras = { 12966, 12967, 12968, 12969, 12970 },
+      names = { "P\197\153\195\173val" },
+    },
+  },
+  HUNTER = {
+    -- +30% ranged haste for 12 s
+    {
+      key = "quickShots", kind = "proc", name = "Quick Shots", spellID = 6150, auras = { 6150 },
+      names = { "Deadly Aspects", "Rychl\195\169 v\195\189st\197\153ely" },
+    },
+    -- the next shot after a kill hits harder, 20 s
+    {
+      key = "rapidKilling", kind = "proc", name = "Rapid Killing", spellID = 415407, auras = { 415407 },
+      names = { "Rychl\195\169 zab\195\173jen\195\173" },
+    },
+  },
+  ROGUE = {
+    -- +crit on the next Sinister Strike / Backstab / ... for 20 s after a kill
+    {
+      key = "remorseless", kind = "proc", name = "Remorseless", spellID = 14143, auras = { 14143, 14149 },
+      names = { "Remorseless Attacks", "Nel\195\173tostn\195\189", "Nel\195\173tostn\195\169 \195\186toky" },
+    },
+  },
+  -- Left out on purpose (low confidence, no confirmed id or name): Wake of Fire (mage, 1312934, Czech "Br\195\161zda ohn\196\155")
+  -- and Revelation (weapon enchant proc, all casters, 1248808 and 1323377..1323419, Czech "Zjeven\195\173").
 }
 Mod.TRIGGERS = TRIGGERS
 
@@ -320,11 +403,22 @@ local function OverlayUp(e)
   return false
 end
 
+--- The client says the player's auras are secret right now (C_Secrets.ShouldAurasBeSecret, #78): reading them would only
+--- throw, so the poll is skipped. False when the API does not exist or fails (then the reads are tried as before).
+local function AuraPollBlocked()
+  local f = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  if not f then
+    return false
+  end
+  local ok, v = pcall(f)
+  return ok and v == true
+end
+
 --- Aura data of the first present aura id (table, id) or nil. Presence is trusted; fields may be secret.
 --- harmful: also look through the debuffs in the shared pass (only the stack aura needs that; procs are buffs).
 local function ReadAura(ids, auraName, harmful)
   local names = type(auraName) == "table" and auraName or (auraName and { auraName }) or nil
-  if not ids then
+  if not ids or AuraPollBlocked() then
     return nil
   end
   local api = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
@@ -1910,7 +2004,7 @@ function Mod.BuildSettings(sec, H)
     status:SetText(string.format(T("Status: %s"), Mod.Status()))
   end)
   y = y - 30
-  H.Note(sec, T("Only your own class is tracked. Mage: stack meter, dump hint and proc icons. Shaman, druid, priest and warlock: proc icons only (Clearcasting, Flurry, Nature's Swiftness, Nature's Grace, Inner Focus, Spirit Tap, Power Infusion, Shadow Trance), shown while the buff is up. Any other buff can be added in the list below, for every class. In combat the stack count is predicted from your casts and corrected from the real aura whenever the game lets addons read it. Chat: /wf proc help."), y)
+  H.Note(sec, T("Only your own class is tracked. Mage: stack meter, dump hint and proc icons. Every other class: proc icons only (for example Clearcasting, Flurry, Enrage, Quick Shots, Shadow Trance), shown while the buff is up. Some spell ids are not confirmed in game yet: if an icon is missing, run /wf proc auras while the buff is up. Any other buff can be added in the list below, for every class. In combat the stack count is predicted from your casts and corrected from the real aura whenever the game lets addons read it. Chat: /wf proc help."), y)
   y = y - 124
   local list = Wayfarer.ProcList
   if list and list.Build then

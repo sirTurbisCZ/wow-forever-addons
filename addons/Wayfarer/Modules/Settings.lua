@@ -327,35 +327,56 @@ end
 -- Report a problem: one selectable text with everything an issue needs (no personal data)
 -- ---------------------------------------------------------------------------
 
-local function Flatten(out, prefix, v)
-  if type(v) ~= "table" then
-    out[#out + 1] = prefix .. "=" .. tostring(v)
-    return
+--- A value that is safe to print: booleans, numbers and short plain strings. Anything else (free text a player could have typed
+--- into a profile) is shown as "?".
+local function Plain(v)
+  local t = type(v)
+  if t == "boolean" or t == "number" then
+    return tostring(v)
   end
-  local keys, allNum = {}, true
-  for k in pairs(v) do
-    keys[#keys + 1] = k
-    allNum = allNum and type(k) == "number"
+  if t == "string" and #v <= 32 and v:match("^[%w_%-%.]*$") then
+    return v
   end
-  if #keys == 0 then
-    out[#out + 1] = prefix .. "=(empty)"
-    return
-  end
-  if allNum then -- a list of ids (value list) or a set of ids (key list)
-    table.sort(keys)
-    local isList = #v == #keys
-    local parts = {}
-    for i, k in ipairs(keys) do
-      parts[i] = tostring(isList and v[k] or k)
+  return nil
+end
+
+--- The numeric ids of an id list (values) or id set (keys), sorted, at most 100: "11,22" or "(empty)".
+local function IdList(cur)
+  local ids, seen = {}, {}
+  if type(cur) == "table" then
+    for k, v in pairs(cur) do
+      local id = type(v) == "number" and v or k
+      if type(id) == "number" and id == id and id > -1e9 and id < 1e9 and not seen[id] and #ids < 100 then
+        seen[id] = true
+        ids[#ids + 1] = id
+      end
     end
-    out[#out + 1] = prefix .. "=" .. table.concat(parts, ",")
-    return
   end
-  table.sort(keys, function(a, b)
-    return tostring(a) < tostring(b)
-  end)
+  table.sort(ids)
+  return #ids > 0 and table.concat(ids, ",") or "(empty)"
+end
+
+--- Walk the defaults template (the only source of key names, so nothing else ever leaks in) and print the current values.
+--- Empty template tables are id lists (procHUD.learnedIds / userIds): only their numeric ids are printed.
+local function Flatten(out, prefix, tpl, cur)
+  local keys = {}
+  for k in pairs(tpl) do
+    if type(k) == "string" then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys)
   for _, k in ipairs(keys) do
-    Flatten(out, prefix .. "." .. tostring(k), v[k])
+    local d, v = tpl[k], type(cur) == "table" and cur[k] or nil
+    if type(d) == "table" then
+      if next(d) == nil then
+        out[#out + 1] = prefix .. k .. "=" .. IdList(v)
+      else
+        Flatten(out, prefix .. k .. ".", d, v)
+      end
+    else
+      out[#out + 1] = prefix .. k .. "=" .. (Plain(v) or (v == nil and "default" or "?"))
+    end
   end
 end
 
@@ -394,9 +415,9 @@ function Mod.ReportText()
   lines[#lines + 1] = "Addons: " .. table.concat(versions, ", ")
   lines[#lines + 1] = "Settings:"
   local prof = {}
-  Flatten(prof, "", Profile())
+  Flatten(prof, "", Wayfarer.Config.ProfileDefaults(), Profile())
   for i = 1, #prof do
-    lines[#lines + 1] = prof[i]:sub(2) -- drop the leading "."
+    lines[#lines + 1] = prof[i]
   end
   return table.concat(lines, "\n")
 end

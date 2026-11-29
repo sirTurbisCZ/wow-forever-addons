@@ -509,6 +509,24 @@ local function Rebind(context)
   Safe(context or "bind", ApplyBinding)
 end
 
+--- #74: a stale session marker (easyFish.restore in the profile with no session running here) means a disconnect or crash
+--- left changes behind: put the original CVar values back and drop the override binding, then bind again if wanted.
+--- Runs at login and at every PLAYER_ENTERING_WORLD; changes wait for the end of combat.
+local function RecoverStale()
+  if sessionOn or next(saved) or type(Cfg().restore) ~= "table" then
+    return
+  end
+  RestoreCVars()
+  if not InCombat() then
+    EnsureFrames()
+    pcall(ClearOverrideBindings, owner)
+    applied, appliedKey = nil, nil
+  end
+  if started then
+    Rebind("recover")
+  end
+end
+
 -------------------------------------------------------------------------------
 -- Events
 -------------------------------------------------------------------------------
@@ -571,6 +589,8 @@ local function OnEvent(_, event, ...)
     if not pending and not restorePending then
       pcall(ev.UnregisterEvent, ev, "PLAYER_REGEN_ENABLED")
     end
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    RecoverStale()
   elseif event == "PLAYER_LOGOUT" then
     sessionOn = false
     restorePending = false
@@ -649,10 +669,9 @@ function Mod.Start()
     end
   end)
   pcall(ev.RegisterEvent, ev, "PLAYER_LOGOUT")
-  -- a crash or Alt-F4 mid-session left changed CVars in the profile: put them back
-  if type(Cfg().restore) == "table" then
-    Safe("restore at login", RestoreCVars)
-  end
+  pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
+  -- a crash, disconnect or Alt-F4 mid-session left changed CVars in the profile: put them back (again at PLAYER_ENTERING_WORLD)
+  Safe("restore at login", RecoverStale)
   if not InCombat() then
     Safe("frames", function()
       EnsureFrames()

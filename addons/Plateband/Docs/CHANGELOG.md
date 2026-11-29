@@ -1,5 +1,14 @@
 # Plateband changelog
 
+## Release 0.10.0 — My debuffs first, shape cues, menu entries, selftest (#77 #78 #79 #80 #83 #84)
+
+- **#79 My debuffs first:** new checkbox (default off, profile key `myDebuffsFirst`). On enemy plates the AuraContainer row then asks the client for own debuffs only (`HARMFUL|PLAYER`, the old filters stay as fallbacks), and the icons Plateband paints itself drop other casters' debuffs. The client filter decides in combat; the mixed "mine first" order is not possible with the container, so other players' debuffs are hidden instead of sorted behind yours. Needs `/reload` like Enemy buffs row (the window says so).
+- **#83 Colour-independent cues:** the border kind is also in its shape: debuff = 1 px border, helpful = 2 px border, enemy buff you can dispel or steal = 2 px border plus a small square in the top-right corner. The preview legend in the settings window names the shape ("Red, thin border: ...", "Gold, thick border and corner mark: ...").
+- **#78 No aura polling while auras are secret:** where Plateband re-reads auras in combat (the cooldown refresh of held icons, `RefreshGapCooldownsOnly`; learning food ids out of combat), it first asks `C_Secrets.ShouldAurasBeSecret`. When it answers true the reads are skipped; held icons stay and only disappear when their stored expiry has passed. Without that function (or when it fails) nothing changes.
+- **#84 `/pb selftest` with live-client checks:** four more lines, each PASS, FAIL or SKIP: the target plate holds an AuraContainer, `C_Secrets.ShouldAurasBeSecret` answers a boolean, `GameTooltip:SetUnitAuraByAuraInstanceID` exists, and the `ADDON_ACTION_BLOCKED` count of this session is 0. The summary line now also counts `skip=`.
+- **#77 Settings entries:** Plateband appears in the AddOns compartment (the minimap "AddOns" menu; click opens the settings window, hover shows a tooltip) and under Options > AddOns with one **Open settings** button (Czech: Otevřít nastavení). The category is a stub registered only when the Settings API exists, inside a `pcall`; Plateband never calls `Settings.OpenToCategory` (taint). New file `Modules/Compartment.lua`.
+- **#80 Refactor, no behaviour change:** the 33 helper functions that `Plates.lua` defined as globals are now fields of the shared deps table (hot-path ones keep a local alias), so nothing leaks into `_G`. The diagnostics (`SnapshotDiagnose`, `/pb tree`, `/pb diagnose`) moved from `Plates.lua` into `Modules/PlatesTrace.lua`. Nine functions that nothing called were removed. The top level of `Plates.lua` holds 174 locals instead of 182.
+
 ## Release 0.9.1 — player guides (#66)
 
 - New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.

@@ -14,6 +14,7 @@ local Plates = Plateband.Modules.Plates
 local SessionLog = Plateband.Modules.SessionLog
 local SelfTest = Plateband.Modules.SelfTest
 local Settings = Plateband.Modules.Settings
+local Compartment = Plateband.Modules.Compartment
 
 local function EnsureDB()
   return Config.EnsureDB()
@@ -241,6 +242,9 @@ bootFrame:SetScript("OnEvent", function(_, event, name)
     if Settings and Settings.CreateMinimap then
       SafeCall("minimap:create", Settings.CreateMinimap)
     end
+    if Compartment and Compartment.RegisterCategory then
+      SafeCall("compartment:category", Compartment.RegisterCategory)
+    end
     if SessionLog and SessionLog.SyncRuntimeVersionFromInterface then
       pcall(SessionLog.SyncRuntimeVersionFromInterface)
     end
@@ -459,9 +463,9 @@ SlashCmdList.PLATEBAND = function(msg)
       Print(T("SelfTest module missing"))
       return
     end
-    local pass, fail = SafeCall("selftest", SelfTest.Run)
+    local pass, fail, skip = SafeCall("selftest", SelfTest.Run)
     if pass and fail then
-      Print(string.format("selftest pass=%s fail=%s (see sessionLog)", tostring(pass), tostring(fail)))
+      Print(string.format("selftest pass=%s fail=%s skip=%s (see sessionLog)", tostring(pass), tostring(fail), tostring(skip or 0)))
     end
     return
   end

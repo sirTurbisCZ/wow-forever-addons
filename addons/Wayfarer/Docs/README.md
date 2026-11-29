@@ -35,20 +35,26 @@ Pick a key in **Settings → Fishing** (click the button, press the key; **Clear
 
 Wayfarer never hooks the fish for you: press the key when you see or hear the splash. The key is a temporary override binding; your own key bindings are not changed, and the override is released when you turn the module off or clear the key. Binding changes wait until combat ends. By default the key is taken only while a fishing pole is equipped. While a cast runs, Wayfarer can raise the interact reach to the bobber and (optional **Louder splash**) play sound effects at full volume; both are put back when the cast ends. If another addon with its own one-key fishing is active, the settings and `/wf fish status` warn that the two may conflict; turn the other one off. EasyFish overlaps with SKTools Easy Fishing and with dedicated fishing addons: use only one of them on the same key.
 
-### Procs and timers (mage, shaman, druid, priest, warlock)
+### Procs and timers (all classes)
 
 A small HUD of its own (it never attaches to Blizzard frames):
 
 - **Arcane Blast meter:** 4 pips and a timer. In combat the game may hide your own stack count from addons, so the count is predicted from your Arcane Blast casts and corrected from the real aura whenever it is readable (always out of combat).
 - **At 4/4:** the meter pulses gold and shows a **dump** hint with the Arcane Wrath and Arcane Missiles icons. Optionally an extra glow frame is drawn over the matching action bar buttons (off by default; the buttons themselves are not touched).
-- **Proc icons:** Clearcasting, Missile Barrage and Presence of Mind, with the remaining time when readable. Spells this client does not know are skipped.
+- **Proc icons (mage):** Clearcasting, Missile Barrage, Presence of Mind, Heating Up and Fingers of Frost, with the remaining time when readable. Spells this client does not know are skipped.
 - **Other classes (proc icons only, no meter):** a proc icon is shown while its buff is up, with stacks and remaining time when readable.
-  - Shaman: Clearcasting (Elemental Focus), Flurry, Nature's Swiftness.
-  - Druid: Clearcasting (Omen of Clarity), Nature's Grace, Nature's Swiftness.
-  - Priest: Inner Focus, Spirit Tap, Power Infusion.
-  - Warlock: Shadow Trance (Nightfall).
-  - The buff is found by spell id or by name (English and Czech client text). The ids are not verified on Forever yet; if an icon does not appear, run `/wf proc auras` while the buff is up and report the id and name.
-- Only your own class is tracked. For other classes (warrior, rogue, hunter, paladin) the module does nothing (`/wf proc status` says why).
+  - Shaman: Clearcasting (Elemental Focus), Flurry, Nature's Swiftness, Maelstrom Weapon.
+  - Druid: Clearcasting (Omen of Clarity), Nature's Grace, Nature's Swiftness, Eclipse.
+  - Priest: Inner Focus, Spirit Tap, Power Infusion, Holy Purpose (Searing Light).
+  - Warlock: Shadow Trance (Nightfall), Decimation.
+  - Paladin: Infusion of Light, Redoubt.
+  - Warrior: Enrage, Flurry.
+  - Hunter: Quick Shots, Rapid Killing.
+  - Rogue: Remorseless.
+  - The buff is found by spell id or by name (English and Czech client text).
+  - **Ids are unverified:** the newer ids (Heating Up, Fingers of Frost, Maelstrom Weapon, Eclipse, Decimation, Holy Purpose, Infusion of Light, Redoubt, Enrage, Flurry, Quick Shots, Rapid Killing, Remorseless) come from a public source and are not confirmed in the game yet. If an icon does not appear, run `/wf proc auras` while the buff is up and report the id and name.
+  - Only buffs that appear on you by chance are covered. Abilities that become usable (Overpower, Revenge, Riposte, Mongoose Bite) and cooldown buffs are not procs here.
+- Only your own class is tracked. A class the module has no table for (none at the moment) does nothing (`/wf proc status` says why).
 - **Your own proc icons:** Settings > Procs lists the buffs you have right now (read out of combat; in combat the list keeps its last state). Tick **Show as proc** next to a buff and it gets an icon while it is on you, in and out of combat; untick to remove it. Your class's built-in procs are ticked and locked. This works for every class. A proc icon is simply a small icon of a buff that is shown while the buff is on you.
 - Place it: **Unlock** (or `/wf proc unlock`), **Test mode** shows fake 0–4 stacks (mage) and lights up the proc icons one by one, out of combat, drag, then **Lock**. Scale 50–200 %.
 - **Not verified in the Forever client yet:** the Arcane Blast window (assumed 18 s, carried over from an earlier addon) and whether a new cast refreshes it (assumed no). Both are learned from the real aura the first time it is readable and saved as `procHUD.abWindow` / `procHUD.abRefresh`; `/wf proc status` shows `default` or `learned`.
@@ -56,6 +62,7 @@ A small HUD of its own (it never attaches to Blizzard frames):
 ### Minimap button and settings
 
 - **Left-click** the button: settings. **Right-click**: party marks on/off. **Drag**: move it around the minimap (the position is saved).
+- Wayfarer is also in the addon list of the minimap's addon button (click: settings), and Options > AddOns > Wayfarer has an **Open settings** button for the same window.
 - The settings window has the options for every module; hover an option for a one-line explanation. At the bottom: the version, **Report a problem** (a text with your versions and settings to copy into an issue, no personal data) and **Reset to defaults** (click twice).
 - The first login prints one extra hint line (once).
 
@@ -72,8 +79,13 @@ A small HUD of its own (it never attaches to Blizzard frames):
 | `/wf proc on` / `off` | Procs and timers |
 | `/wf proc test` / `unlock` / `lock` / `reset` | Place the HUD (fake stacks, drag, fix, default position) |
 | `/wf proc status` | Why the procs HUD runs or not, stacks, learned timer |
+| `/wf proc container on` / `off` / `refresh` | Combat icon container (Blizzard's aura container) or only the old icons; `refresh` rebuilds it; without an argument it shows the state |
+| `/wf proc diag` | Diagnostic, run in combat with a proc up: what the client lets the addon read |
+| `/wf proc auras` | Diagnostic: your buffs and debuffs with their ids (check or report a proc id) |
+| `/wf proc debug` | Diagnostic toggle: every cast of yours prints its spell id and name |
 | `/wf proc add <spellId>` / `ids` | Show one more buff as a proc (same as ticking it in Settings > Procs) / list the followed ids |
 | `/wf status` | What is enabled |
+| `/wf selftest` | Diagnostic: checks the proc spell ids, the AuraContainer, the override binding, the SKTools overlap and blocked actions in the running game; one PASS / FAIL / SKIP line each and a summary (English) |
 | `/wf reset` | Restore the default settings |
 | `/wf lang auto/en/cs` | Interface language (see Language) |
 | `/wf help` | Command list |
@@ -82,7 +94,7 @@ Also `/wayfarer`.
 
 ## Language
 
-The interface (settings window, tooltips, chat lines) is available in English and Czech. Debug and status output (`/wf status`, `/wf proc diag`, `/wf proc status`) and the text of **Report a problem** stay in English so issues can be read on GitHub.
+The interface (settings window, tooltips, chat lines) is available in English and Czech. Debug and status output (`/wf status`, `/wf selftest`, `/wf proc diag`, `/wf proc status`) and the text of **Report a problem** stay in English so issues can be read on GitHub.
 
 - `auto` (default): Czech when the game client is `csCZ` or the **CzechForever** addon is loaded (it ships fonts with Czech letters), otherwise English. The default game fonts may lack Czech letters, so a non-Czech client without CzechForever stays in English.
 - `/wf lang auto`, `/wf lang en` or `/wf lang cs`, or the **Language** button in Settings > General (cycles Auto, English, Čeština). Open windows are updated at once; no `/reload` is needed.

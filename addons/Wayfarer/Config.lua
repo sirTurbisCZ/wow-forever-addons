@@ -6,7 +6,7 @@ local Config = Wayfarer.Config
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.4.1"
+Config.VERSION = "0.5.0"
 
 local function ProfileDefaults()
   return {
@@ -89,7 +89,10 @@ function Config.EnsureDB()
     db.profile = ProfileDefaults()
   end
   -- (future migrations: if (db.schemaVersion or 0) < N then ... end)
-  db.schemaVersion = CURRENT_SCHEMA
+  -- #72: never lower the version (a newer Wayfarer may have written this file; an older one only adds missing keys)
+  if type(db.schemaVersion) ~= "number" or db.schemaVersion < CURRENT_SCHEMA then
+    db.schemaVersion = CURRENT_SCHEMA
+  end
   Fill(db.profile, ProfileDefaults())
   return db
 end
@@ -97,7 +100,7 @@ end
 function Config.GetProfile()
   -- Hot path (timer ticks, every nameplate update): skip the default-table merge once the database is ensured.
   local db = WayfarerDB
-  if type(db) == "table" and db.schemaVersion == CURRENT_SCHEMA and type(db.profile) == "table" then
+  if type(db) == "table" and type(db.schemaVersion) == "number" and db.schemaVersion >= CURRENT_SCHEMA and type(db.profile) == "table" then
     local p = db.profile
     if type(p.minimap) == "table" and type(p.partyMarks) == "table" and type(p.procHUD) == "table"
       and type(p.easyFish) == "table" then

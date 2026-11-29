@@ -9,7 +9,7 @@ Forever Error Log (FElog) zachytává Lua chyby všech tvých addonů a ukládá
 ## Prvních pět minut
 
 1. Na výběru postavy otevři seznam addonů a zkontroluj, že je **ForeverErrorLog** zapnutý. Čerstvě nainstalovaný addon vyžaduje plný restart hry, `/reload` nestačí.
-2. Přihlas se. V chatu čekej řádek `[ForeverErrorLog] v0.4.0 · /felog`. Pokud končí `zachytávání VYPNUTO (/felog on)`, zachytávání je vypnuté: napiš `/felog on`.
+2. Přihlas se. V chatu čekej řádek `[ForeverErrorLog] v0.5.0 · /felog`. Pokud končí `zachytávání VYPNUTO (/felog on)`, zachytávání je vypnuté: napiš `/felog on`.
 3. Po úplně nové instalaci se jednou objeví i `Poprvé s ForeverErrorLog? /felog otevře okno s chybami.`
 4. Napiš `/felog`. Otevře se okno s chybami (prázdné je dobře: `Žádné uložené chyby.`). Samostatné okno nastavení neexistuje; volby jsou příkazy (viz Nastavení vysvětleno).
 5. Výchozí hodnoty nech: okno chyb od Blizzardu je vypnuté, chyby se sbírají potichu a tlačítko na minimapě bliká při nové chybě.
@@ -25,6 +25,7 @@ Zaznamenává Lua chyby všech addonů (zprávu, zásobník volání, jméno add
 1. Napiš `/felog` (otevře i zavře okno; fungují i `/ferrors` a `/forevererrors`), nebo klikni levým tlačítkem na tlačítko na minimapě.
 2. Okno i tlačítko přesuneš tažením. Esc okno zavře.
 3. Pravý klik na tlačítko jen vypíše nápovědu do chatu.
+4. Bez tlačítka? ForeverErrorLog je i v seznamu doplňků u tlačítka doplňků na minimapě a v Možnosti > AddOns > Forever Error Log je tlačítko **Otevřít nastavení**; obojí otevře stejné okno.
 
 ### Chci přečíst chybu
 
@@ -40,7 +41,18 @@ Chyby jsou seřazené od nejnovější, 20 na stranu; strany přepínají tlač�
 1. V seznamu klikni do chyby, kterou chceš (jinak se vezme první chyba na straně).
 2. Klikni na **Copy for GitHub issue** (tlačítko zůstává anglicky).
 3. V malém okně stiskni Ctrl+C. Esc ho zavře.
-4. Otevři nové issue na odkazu Issues a vlož. První řádek je `Title: <addon>: <první řádek chyby>`; použij ho jako název issue.
+4. Před zveřejněním zkontroluj text, jestli neobsahuje jména postav, guildy a realmu (připomíná to i okénko a text samotný: „Check for character, guild and realm names before posting publicly“). Otevři nové issue na odkazu Issues a vlož. První řádek je `Title: <addon>: <první řádek chyby>`; použij ho jako název issue.
+
+### Chci pochopit řádek „Blizzard combat restriction“
+1. Některé chyby dostanou v okně i v textu „Copy for GitHub issue“ jeden řádek navíc: `Bojové omezení od Blizzardu v <addon>; nahlas to autorovi toho addonu` (v anglickém textu issue: `Blizzard combat restriction in <addon>; report it to that addon's author`).
+2. Objeví se, když chyba zmiňuje tajné hodnoty (secret values), taint, nebo blokovanou či zakázanou akci (`ADDON_ACTION_BLOCKED` / `ADDON_ACTION_FORBIDDEN`). Znamená to, že hra sama odmítla něco, o co se ten addon pokusil, obvykle v boji.
+3. Je to jen poznámka: FElog žádný addon nikdy nevypíná. Chybu nahlas autorovi addonu uvedeného v řádku, i se zkopírovaným textem.
+
+### Chci zkontrolovat, že zachytávání chyb funguje (selftest)
+1. Napiš `/felog selftest`.
+2. FElog pošle jednu záměrnou chybu skutečným handlerem a ověří, že se uloží pod addon ForeverErrorLog a že handler, který byl aktivní před ním, ji dál dostane. Za ten handler zastoupí zkušební náhrada, takže se neobjeví okno chyb. Zkušební chyba se pak zase odstraní; tvůj seznam zůstane, jak byl.
+3. Ověří také, že jsou zaregistrované události blokovaných akcí, že `debugstack` vrací zásobník a že text issue u obří chyby zůstane do 60000 znaků.
+4. Výsledek je po jednom řádku PASS, FAIL nebo SKIP a souhrn (anglicky). Všechno PASS = zachytávání funguje. FAIL vlož do issue.
 
 ### Chci vidět chyby jen jednoho addonu
 
@@ -115,7 +127,7 @@ Okno nastavení není. Vše jsou příkazy a ukládá se (u všech se projeví h
 | `/felog lang auto` / `en` / `cs` | Jazyk |
 | `/felog reset` | Obnoví výchozí nastavení a vymaže záznam |
 
-Diagnostika (hlavně pro autory): `/felog dump`, `/felog session`, `/felog archive [dump]`, `/felog dev on` / `off` (vývojářská telemetrie, výchozí vypnuto).
+Diagnostika (hlavně pro autory): `/felog dump`, `/felog session`, `/felog archive [dump]`, `/felog dev on` / `off` (vývojářská telemetrie, výchozí vypnuto), `/felog selftest` (zkontroluje části v běžící hře a vypíše řádek PASS / FAIL / SKIP na každou; uložený seznam zůstane beze změny).
 
 ## Když něco nefunguje
 
@@ -133,5 +145,16 @@ Diagnostika (hlavně pro autory): `/felog dump`, `/felog session`, `/felog archi
 - Zprávy a zásobníky jsou omezené na 1500 znaků; velmi dlouhá strana se ořízne řádkem `... (strana zkrácena, použij další stranu)`. Uchovává se jen posledních 8 dřívějších seznamů.
 - Pro tento průvodce nebylo ve hře ověřeno: přesný vzhled okna a záře na minimapě; text byl ověřen proti kódu.
 - Nic nikam neodesílá.
+- Řádky o taintu a „bojovém omezení“ vycházejí z vlastních událostí hry; co znamenají pro konkrétní addon, posoudí jeho autor.
+- Pro tento průvodce neověřeno ve hře: že každý druh chyby se do seznamu dostane (například chyby před načtením FElog se nezachytí).
+
+## Řešení potíží
+
+- **Seznam je prázdný:** řádek po přihlášení nesmí říkat `zachytávání VYPNUTO`; `/felog on`. Jsi na **Tato relace** a filtr je „Všechny addony“? Seznam začíná znovu při každém přihlášení a `/reload`.
+- **Chybí tlačítko na minimapě:** `/felog minimap`, nebo seznam doplňků u tlačítka doplňků na minimapě, či Možnosti > AddOns > Forever Error Log > **Otevřít nastavení**.
+- **Okno chyb od Blizzardu se vrátilo nebo chybí:** `/felog ui on` / `off`.
+- **Chyba zmiňuje bojové omezení od Blizzardu:** nahlas ji autorovi addonu uvedeného v řádku.
+- **Nejsi si jistý, že to funguje:** `/felog selftest`.
+- **Zveřejnění chyby:** použij **Copy for GitHub issue** a text nejdřív zkontroluj, jestli neobsahuje jména postav, guildy a realmu.
 
 <!-- screenshot: okno s chybami s jednou chybou, vidět Filtr a Copy for GitHub issue -->

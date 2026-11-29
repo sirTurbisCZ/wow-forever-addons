@@ -9,7 +9,7 @@ Forever Error Log (FElog) catches the Lua errors of all your addons and keeps th
 ## First five minutes
 
 1. At character select, open the AddOns list and check that **ForeverErrorLog** is enabled. A newly installed addon needs a full game restart, `/reload` is not enough.
-2. Log in. Expect this line in chat: `[ForeverErrorLog] v0.4.0 · /felog`. If it ends with `capture OFF (/felog on)`, capture is disabled: type `/felog on`.
+2. Log in. Expect this line in chat: `[ForeverErrorLog] v0.5.0 · /felog`. If it ends with `capture OFF (/felog on)`, capture is disabled: type `/felog on`.
 3. On a brand-new install you also see `First time with ForeverErrorLog? /felog opens the error window.` once.
 4. Type `/felog`. The error window opens (empty is good: `No errors stored.`). There is no separate settings window; options are slash commands (see Settings explained).
 5. Leave the defaults: the Blizzard popup is off, errors are collected quietly, and the minimap button blinks when a new one arrives.
@@ -25,6 +25,7 @@ It records Lua errors from every addon (message, a call stack, the addon name, h
 1. Type `/felog` (it opens and closes the window; `/ferrors` and `/forevererrors` work too), or left-click the minimap button.
 2. Drag the window or the button to move them. Esc closes the window.
 3. Right-click on the button only prints a hint to chat.
+4. No button? ForeverErrorLog is also in the addon list of the minimap's addon button, and Options > AddOns > Forever Error Log has an **Open settings** button; both open the same window.
 
 ### I want to read an error
 
@@ -40,7 +41,18 @@ Errors are listed newest first, 20 per page; use the `<` and `>` buttons to chan
 1. In the list, click into the error you want (otherwise the first error of the page is used).
 2. Click **Copy for GitHub issue**.
 3. In the small box, press Ctrl+C. Esc closes it.
-4. Open a new issue at the Issues link and paste. The first line is `Title: <addon>: <first line of the error>`; use it as the issue title.
+4. Check the text for character, guild and realm names before posting publicly (the box and the text itself remind you: "Check for character, guild and realm names before posting publicly"). Open a new issue at the Issues link and paste. The first line is `Title: <addon>: <first line of the error>`; use it as the issue title.
+
+### I want to understand the "Blizzard combat restriction" line
+1. Some errors get one extra line in the window and in the "Copy for GitHub issue" text: `Blizzard combat restriction in <addon>; report it to that addon's author`.
+2. It appears when the error mentions secret values, taint, or a blocked or forbidden action (`ADDON_ACTION_BLOCKED` / `ADDON_ACTION_FORBIDDEN`). It means the game itself refused something that addon tried, usually in combat.
+3. It is only a note: FElog never disables any addon. Report the error to the author of the addon named in the line, with the copied text.
+
+### I want to check that error capture works (selftest)
+1. Type `/felog selftest`.
+2. FElog sends one deliberate error through its real handler and checks that it is stored under the addon ForeverErrorLog and that the handler that was active before still receives it. A probe stands in for that handler, so no popup appears. The test error is removed again afterwards; your list is left as it was.
+3. It also checks that the blocked-action events are registered, that `debugstack` returns a stack, and that the issue text of a huge error stays within 60000 characters.
+4. The result is one PASS, FAIL or SKIP line each and a summary (English). All PASS = capture works. Paste a FAIL into an issue.
 
 ### I want to see only one addon's errors
 
@@ -115,7 +127,7 @@ There is no settings window. Everything is a command and is saved and applies im
 | `/felog lang auto` / `en` / `cs` | Language |
 | `/felog reset` | Reset settings to defaults and clear the log |
 
-Diagnostics (mostly for authors): `/felog dump`, `/felog session`, `/felog archive [dump]`, `/felog dev on` / `off` (developer telemetry, off by default).
+Diagnostics (mostly for authors): `/felog dump`, `/felog session`, `/felog archive [dump]`, `/felog dev on` / `off` (developer telemetry, off by default), `/felog selftest` (checks the pieces in the running game and prints one PASS / FAIL / SKIP line each; the stored list is left as it was).
 
 ## When something does not work
 
@@ -133,5 +145,16 @@ Diagnostics (mostly for authors): `/felog dump`, `/felog session`, `/felog archi
 - Messages and stacks are capped at 1500 characters; a very long page is cut with `... (page truncated, use Next)`. Only the last 8 earlier lists are kept.
 - Not verified in the game for this guide: the exact look of the window and the minimap glow; the text was checked against the code.
 - It does not send data anywhere.
+- Taint and "combat restriction" lines come from the game's own events; what they mean for a particular addon is for its author to judge.
+- Not verified in the game for this guide: that every kind of error reaches the list (for example errors that happen before FElog loads do not).
+
+## Troubleshooting
+
+- **The list is empty:** the login line must not say `capture OFF`; `/felog on`. Are you on **This session**, with the filter on "All addons"? The list restarts at every login and `/reload`.
+- **No minimap button:** `/felog minimap`, or use the addon list of the minimap's addon button, or Options > AddOns > Forever Error Log > **Open settings**.
+- **Blizzard's popup is back or missing:** `/felog ui on` / `off`.
+- **An error mentions a Blizzard combat restriction:** report it to the author of the addon named in the line.
+- **Not sure it works:** `/felog selftest`.
+- **Posting an error publicly:** use **Copy for GitHub issue** and check the text for character, guild and realm names first.
 
 <!-- screenshot: the error window with one error, Filter and Copy for GitHub issue visible -->

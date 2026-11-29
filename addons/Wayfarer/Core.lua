@@ -47,6 +47,9 @@ local function Boot()
   if M.Minimap then
     SafeCall("minimap", M.Minimap.Create)
   end
+  if M.Compartment then
+    SafeCall("compartment", M.Compartment.Register)
+  end
   if M.PartyMarks then
     SafeCall("partymarks", M.PartyMarks.Start)
   end
@@ -148,7 +151,7 @@ SlashCmdList.WAYFARER = function(msg)
     return
   end
   -- Module slash commands: Mod.Slash(rest) prints its own output.
-  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish" }
+  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish", selftest = "SelfTest" }
   if slashMods[cmd] then
     local mod = M[slashMods[cmd]]
     if mod and mod.Slash then

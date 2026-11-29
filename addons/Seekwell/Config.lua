@@ -6,7 +6,7 @@ local Config = Seekwell.Config
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.7.1"
+Config.VERSION = "0.8.0"
 
 local function SettingsDefaults()
   return {
@@ -24,7 +24,7 @@ local function SettingsDefaults()
     ui = { advanced = false }, -- owned by UI/SettingsPanel.lua: the Advanced group of Settings is collapsed until opened
     map = { enabled = true, minimap = true, minPct = 0, cellYards = 40, bundled = true }, -- owned by Map/*.lua (extend only this block)
     alerts = { enabled = true, wantedMob = true, wantedDrop = true, nameplates = false, sound = false,
-      removeOnLoot = false, throttleSec = 60 }, -- owned by UI/Alerts.lua
+      removeOnLoot = false, throttleSec = 60, dungeonReminder = true }, -- owned by UI/Alerts.lua; dungeonReminder: UI/DungeonReminder.lua (one chat line on entering an instance)
     zone = { vendors = true, quests = true, maxMobs = 300 }, -- owned by UI/ZoneView.lua (+ Learn/Vendor.lua, Learn/Quest.lua: learn vendors / quest rewards)
     panel = { point = "CENTER", x = 320, y = 60 }, -- target panel position
     browser = { mode = "all", onlyLocated = false, onlyWish = false, minPct = 0, autoPin = true, filtersOpen = false, foreverOnly = false, locatedFirst = true }, -- owned by UI/Browser.lua (extend only this block)
@@ -109,7 +109,9 @@ function Config.EnsureDB()
   if type(db.learned) ~= "table" or type(db.learned.npc) ~= "table" then
     db.learned = LearnedDefaults()
   end
-  db.schemaVersion = CURRENT_SCHEMA
+  if (tonumber(db.schemaVersion) or 0) < CURRENT_SCHEMA then
+    db.schemaVersion = CURRENT_SCHEMA -- never lower a newer version (downgrade)
+  end
   Fill(db.settings, SettingsDefaults())
   ensuredDB = db
   return db
@@ -132,7 +134,9 @@ function Config.EnsureCharDB()
   if type(c.wishMobs) ~= "table" then
     c.wishMobs = {} -- [npcID] = true: mobs wanted explicitly (UI/Alerts.lua)
   end
-  c.schemaVersion = CURRENT_SCHEMA
+  if (tonumber(c.schemaVersion) or 0) < CURRENT_SCHEMA then
+    c.schemaVersion = CURRENT_SCHEMA
+  end
   ensuredChar = c
   return c
 end

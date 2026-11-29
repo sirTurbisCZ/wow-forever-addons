@@ -6,13 +6,13 @@ Czech version: [GUIDE.cs.md](GUIDE.cs.md) · Reference: [README.md](README.md)
 
 BetterBackpack replaces the combined bag window with one window where your items are sorted into labelled groups called lanes (Junk, Consumables, Gear and so on). It also gives you one-click selling of junk, a Trash lane that destroys items, search, and item level / BoE labels.
 
-It has no minimap button, has no bulk selling at the auction house and does not replace single-bag windows opened from the bag bar.
+It has no minimap button, does not support selling at the auction house yet and does not replace single-bag windows opened from the bag bar.
 
 ## First five minutes
 
-1. Install check: at character select, open AddOns and make sure **BetterBackpack** is enabled. A NEWLY installed addon needs a full game restart; for later updates `/reload` is enough. At login you should see `[BetterBackpack] v1.6.0 · /bb`.
+1. Install check: at character select, open AddOns and make sure **BetterBackpack** is enabled. A NEWLY installed addon needs a full game restart; for later updates `/reload` is enough. At login you should see `[BetterBackpack] v1.7.0 · /bb`.
 2. Press **B** (or type `/bb`). Your bags open as one window with lanes. Click a lane header to collapse or expand it.
-3. Open the settings with `/bb settings` or the gear button on the bag. Left side: Lanes, Custom lanes, Trash, Lane rules, Features. No setting needs a `/reload`.
+3. Open the settings with `/bb settings` or the gear button on the bag (also in the addon list of the minimap's addon button, and as the **Open settings** button under Options > AddOns > BetterBackpack). Left side: Lanes, Custom lanes, Trash, Lane rules, Features. No setting needs a `/reload`.
 4. Worth changing now: in **Features** switch on **Auto-sell grey items at vendor** if you want grey items sold automatically (off by default), and in **Lanes** untick lanes you do not want (their items go to Other).
 5. Check: press **B** again to close, then visit any vendor and look for the **Sell** button on the Junk lane header.
 <!-- screenshot: bag window with lanes, gear button and Junk header with Sell button -->
@@ -71,15 +71,31 @@ Never destroys quest items, green or better items or the Hearthstone. Works out 
 ### I want to use and move items in combat
 1. **B** opens the bag in combat (a bag never opened this session cannot be built in combat).
 2. Right-click uses an item; left-click picks up, drops and swaps.
-3. Not in combat: sorting (`/bb sort`), Trash, Reset to defaults, the Sell button, lane teaching.
+3. **B** again closes it. **Esc** also works in combat: it closes the open bag first, and Blizzard's other windows still close. Without the bag open, Esc opens the game menu as usual.
+4. Not in combat: sorting (`/bb sort`), Trash, Reset to defaults, the Sell button, lane teaching, moving the bag window (`/bb resetpos` in combat waits until combat ends).
 
+If it does not work: after a login or `/reload` made in combat **B** opens Blizzard's bag instead, because ours was not built yet; `/reload` out of combat once. See "Limits and good to know" for the closed-bag limitation.
+
+### I want to see what the bag did in combat
+Use this when the bag acted oddly during a fight (it did not open, a click did nothing, the game said "Interface action failed").
+1. After the fight type `/bb combat`. Chat prints a timeline of the last 40 combat events: combat start and end, bag opened or closed, Esc, the re-check after combat and any action the game blocked. Each line shows the state of the bag and the slot buttons at that moment.
+2. To copy it, type `/bb combat copy`: a window with the same text opens; press Ctrl+C and paste it into an issue. `/bb combat clear` empties the timeline.
+3. **Report a problem** in the settings contains the same text. It has no item, lane or character names.
+4. Expected result: normal fights show few lines and `blocked=0`. `/bb slots` also prints `esc=ok` (our Esc handler works) and `blocked=` (actions the game refused).
+
+
+### I want to check that the bag works in my game
+1. Out of combat (some checks are skipped in combat) type `/bb selftest`.
+2. It prints the wiring checks and then one PASS, FAIL or SKIP line each for: slot buttons take clicks after combat, our Esc handler (`esc=ok`), blocked actions (0), and the game functions the bag needs (`DeleteCursorItem`, `C_Container.PickupContainerItem`, readable item fields). The last line is a summary.
+3. It only reads: it does not sell, move or destroy anything.
+4. `esc=replaced` or an Esc FAIL means another addon wraps Esc after ours: press Esc once and run `/bb selftest` again. If a line still says FAIL, paste the whole output into an issue.
 
 ### I want to move many items to bank, mail or auction
 1. Open the bank or a mailbox.
 2. Ctrl+Shift+right-click a lane header to move the whole lane. At the bank it stops at the first slot that did not change.
 3. Plain right-click attaches one item to mail; Shift+right-click on a merged icon moves all its stacks.
 
-Auction house bulk moves are not supported. A plain right-click at the auction house tries to put one item into the sell slot (classic auction window only; not verified on this client).
+Selling at the auction house is not supported yet: Forever has only the new auction house window, so BetterBackpack does nothing there. A right-click uses the item as usual and nothing is picked up. Put auction items up with the game's own auction window.
 
 ### I want stacks merged (or not)
 `/bb merge` toggles, `/bb merge on` / `off` sets it. Same as **Visual stack merge** in Features. Only the display changes.
@@ -129,12 +145,16 @@ Features also has a drop area for items that are always sold at a vendor (this c
 | `/bb assign <itemID> <lane or clear>` | Set or clear a lane rule |
 | `/bb merge [on or off]` | Stack merge |
 | `/bb sort` or `/bb tidy` | Tidy (out of combat) |
+| `/bb layout [lanes or dense]` | Layout mode |
+| `/bb resetpos` | Put the bag window back at its default position |
+| `/bb combat` / `/bb combat copy` / `/bb combat clear` | Combat timeline (diagnostics): print, show in a copy window, empty |
+| `/bb selftest` | Check that the bag works in this game (diagnostics, read-only) |
 | `/bb lang auto/en/cs` | Language |
 | `/bb reset` / `/bb reset all` | Reset this character / everything |
 | `/bb safe` / `/bb on` | Give the bags back to Blizzard / resume |
 | `/bb help` | Full list |
 
-Diagnostics only: `/bb dump`, `/bb bagkey`, `/bb slots`, `/bb selftest`, `/bb bags`, `/bb frame`, `/bb debug`, `/bb trashtest` (destroys one grey stack).
+Diagnostics only: `/bb combat` and `/bb selftest` (see the recipes above), `/bb dump`, `/bb bagkey`, `/bb slots`, `/bb bags`, `/bb frame`, `/bb debug`, `/bb trashtest` (destroys one grey stack). Also `/bb stack` (merge partial stacks, out of combat) and `/betterbackpack` as an alias of `/bb`.
 
 ## When something does not work
 
@@ -151,6 +171,18 @@ Diagnostics only: `/bb dump`, `/bb bagkey`, `/bb slots`, `/bb selftest`, `/bb ba
 - A bag you close in combat stays invisible but still takes clicks until combat ends.
 - Logging in or reloading in combat before the bag was built: B opens Blizzard's bag.
 - Item level and BoE labels for new items appear after combat.
-- Selling at the auction house is only attempted for single items through the sell slot (not verified on this client); there is no bulk move.
+- Selling at the auction house is not supported yet (Forever has only the new auction house window); BetterBackpack does nothing there.
+- The bag acts oddly in combat? Type `/bb combat` after the fight (or `/bb combat copy` to get the text in a window) and paste it into an issue; **Report a problem** contains it too. It lists the last combat events with the state of the bag and slots, and any action the game blocked.
 - Combat behaviour is described from the code and tests, not every case was confirmed in the live game; report anything odd.
 - Where the search box and gear button sit exactly is not described here (no screenshots).
+
+## Troubleshooting
+
+- **B opens Blizzard's bag:** another bag addon is active (BagShelves, CombinedBags), or you logged in during combat. Disable the other addon, `/bb bagkey`, then `/reload` out of combat.
+- **No window at all after `/bb safe`:** `/bb on` resumes.
+- **Bag misbehaves in combat:** after the fight `/bb combat copy`, paste the text into an issue; run `/bb selftest` too.
+- **Esc does not close the bag:** `/bb slots` shows `esc=`; `replaced` means another addon took over Esc. Press Esc once and run `/bb selftest`.
+- **Item missing or in the wrong lane:** `/bb assign <itemID> clear`, or Settings > **Lane rules** > **Remove**.
+- **Item not sold with Ctrl+Shift lane click:** outside the Junk lane quest and green or better items are protected; drag it into Junk first.
+- **Nothing happens when selling at the auction house:** not supported yet, by design.
+- **Errors:** `/felog` if ForeverErrorLog is installed; click Copy for GitHub issue. Otherwise Settings > **Report a problem**.

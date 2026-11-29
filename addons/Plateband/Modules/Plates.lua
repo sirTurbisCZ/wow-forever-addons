@@ -38,7 +38,12 @@ local PB = {
   SILENT_SWEEP_SEC = 2.0,
 }
 
-GapStickyBudget = function(friendPlate)
+-- Plateband.PlatesPaintDeps: the deps table shared with PlatesPaint.lua / PlatesPolicy.lua / PlatesTrace.lua (own 200-local and
+-- 60-upvalue budget). Generic helpers live here as fields instead of globals or file locals; hot-path ones keep a local alias.
+local D = {}
+Plateband.PlatesPaintDeps = D
+
+D.GapStickyBudget = function(friendPlate)
   if friendPlate then
     return PB.GAP_STICKY_FRIEND_SEC or 18.0
   end
@@ -58,7 +63,6 @@ local eventFrame
 local lastBlocked = "none"
 local lastTargetPlateUnit
 local lastDiagAt = 0
-local lastChatSig = nil
 local platesSeen = 0
 local overlayUpdates = 0
 local lastAuraRefreshAt = 0
@@ -74,16 +78,27 @@ local overlayPending = {}
 local combatDeferredClears = {} -- nameplate units to clear after regen (no SetPoint in combat)
 local combatPendingPaint = {} -- [unit]=plate — first paint after regen (no layout in combat lockdown)
 
-PlayerInCombat = function()
+D.PlayerInCombat = function()
   return InCombatLockdown and InCombatLockdown()
 end
 
-SecurePaintLocked = function()
+D.SecurePaintLocked = function()
   return InCombatLockdown and InCombatLockdown()
+end
+local SecurePaintLocked = D.SecurePaintLocked
+
+--- #78: true while the client says auras are secret (C_Secrets.ShouldAurasBeSecret). Aura polling in combat is skipped then:
+--- the reads would only return secret values. Without the API (or on a failed call) the answer is false: behaviour unchanged.
+D.AurasSecret = function()
+  local cs = C_Secrets
+  if cs and cs.ShouldAurasBeSecret then
+    local ok, res = pcall(cs.ShouldAurasBeSecret)
+    return ok and res == true
+  end
+  return false
 end
 
 -- Forward decl — module fns use assignment form (Lua 5.1: locals invisible above `local function`).
-local AnchorBand
 local AppendGapRow
 local ApplyGapSticky
 local AuraCountsAsForeignGaps
@@ -92,9 +107,7 @@ local AuraIconPresent
 local AuraIsOurPersonalOnly
 local AuraIsPlayerOwned
 local AuraLooksForeign
-local BindUnit
 local ButtonAuraIcon
-local ButtonAuraIconAny
 local ClearFallback
 local ClearOverlay
 local CollectAuraSlotsGaps
@@ -136,7 +149,6 @@ local DedupeGapIcons
 local Defer
 local EnsureFallback
 local EnsureNativeVisible
-local EnsureOverlay
 local EnsureTicker
 local EnsureWatchTicker
 local EnumerateLivePlates
@@ -168,7 +180,6 @@ local NativeBandRightAnchor
 local NativeBuffList
 local NativeDebuffAnchorList
 local NativeDebuffList
-local NativeKeySet
 local NativeShownKeySet
 local ReconcileTfHarmfulCoverage
 local ReconcileTargetFrameUiButtons
@@ -205,16 +216,13 @@ local SafeFallbackParent
 local SafeShown
 local SafeUnitExists
 local SameUnit
-local SaveNamePoints
 local ScrapeTargetFrameBrute
 local SetIconTexture
 local ShouldUseTargetAuraSource
-local SnapshotDiagnose
 local StopTicker
 local StopWatchTicker
 local TextureHasArt
 local TfRowKey
-local TfSupplementSkipKeys
 local UnitTokenFromPlate
 local CanonicalPlateUnit
 local PlateMatchesTarget
@@ -773,7 +781,7 @@ CountNativeAuraRow = function(plate)
     + CountShownAuraKids(NativeBuffList(plate))
 end
 
-NativeAuraButtonLive = function(btn)
+D.NativeAuraButtonLive = function(btn)
   if not btn then
     return false
   end
@@ -782,8 +790,9 @@ NativeAuraButtonLive = function(btn)
   end
   return not not (btn.Icon or btn.icon or btn.GetAuraInstance)
 end
+local NativeAuraButtonLive = D.NativeAuraButtonLive
 
-MergeAuraKeyInto = function(keys, data)
+D.MergeAuraKeyInto = function(keys, data)
   if type(keys) ~= "table" or type(data) ~= "table" then
     return
   end
@@ -804,7 +813,7 @@ MergeAuraKeyInto = function(keys, data)
 end
 
 --- Forever: pool buttons often fail SafeShown while still native — backfill unit API keys.
-AugmentNativeKeysFromUnitApi = function(plate, keys)
+D.AugmentNativeKeysFromUnitApi = function(plate, keys)
   if type(keys) ~= "table" or not plate then
     return
   end
@@ -826,12 +835,12 @@ AugmentNativeKeysFromUnitApi = function(plate, keys)
       break
     end
     if friendPlate or AuraIsOurPersonalOnly(data) then
-      MergeAuraKeyInto(keys, data)
+      D.MergeAuraKeyInto(keys, data)
     end
   end
 end
 
-CountPersonalHarmfulOnUnit = function(unit)
+D.CountPersonalHarmfulOnUnit = function(unit)
   if not unit or not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then
     return 0
   end
@@ -869,7 +878,7 @@ CountPlateHarmfulShown = function(plate)
   if not PlateUsesFriendlyHarmfulFilter(plate) then
     local unit = UnitTokenFromPlate(plate)
     if unit then
-      n = math.max(n, CountPersonalHarmfulOnUnit(unit))
+      n = math.max(n, D.CountPersonalHarmfulOnUnit(unit))
     end
   end
   return n
@@ -894,7 +903,7 @@ MergeFriendPlatesEnabled = function()
 end
 
 --- Legacy switch of the removed 0.3.33 helpful merge — always false; helpful gaps come from PlatesPolicy.lua.
-MergeFriendHelpfulEnabled = function()
+D.MergeFriendHelpfulEnabled = function()
   return false
 end
 
@@ -1305,7 +1314,7 @@ PlateUsesFriendlyHarmfulFilter = function(plate)
   return false
 end
 
-PlateButtonHarmful = function(btn)
+D.PlateButtonHarmful = function(btn)
   if not btn then
     return false
   end
@@ -1396,7 +1405,7 @@ local function AuraNameLooksConsumable(name)
   return false
 end
 
-IsFriendlyConsumableAura = function(data)
+D.IsFriendlyConsumableAura = function(data)
   if type(data) ~= "table" then
     return false
   end
@@ -1427,7 +1436,7 @@ end
 --- (PlatesPolicy.lua), so all native helpful buttons are made invisible with alpha only (never Hide/SetPoint:
 --- Blizzard re-shows pooled buttons, alpha survives and is re-applied on every overlay update).
 --- restore=true gives them back (merge off / Stop).
-MuteNativeBuffList = function(plate, restore)
+D.MuteNativeBuffList = function(plate, restore)
   if not plate then
     return
   end
@@ -1457,7 +1466,7 @@ MuteNativeBuffList = function(plate, restore)
     end
   end
   local function muteBtn(btn)
-    if btn and not PlateButtonHarmful(btn) then
+    if btn and not D.PlateButtonHarmful(btn) then
       setAlpha(btn)
     end
   end
@@ -1475,7 +1484,7 @@ MuteNativeBuffList = function(plate, restore)
     return
   end
   local buffs = {}
-  CollectPlateBuffButtons(plate, buffs, MaxIcons())
+  D.CollectPlateBuffButtons(plate, buffs, MaxIcons())
   for i = 1, #buffs do
     muteBtn(buffs[i])
   end
@@ -1514,7 +1523,7 @@ MuteNativeBuffList = function(plate, restore)
   end
 end
 
-FilterPlateHarmfulButtons = function(buttons, maxN)
+D.FilterPlateHarmfulButtons = function(buttons, maxN)
   if type(buttons) ~= "table" then
     return
   end
@@ -1525,7 +1534,7 @@ FilterPlateHarmfulButtons = function(buttons, maxN)
       break
     end
     local btn = buttons[i]
-    if btn and PlateButtonHarmful(btn) then
+    if btn and D.PlateButtonHarmful(btn) then
       buttons[j] = btn
       j = j + 1
     end
@@ -1535,7 +1544,7 @@ FilterPlateHarmfulButtons = function(buttons, maxN)
   end
 end
 
-CollectPlateBuffButtons = function(plate, out, maxN)
+D.CollectPlateBuffButtons = function(plate, out, maxN)
   if not plate or not out then
     return
   end
@@ -1573,7 +1582,7 @@ CollectPlateDebuffButtons = function(plate, out, maxN)
   if pools then
     HarvestAuraPoolButtons(pools, out, maxN)
     if friendFilter then
-      FilterPlateHarmfulButtons(out, maxN)
+      D.FilterPlateHarmfulButtons(out, maxN)
     end
   end
   if #out >= maxN then
@@ -1582,7 +1591,7 @@ CollectPlateDebuffButtons = function(plate, out, maxN)
   local list = NativeDebuffList(plate)
   if not list then
     if friendFilter then
-      FilterPlateHarmfulButtons(out, maxN)
+      D.FilterPlateHarmfulButtons(out, maxN)
     end
     return
   end
@@ -1591,7 +1600,7 @@ CollectPlateDebuffButtons = function(plate, out, maxN)
   end)
   if not ok or type(kids) ~= "table" then
     if friendFilter then
-      FilterPlateHarmfulButtons(out, maxN)
+      D.FilterPlateHarmfulButtons(out, maxN)
     end
     return
   end
@@ -1602,7 +1611,7 @@ CollectPlateDebuffButtons = function(plate, out, maxN)
     local child = kids[i]
     if child and (child.Icon or child.icon or child.GetAuraInstance) and SafeShown(child) then
       if friendFilter then
-        if PlateButtonHarmful(child) then
+        if D.PlateButtonHarmful(child) then
           out[#out + 1] = child
         end
       else
@@ -1611,12 +1620,12 @@ CollectPlateDebuffButtons = function(plate, out, maxN)
     end
   end
   if friendFilter then
-    FilterPlateHarmfulButtons(out, maxN)
+    D.FilterPlateHarmfulButtons(out, maxN)
   end
 end
 
 --- Aura token for gap apply — never bind target auras to a non-target plate.
-AuraUnitForPlate = function(unit, plate, useTargetSrc, partyAuraTok)
+D.AuraUnitForPlate = function(unit, plate, useTargetSrc, partyAuraTok)
   if useTargetSrc and HasTarget() and plate and PlateMatchesTarget(plate) then
     return "target"
   end
@@ -1652,7 +1661,7 @@ FallbackPaintParent = function(plate)
   return SafeFallbackParent(plate)
 end
 
-PlateHarmfulBandExpected = function(plate, unit)
+D.PlateHarmfulBandExpected = function(plate, unit)
   if not plate then
     return false
   end
@@ -1793,7 +1802,7 @@ local GAP_AURA_TEMPLATES = {
 local NATIVE_AURA_COUNTDOWN_FONT = "LayoutFont_Bold_Small_Outline"
 local nativeAuraTimerStyle
 
-ReadFontStringStyle = function(fs)
+D.ReadFontStringStyle = function(fs)
   if not fs or not fs.GetFont then
     return nil
   end
@@ -1805,7 +1814,7 @@ ReadFontStringStyle = function(fs)
 end
 
 --- Sample native debuff / target aura countdown (nameplate parity).
-SampleNativeAuraTimerStyle = function()
+D.SampleNativeAuraTimerStyle = function()
   if nativeAuraTimerStyle then
     return nativeAuraTimerStyle
   end
@@ -1862,7 +1871,7 @@ SampleNativeAuraTimerStyle = function()
           end
         end
         if cd.GetCountdownFontString then
-          local st = ReadFontStringStyle(cd:GetCountdownFontString())
+          local st = D.ReadFontStringStyle(cd:GetCountdownFontString())
           if st then
             nativeAuraTimerStyle.path = st.path
             nativeAuraTimerStyle.size = st.size
@@ -1872,7 +1881,7 @@ SampleNativeAuraTimerStyle = function()
       end
       if not nativeAuraTimerStyle.path then
         for _, key in ipairs({ "Duration", "durationText" }) do
-          local st = ReadFontStringStyle(btn[key])
+          local st = D.ReadFontStringStyle(btn[key])
           if st then
             nativeAuraTimerStyle.path = st.path
             nativeAuraTimerStyle.size = st.size
@@ -1882,7 +1891,7 @@ SampleNativeAuraTimerStyle = function()
         end
       end
       if not nativeAuraTimerStyle.stackPath then
-        local st = ReadFontStringStyle(btn.Count or btn.count)
+        local st = D.ReadFontStringStyle(btn.Count or btn.count)
         if st then
           nativeAuraTimerStyle.stackPath = st.path
           nativeAuraTimerStyle.stackSize = st.size
@@ -1908,7 +1917,7 @@ SampleNativeAuraTimerStyle = function()
   return nativeAuraTimerStyle
 end
 
-ScaledNativeFontSize = function(iconSz, baseSize, baseIcon)
+D.ScaledNativeFontSize = function(iconSz, baseSize, baseIcon)
   local sz = tonumber(iconSz) or IconSize()
   baseSize = tonumber(baseSize) or 7
   baseIcon = tonumber(baseIcon) or 18
@@ -1918,25 +1927,25 @@ ScaledNativeFontSize = function(iconSz, baseSize, baseIcon)
   return math.max(6, math.floor(baseSize * (sz / baseIcon) + 0.5))
 end
 
-ApplyNativeAuraDurationFont = function(fs, iconSz)
+D.ApplyNativeAuraDurationFont = function(fs, iconSz)
   if not fs or not fs.SetFont then
     return
   end
-  local sample = SampleNativeAuraTimerStyle()
+  local sample = D.SampleNativeAuraTimerStyle()
   pcall(function()
     if sample.path and sample.size then
-      local sz = ScaledNativeFontSize(iconSz, sample.size, sample.iconSize)
+      local sz = D.ScaledNativeFontSize(iconSz, sample.size, sample.iconSize)
       fs:SetFont(sample.path, sz, sample.flags or "OUTLINE")
       fs:SetShadowOffset(0, 0)
     end
   end)
 end
 
-ApplyNativeAuraCooldown = function(cd, iconSz)
+D.ApplyNativeAuraCooldown = function(cd, iconSz)
   if not cd then
     return
   end
-  local sample = SampleNativeAuraTimerStyle()
+  local sample = D.SampleNativeAuraTimerStyle()
   pcall(function()
     if cd.SetUseAuraDisplayTime then
       cd:SetUseAuraDisplayTime(true)
@@ -1952,7 +1961,7 @@ ApplyNativeAuraCooldown = function(cd, iconSz)
     if cd.GetCountdownFontString then
       local fs = cd:GetCountdownFontString()
       if fs and fs.SetFont and sample.path then
-        local sz = ScaledNativeFontSize(iconSz, sample.size, sample.iconSize)
+        local sz = D.ScaledNativeFontSize(iconSz, sample.size, sample.iconSize)
         fs:SetFont(sample.path, sz, sample.flags or "OUTLINE")
         if fs.SetShadowOffset then
           fs:SetShadowOffset(0, 0)
@@ -1962,14 +1971,14 @@ ApplyNativeAuraCooldown = function(cd, iconSz)
   end)
 end
 
-StyleAuraStackFont = function(fs, iconSz)
+D.StyleAuraStackFont = function(fs, iconSz)
   if not fs or not fs.SetFont then
     return
   end
-  local sample = SampleNativeAuraTimerStyle()
+  local sample = D.SampleNativeAuraTimerStyle()
   pcall(function()
     if sample.stackPath and sample.stackSize then
-      local sz = ScaledNativeFontSize(iconSz, sample.stackSize, sample.iconSize)
+      local sz = D.ScaledNativeFontSize(iconSz, sample.stackSize, sample.iconSize)
       fs:SetFont(sample.stackPath, sz, sample.stackFlags or "OUTLINE")
       return
     end
@@ -1979,7 +1988,7 @@ StyleAuraStackFont = function(fs, iconSz)
       path, _, flags = fs:GetFont()
     end
     if path then
-      local sz = ScaledNativeFontSize(iconSz, (sample.size or 7) - 1, sample.iconSize)
+      local sz = D.ScaledNativeFontSize(iconSz, (sample.size or 7) - 1, sample.iconSize)
       fs:SetFont(path, sz, flags or "OUTLINE")
     end
   end)
@@ -2061,7 +2070,7 @@ InitAuraButton = function(button, size)
     pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.5)
     cd.noCooldownCount = true
     button.cooldown = cd
-    ApplyNativeAuraCooldown(cd, size)
+    D.ApplyNativeAuraCooldown(cd, size)
     if button.SetDurationCooldown then
       pcall(button.SetDurationCooldown, button, cd)
     end
@@ -2070,7 +2079,7 @@ InitAuraButton = function(button, size)
   if not button.count then
     local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
-    StyleAuraStackFont(count, size)
+    D.StyleAuraStackFont(count, size)
     button.count = count
     if button.SetApplicationCount then
       pcall(button.SetApplicationCount, button, count)
@@ -2089,7 +2098,7 @@ InitAuraButton = function(button, size)
     end
   end
   if button._pbDur then
-    ApplyNativeAuraDurationFont(button._pbDur, size)
+    D.ApplyNativeAuraDurationFont(button._pbDur, size)
   end
 
   if button.cooldown then
@@ -2099,11 +2108,11 @@ InitAuraButton = function(button, size)
       pcall(cd.SetHideCountdownNumbers, cd, true)
     else
       pcall(cd.SetHideCountdownNumbers, cd, false)
-      ApplyNativeAuraCooldown(cd, size)
+      D.ApplyNativeAuraCooldown(cd, size)
     end
   end
   if button.count then
-    StyleAuraStackFont(button.count, size)
+    D.StyleAuraStackFont(button.count, size)
   end
 end
 
@@ -2219,10 +2228,10 @@ EnsureNativeVisible = function(plate)
     restore(NativeDebuffList(plate))
   end
   if Profile().mergeMissing == true then
-    MuteNativeBuffList(plate)
+    D.MuteNativeBuffList(plate)
   else
     restore(NativeBuffList(plate))
-    MuteNativeBuffList(plate, true)
+    D.MuteNativeBuffList(plate, true)
   end
   pcall(function()
     local uf = plate and plate.UnitFrame
@@ -2236,84 +2245,6 @@ EnsureNativeVisible = function(plate)
       end
     end
   end)
-end
-
-AnchorBand = function(container, unit, plate)
-  plate = plate or PlateFor(unit)
-  if not plate or not container then
-    return false
-  end
-  if IsForbiddenPlate(plate) then
-    container:Hide()
-    return false
-  end
-
-  local ok = pcall(function()
-    local uf = plate.UnitFrame
-    local parent = uf or plate
-    if container:GetParent() ~= parent then
-      container:SetParent(parent)
-      local strata = "MEDIUM"
-      pcall(function()
-        strata = parent:GetFrameStrata() or "MEDIUM"
-      end)
-      if strata == "HIGH" or strata == "DIALOG" or strata == "FULLSCREEN"
-        or strata == "FULLSCREEN_DIALOG" or strata == "TOOLTIP" then
-        strata = "MEDIUM"
-      end
-      container:SetFrameStrata(strata)
-      local lvl = 50
-      pcall(function()
-        lvl = (parent:GetFrameLevel() or 1) + 20
-      end)
-      container:SetFrameLevel(lvl)
-    end
-
-    local bar = HealthBar(plate)
-    container:ClearAllPoints()
-    -- One above-plate group (same slot as native DebuffList — not beside it).
-    if bar then
-      container:SetPoint("BOTTOM", bar, "TOP", 0, PB.OVERLAY_GAP_ABOVE)
-    else
-      container:SetPoint("BOTTOM", plate, "TOP", 0, PB.OVERLAY_GAP_ABOVE)
-    end
-
-    local sz = IconSize()
-    if container._iconSize ~= sz then
-      container._iconSize = sz
-      container:SetHeight(sz)
-      container:SetWidth(math.max(1, MaxIcons() * (sz + PB.OVERLAY_PAD)))
-    end
-  end)
-  return ok and true or false
-end
-
-BindUnit = function(container, unit)
-  if not container or not container.SetUnit then
-    return
-  end
-  -- Solo personal DoTs: Forever often only surfaces them on AuraContainer via "target".
-  local bind = unit
-  if HasTarget() then
-    local tp = NameplateUnitFor("target")
-    if (tp and tp == unit)
-      or SameUnit(unit, "target")
-      or unit == lastTargetPlateUnit
-      or PlateFor(unit) == PlateFor("target") then
-      bind = "target"
-      if type(unit) == "string" then
-        lastTargetPlateUnit = unit
-      end
-    end
-  end
-  local cur
-  pcall(function()
-    cur = container.GetUnit and container:GetUnit()
-  end)
-  if cur ~= bind then
-    pcall(container.SetUnit, container, bind)
-  end
-  pcall(container.UpdateAllAuras, container)
 end
 
 ModuleActive = function()
@@ -2355,12 +2286,8 @@ PlateNameFS = function(plate)
   return name
 end
 
---- Intentionally no-ops: three-addon refactor forbids any name ClearAllPoints/SetPoint.
+--- Only forgets the bookkeeping: three-addon refactor forbids any name ClearAllPoints/SetPoint.
 --- Prior versions saved/restored name anchors and broke Forever plates; /reload resets Blizzard layout.
-SaveNamePoints = function(unit, nameFS)
-  return
-end
-
 RestoreNameShift = function(unit, plate)
   if unit then
     nameShifts[unit] = nil
@@ -2400,34 +2327,7 @@ local function LayoutGapIconsInFallback(mergeFb, painted, sz, pad)
   end
 end
 
---- Left edge of mob-style aura lane (not centered name).
-local function FriendLeftLaneFrame(plate)
-  if not plate then
-    return nil
-  end
-  local deb = NativeDebuffList(plate)
-  if deb and not FrameIsGlobalChrome(deb) then
-    return deb
-  end
-  local uf = plate.UnitFrame
-  local af = uf and uf.AurasFrame
-  if af and not FrameIsGlobalChrome(af) then
-    return af
-  end
-  local bar = HealthBar(plate)
-  if bar and not FrameIsGlobalChrome(bar) then
-    return bar
-  end
-  if uf and not FrameIsGlobalChrome(uf) then
-    return uf
-  end
-  if not FrameIsGlobalChrome(plate) then
-    return plate
-  end
-  return nil
-end
-
-FriendFallbackPaintParent = function(plate)
+D.FriendFallbackPaintParent = function(plate)
   -- UnitFrame above plate root — gap row must sit with name/AurasFrame z-order (0.3.26; not raw plate).
   local uf = plate and plate.UnitFrame
   if uf and not FrameIsGlobalChrome(uf) then
@@ -2547,25 +2447,6 @@ local function BoostFriendGapChrome(mergeFb, plate, painted)
   end)
 end
 
-local function AuraChromeAboveName(plate, frame)
-  if not frame then
-    return false
-  end
-  local nameFS = PlateNameFS(plate)
-  if not nameFS then
-    return true
-  end
-  local fT, nT
-  pcall(function()
-    fT = frame:GetTop()
-    nT = nameFS:GetTop()
-  end)
-  if type(fT) == "number" and type(nT) == "number" and not IsSecret(fT) and not IsSecret(nT) then
-    return fT >= nT - 2
-  end
-  return false
-end
-
 --- Vertical offset so gap icons share native debuff row (above name — same band as DebuffList).
 local function MergeRowOffY(plate, listFrame, friendLayout)
   if not plate then
@@ -2653,7 +2534,7 @@ LayoutMergeBesideNative = function(unit, plate, mergeFb, painted)
   local sz, pad = MergeRowIconSize(plate, mergeFb)
   pad = pad or PB.OVERLAY_PAD
   local friendLayout = IsPlayerOrFriendPlate(unit, plate) or PlateUsesFriendlyHarmfulFilter(plate)
-  local nativeHarm = PlateHarmfulBandExpected(plate, unit)
+  local nativeHarm = D.PlateHarmfulBandExpected(plate, unit)
   local offX = 0
   local visN = 0
   local rowN = 0
@@ -2666,9 +2547,9 @@ LayoutMergeBesideNative = function(unit, plate, mergeFb, painted)
       end
     end
     rowN = CountNativeAuraRow(plate)
-    if friendLayout and MergeFriendHelpfulEnabled() then
+    if friendLayout and D.MergeFriendHelpfulEnabled() then
       local buffs = {}
-      CollectPlateBuffButtons(plate, buffs, MaxIcons())
+      D.CollectPlateBuffButtons(plate, buffs, MaxIcons())
       for bi = 1, #buffs do
         if NativeAuraButtonLive(buffs[bi]) then
           visN = visN + 1
@@ -2760,7 +2641,7 @@ LayoutMergeBesideNative = function(unit, plate, mergeFb, painted)
   end
   -- One layout for every plate (hostile and friendly): a single row in the same line as the native
   -- debuffs, or - when no native icon is visible - directly above the name, left-aligned with the bar.
-  local paintParent = friendLayout and FriendFallbackPaintParent(plate) or nil
+  local paintParent = friendLayout and D.FriendFallbackPaintParent(plate) or nil
   local right = NativeBandRightAnchor(plate)
   if right then
     finishAnchor(function()
@@ -2823,33 +2704,10 @@ ClearOverlay = function(unit)
   ClearFallback(unit)
 end
 
-EnsureOverlay = function(unit)
-  if not unit then
-    return nil
-  end
-  local holder = overlays[unit]
-  if holder then
-    return holder
-  end
-  if acCreateFailed then
-    return nil
-  end
-  local sz = IconSize()
-  holder = CreateBandContainer(UIParent, sz)
-  if not holder then
-    return nil
-  end
-  holder:EnableMouse(false)
-  holder:Hide()
-  holder.plateUnit = unit
-  overlays[unit] = holder
-  return holder
-end
-
 EnsureFallback = function(unit, plate)
   local friendParent = MergeFriendPlatesEnabled() and plate
     and (IsPlayerOrFriendPlate(unit, plate) or PlateUsesFriendlyHarmfulFilter(plate))
-  local parent = (friendParent and FriendFallbackPaintParent(plate)) or FallbackPaintParent(plate)
+  local parent = (friendParent and D.FriendFallbackPaintParent(plate)) or FallbackPaintParent(plate)
   if not parent then
     return nil
   end
@@ -2958,41 +2816,6 @@ PublicTexKey = function(t)
   return key
 end
 
-NativeKeySet = function(plate)
-  local keys = {}
-  local texes = {}
-  CollectAuraTextures(NativeDebuffList(plate), texes, MaxIcons())
-  for i = 1, #texes do
-    local k = PublicTexKey(texes[i])
-    if k then
-      keys["tex:" .. tostring(k)] = true
-    end
-  end
-  local buttons = {}
-  CollectPlateDebuffButtons(plate, buttons, MaxIcons())
-  for i = 1, #buttons do
-    local icon, _, gotIcon = ButtonAuraIcon(buttons[i])
-    if gotIcon and icon then
-      local k
-      pcall(function()
-        if buttons[i].GetAuraInstance then
-          local _, data = buttons[i]:GetAuraInstance()
-          if data then
-            k = GapAuraKey(data, icon)
-          end
-        end
-      end)
-      if not k then
-        k = GapAuraKey(nil, icon)
-      end
-      if k then
-        keys[k] = true
-      end
-    end
-  end
-  return keys
-end
-
 --- Skip keys for gap paint — only **shown** native harmful (pooled kids were overskipping TF rows).
 NativeShownKeySet = function(plate)
   local keys = {}
@@ -3027,7 +2850,7 @@ NativeShownKeySet = function(plate)
   -- API augment only when harmful buttons are visible — never inflate skip keys on empty row
   -- (hostile DoTs were phantom-skipped: painted in log, zero on plate).
   if next(keys) ~= nil then
-    AugmentNativeKeysFromUnitApi(plate, keys)
+    D.AugmentNativeKeysFromUnitApi(plate, keys)
   end
   return keys
 end
@@ -3037,7 +2860,7 @@ local function MergeBuffButtonKeys(plate, keys)
     return keys
   end
   local buffs = {}
-  CollectPlateBuffButtons(plate, buffs, MaxIcons())
+  D.CollectPlateBuffButtons(plate, buffs, MaxIcons())
   for i = 1, #buffs do
     local btn = buffs[i]
     if btn and NativeAuraButtonLive(btn) then
@@ -3065,15 +2888,15 @@ local function MergeBuffButtonKeys(plate, keys)
 end
 
 --- Harmful + shown HELPFUL native keys (friend gap merge).
-FriendNativeShownKeySet = function(plate)
+D.FriendNativeShownKeySet = function(plate)
   local keys = NativeShownKeySet(plate)
-  if MergeFriendHelpfulEnabled() then
+  if D.MergeFriendHelpfulEnabled() then
     MergeBuffButtonKeys(plate, keys)
   end
   return keys
 end
 
-AuraChromeWidth = function(frame)
+D.AuraChromeWidth = function(frame)
   if not frame then
     return nil
   end
@@ -3113,7 +2936,7 @@ SamplePlateNativeDebuffSize = function(plate)
   for i = 1, #buttons do
     local btn = buttons[i]
     if btn and SafeShown(btn) then
-      local w = AuraChromeWidth(btn)
+      local w = D.AuraChromeWidth(btn)
       if w and w >= 12 and w <= 32 then
         widths[#widths + 1] = w
       end
@@ -3131,7 +2954,7 @@ SampleTfDebuffIconSize = function()
   for i = 1, 16 do
     local f = _G["TargetFrameDebuff" .. i]
     if f and SafeShown(f) then
-      local w = AuraChromeWidth(f)
+      local w = D.AuraChromeWidth(f)
       if w and (not best or w < best) then
         best = w
       end
@@ -3145,7 +2968,7 @@ SampleTfDebuffIconSize = function()
     end)
     if type(frames) == "table" then
       for j = 1, #frames do
-        local w = AuraChromeWidth(frames[j])
+        local w = D.AuraChromeWidth(frames[j])
         if w and (not best or w < best) then
           best = w
         end
@@ -3163,7 +2986,7 @@ NativeAuraMetrics = function(plate)
   local buttons = {}
   CollectPlateDebuffButtons(plate, buttons, MaxIcons())
   for i = 1, #buttons do
-    local w = AuraChromeWidth(buttons[i])
+    local w = D.AuraChromeWidth(buttons[i])
     if w and w <= 36 then
       widths[#widths + 1] = w
     end
@@ -3282,7 +3105,7 @@ NativeBandRightAnchor = function(plate)
       local harmfulKids = {}
       for i = 1, #kids do
         local child = kids[i]
-        if child and PlateButtonHarmful(child) and NativeAuraButtonLive(child) and visible(child) then
+        if child and D.PlateButtonHarmful(child) and NativeAuraButtonLive(child) and visible(child) then
           harmfulKids[#harmfulKids + 1] = child
         end
       end
@@ -3596,7 +3419,7 @@ ApplyGapSticky = function(unit, missing, isTarget, unitToken, friendPlate)
     return
   end
   local now = GetTime and GetTime() or 0
-  local budget = GapStickyBudget(friendPlate)
+  local budget = D.GapStickyBudget(friendPlate)
   if type(c.at) == "number" and (now - c.at) <= budget then
     unitToken = unitToken or "target"
     local live = {}
@@ -3615,7 +3438,7 @@ ApplyGapSticky = function(unit, missing, isTarget, unitToken, friendPlate)
   end
 end
 
-CopyGapRow = function(row)
+D.CopyGapRow = function(row)
   if type(row) ~= "table" then
     return row
   end
@@ -3756,13 +3579,13 @@ GapAuraLive = function(entry, unitToken)
       end
       return true
     end
-    local slots = CountFriendAuraSlots(unitToken) or CountHarmfulAuraSlots(unitToken) or 0
+    local slots = D.CountFriendAuraSlots(unitToken) or CountHarmfulAuraSlots(unitToken) or 0
     if slots > 0 and (entry.icon or entry.iconTex or entry._tfFrame) then
       return true
     end
     return false
   end
-  if entry.spellId and unitToken and (CountFriendAuraSlots(unitToken) or CountHarmfulAuraSlots(unitToken) or 0) > 0 then
+  if entry.spellId and unitToken and (D.CountFriendAuraSlots(unitToken) or CountHarmfulAuraSlots(unitToken) or 0) > 0 then
     if entry.icon or entry.iconTex or entry._tfFrame then
       return true
     end
@@ -3773,7 +3596,7 @@ GapAuraLive = function(entry, unitToken)
   return false
 end
 
-StickyRowsLiveOnUnit = function(rows, unitToken)
+D.StickyRowsLiveOnUnit = function(rows, unitToken)
   if type(rows) ~= "table" or not unitToken then
     return false, 0
   end
@@ -3816,7 +3639,7 @@ RememberGapSticky = function(unit, icons, unitToken)
   unitToken = unitToken or (unit == "target" and "target" or unit)
   local copy = {}
   for i = 1, #icons do
-    local row = CopyGapRow(icons[i])
+    local row = D.CopyGapRow(icons[i])
     if GapAuraLive(row, unitToken) then
       copy[#copy + 1] = row
     end
@@ -3830,7 +3653,7 @@ RememberGapSticky = function(unit, icons, unitToken)
 end
 
 --- Combat-safe: refresh cooldown stacks only — no SetPoint/ClearAllPoints/layout.
-RefreshGapCooldownsOnly = function(unit, plate, fb, auraUnit)
+D.RefreshGapCooldownsOnly = function(unit, plate, fb, auraUnit)
   if not fb or not fb.icons then
     return 0, 0
   end
@@ -3845,10 +3668,18 @@ RefreshGapCooldownsOnly = function(unit, plate, fb, auraUnit)
     return painted, 0
   end
   local cdN = 0
+  local secret = D.AurasSecret()
+  local now = GetTime and GetTime() or 0
   for i = 1, math.min(painted, #icons) do
     local slot = fb.icons[i]
     local row = icons[i]
-    if slot and row and GapAuraLive(row, auraUnit) then
+    if secret then
+      -- #78: no aura reads while auras are secret; an icon only goes when its stored expiry has passed.
+      local exp = row and row.expirationTime
+      if slot and slot.Hide and type(exp) == "number" and not IsSecret(exp) and exp > 0 and now >= exp then
+        pcall(slot.Hide, slot)
+      end
+    elseif slot and row and GapAuraLive(row, auraUnit) then
       EnrichGapAuraEntry(row, auraUnit)
       local _, cdSet = ApplyGapAuraVisual(slot, row, auraUnit)
       if cdSet then
@@ -3869,7 +3700,7 @@ end
 
 RefreshHeldGapFallback = function(unit, plate, fb, icons, auraUnit)
   if SecurePaintLocked() then
-    return RefreshGapCooldownsOnly(unit, plate, fb, auraUnit)
+    return D.RefreshGapCooldownsOnly(unit, plate, fb, auraUnit)
   end
   if not fb or type(icons) ~= "table" or #icons == 0 then
     return 0, 0
@@ -3932,7 +3763,7 @@ RefreshHeldGapFallback = function(unit, plate, fb, icons, auraUnit)
   return painted, cdN
 end
 
-CountHelpfulAuraSlots = function(unitToken)
+D.CountHelpfulAuraSlots = function(unitToken)
   if not unitToken or not C_UnitAuras or not C_UnitAuras.GetAuraSlots then
     return 0
   end
@@ -3949,10 +3780,10 @@ CountHelpfulAuraSlots = function(unitToken)
   return n
 end
 
-CountFriendAuraSlots = function(unitToken)
+D.CountFriendAuraSlots = function(unitToken)
   local n = CountHarmfulAuraSlots(unitToken) or 0
-  if MergeFriendHelpfulEnabled() then
-    n = n + (CountHelpfulAuraSlots(unitToken) or 0)
+  if D.MergeFriendHelpfulEnabled() then
+    n = n + (D.CountHelpfulAuraSlots(unitToken) or 0)
   end
   return n
 end
@@ -4109,43 +3940,6 @@ ButtonAuraIcon = function(btn, mode)
     return tex, false, true
   end
   return nil, false, false
-end
-
---- TF supplement: ownership-agnostic icon read; skipKeys dedupes personal already painted.
-ButtonAuraIconAny = function(btn)
-  if not btn then
-    return nil, false
-  end
-  local icon
-  local got = false
-  pcall(function()
-    if btn.GetAuraInstance then
-      local _, data = btn:GetAuraInstance()
-      if type(data) == "table" and data.icon then
-        icon = data.icon
-        got = true
-      end
-    end
-  end)
-  if got then
-    return icon, true
-  end
-  local tex = btn.Icon or btn.icon
-  if tex then
-    local file
-    local gotFile = false
-    pcall(function()
-      if tex.GetTexture then
-        file = tex:GetTexture()
-        gotFile = true
-      end
-    end)
-    if gotFile then
-      return file, true
-    end
-    return tex, true
-  end
-  return nil, false
 end
 
 --- TargetFrame harvest (read-only). Forever 16001 paths 0.2.6 missed.
@@ -5297,20 +5091,16 @@ ApplyGapAuraVisual = function(button, entry, unitToken)
   return visible, cdSet
 end
 
-TfSupplementSkipKeys = function(paintKeys, missing)
-  local skip = CopyKeySet(paintKeys)
-  if type(missing) == "table" then
-    for i = 1, #missing do
-      local k = CanonicalGapKey(missing[i]) or TfRowKey(missing[i])
-      if k then
-        skip[k] = true
-      end
-    end
+--- Thin delegate — body in Modules/PlatesTrace.lua (nil there = file not loaded).
+D.SnapshotDiagnose = function(reason, opts)
+  local fn = Plateband.PlatesTraceDeps and Plateband.PlatesTraceDeps.SnapshotDiagnose
+  if type(fn) == "function" then
+    return fn(reason, opts)
   end
-  return skip
+  return nil
 end
 
-SilentTraceEnabled = function()
+D.SilentTraceEnabled = function()
   local td = Plateband.PlatesTraceDeps
   local fn = td and td.SilentTraceEnabled
   if type(fn) == "function" then
@@ -5320,7 +5110,7 @@ SilentTraceEnabled = function()
   return p.silentTrace == true
 end
 
-SilentTracePaint = function(why, unit, plate)
+D.SilentTracePaint = function(why, unit, plate)
   local td = Plateband.PlatesTraceDeps
   local fn = td and td.SilentTracePaint
   if fn then
@@ -5328,7 +5118,7 @@ SilentTracePaint = function(why, unit, plate)
   end
 end
 
-SilentTraceSweep = function(why)
+D.SilentTraceSweep = function(why)
   local td = Plateband.PlatesTraceDeps
   local fn = td and td.SilentTraceSweep
   if fn then
@@ -5346,12 +5136,26 @@ Plateband.PlatesTraceDeps = {
   lastPaintTraceSig = lastPaintTraceSig,
   lastSilentSweepAt = lastSilentSweepAt,
   Profile = Profile,
-  PlayerInCombat = PlayerInCombat,
   OverlayUnitKey = OverlayUnitKey,
   ShouldUseTargetAuraSource = ShouldUseTargetAuraSource,
   HasTarget = HasTarget,
-  SnapshotDiagnose = SnapshotDiagnose,
   EnumerateLivePlates = EnumerateLivePlates,
+  -- SnapshotDiagnose / DumpTree / Diagnose live in PlatesTrace.lua and use these:
+  IsSecret = IsSecret,
+  overlays = overlays,
+  CanonicalPlateUnit = CanonicalPlateUnit,
+  CountShownAuraKids = CountShownAuraKids,
+  RawChildCount = RawChildCount,
+  CountPlateHarmfulShown = CountPlateHarmfulShown,
+  CollectTargetHarmfulRows = CollectTargetHarmfulRows,
+  CountTargetFrameAuras = CountTargetFrameAuras,
+  MaxIcons = MaxIcons,
+  IsPlayerOrFriendPlate = IsPlayerOrFriendPlate,
+  PlateUsesFriendlyHarmfulFilter = PlateUsesFriendlyHarmfulFilter,
+  ResolvePartyTokenForPlate = ResolvePartyTokenForPlate,
+  TraceState = function()
+    return platesSeen, overlayUpdates, lastBlocked, acCreateFailed
+  end,
   PlateFor = PlateFor,
   NameplateUnitFor = NameplateUnitFor,
   UnitTokenFromPlate = UnitTokenFromPlate,
@@ -5359,13 +5163,13 @@ Plateband.PlatesTraceDeps = {
   IsTargetPlate = IsTargetPlate,
 }
 
---- Paint deps for PlatesPaint.lua (separate chunk — PaintMergeMissing 60 upvalue cap).
-Plateband.PlatesPaintDeps = {
+--- Paint deps for PlatesPaint.lua (separate chunk — PaintMergeMissing 60 upvalue cap). D already holds the generic helpers
+--- (defined as D.Name above); the file-local helpers below are copied into it.
+for k, v in pairs({
     NameplateUnitFor = NameplateUnitFor,
     OverlayUnitKey = OverlayUnitKey,
     IsSecret = IsSecret,
     AuraIsOurPersonalOnly = AuraIsOurPersonalOnly,
-    IsFriendlyConsumableAura = IsFriendlyConsumableAura,
     CanonicalGapKey = CanonicalGapKey,
     AuraDedupeKey = AuraDedupeKey,
     lastPaintDebug = lastPaintDebug,
@@ -5374,7 +5178,6 @@ Plateband.PlatesPaintDeps = {
     ClearFallback = ClearFallback,
     FallbackParent = FallbackParent,
     FallbackPaintParent = FallbackPaintParent,
-    FriendFallbackPaintParent = FriendFallbackPaintParent,
     BoostFriendGapChrome = BoostFriendGapChrome,
     NativeDebuffAnchorList = NativeDebuffAnchorList,
     EnsureNativeVisible = EnsureNativeVisible,
@@ -5386,10 +5189,6 @@ Plateband.PlatesPaintDeps = {
     PlateFor = PlateFor,
     IsPartyRaidMergePlate = IsPartyRaidMergePlate,
     MergeFriendPlatesEnabled = MergeFriendPlatesEnabled,
-    MergeFriendHelpfulEnabled = MergeFriendHelpfulEnabled,
-    FriendNativeShownKeySet = FriendNativeShownKeySet,
-    CountFriendAuraSlots = CountFriendAuraSlots,
-    CountHelpfulAuraSlots = CountHelpfulAuraSlots,
     IsPlayerOrFriendPlate = IsPlayerOrFriendPlate,
     CanonicalPlateUnit = CanonicalPlateUnit,
     NativeShownKeySet = NativeShownKeySet,
@@ -5400,7 +5199,6 @@ Plateband.PlatesPaintDeps = {
     UnitTokenFromPlate = UnitTokenFromPlate,
     CountPlateHarmfulShown = CountPlateHarmfulShown,
     CollectPlateDebuffButtons = CollectPlateDebuffButtons,
-    NativeAuraButtonLive = NativeAuraButtonLive,
     CopyKeySet = CopyKeySet,
     NeedsHeavyTargetHarvest = NeedsHeavyTargetHarvest,
     CollectTargetHarmfulRows = CollectTargetHarmfulRows,
@@ -5422,11 +5220,8 @@ Plateband.PlatesPaintDeps = {
     CountHarmfulAuraSlots = CountHarmfulAuraSlots,
     CollectPlayerOwnedKeys = CollectPlayerOwnedKeys,
     EnsureUnitHarmfulParity = EnsureUnitHarmfulParity,
-    AuraUnitForPlate = AuraUnitForPlate,
     ApplyGapSticky = ApplyGapSticky,
     CountTargetHarmfulExpected = CountTargetHarmfulExpected,
-    GapStickyBudget = GapStickyBudget,
-    SilentTracePaint = SilentTracePaint,
     EnsureFallback = EnsureFallback,
     MergeRowIconSize = MergeRowIconSize,
     CreateGapAuraButton = CreateGapAuraButton,
@@ -5437,7 +5232,6 @@ Plateband.PlatesPaintDeps = {
     RememberGapSticky = RememberGapSticky,
     PlateUsesFriendlyHarmfulFilter = PlateUsesFriendlyHarmfulFilter,
     GapAuraLive = GapAuraLive,
-    StickyRowsLiveOnUnit = StickyRowsLiveOnUnit,
     RefreshHeldGapFallback = RefreshHeldGapFallback,
     -- 0.7.0 experimental AuraContainer row (PlatesPaint.lua)
     Profile = Profile,
@@ -5445,12 +5239,10 @@ Plateband.PlatesPaintDeps = {
     HealthBar = HealthBar,
     FrameIsGlobalChrome = FrameIsGlobalChrome,
     NativeDebuffList = NativeDebuffList,
-    MuteNativeBuffList = MuteNativeBuffList,
     AboveNameRowY = PB.AboveNameRowY,
-    ApplyNativeAuraCooldown = ApplyNativeAuraCooldown,
-    ApplyNativeAuraDurationFont = ApplyNativeAuraDurationFont,
-    StyleAuraStackFont = StyleAuraStackFont,
-}
+}) do
+  D[k] = v
+end
 
 --- Thin delegate — body in Modules/PlatesPaint.lua.
 PaintMergeMissing = function(unit, plate)
@@ -5511,8 +5303,8 @@ UpdateOverlay = function(unit, plate)
     EnsureNativeVisible(plate)
     local fb = fallbacks[unit]
     if fb and (tonumber(fb._painted) or 0) > 0 then
-      local auraTok = AuraUnitForPlate(unit, plate, ShouldUseTargetAuraSource(unit, plate), nil)
-      pcall(RefreshGapCooldownsOnly, unit, plate, fb, auraTok)
+      local auraTok = D.AuraUnitForPlate(unit, plate, ShouldUseTargetAuraSource(unit, plate), nil)
+      pcall(D.RefreshGapCooldownsOnly, unit, plate, fb, auraTok)
     else
       combatPendingPaint[unit] = plate
     end
@@ -5586,7 +5378,7 @@ ScheduleOverlayUpdate = function(unit, plate)
   end
 end
 
-WantsTickPaint = function(entry, index, mode)
+D.WantsTickPaint = function(entry, index, mode)
   local unit = entry.unit
   local plate = entry.plate
   if not unit or not plate then
@@ -5677,7 +5469,7 @@ RefreshAll = function(mode)
     if unit then
       live[unit] = true
       if ModuleActive() then
-        if WantsTickPaint(entry, i, mode) then
+        if D.WantsTickPaint(entry, i, mode) then
           UpdateOverlay(unit, plate)
         elseif plate then
           EnsureNativeVisible(plate)
@@ -5787,7 +5579,7 @@ EnsureWatchTicker = function()
     if not Profile().watchOn then
       return
     end
-    local card = SnapshotDiagnose("watch", { forceChat = true })
+    local card = D.SnapshotDiagnose("watch", { forceChat = true })
     if card and ns.Print then
       ns.Print(card)
     elseif card then
@@ -5806,226 +5598,18 @@ Defer = function(fn)
   end
 end
 
-SnapshotDiagnose = function(reason, opts)
-  opts = opts or {}
-  local targetYes = HasTarget()
-  local plateUnit = nil
-  local plate = nil
-  local live = EnumerateLivePlates()
-  local plateCount = #live
-  local lpd = lastPaintDebug or {}
-
-  if opts.plate then
-    plate = opts.plate
-  end
-  if opts.unit then
-    plateUnit = opts.unit
-  end
-
-  if targetYes then
-    plate = PlateFor("target") or plate
-    plateUnit = CanonicalPlateUnit(plate, NameplateUnitFor("target"))
-    if not plateUnit and plate then
-      plateUnit = UnitTokenFromPlate(plate)
-    end
-  end
-  if not plate and plateCount == 1 and live[1] then
-    plate = live[1].plate
-    plateUnit = plateUnit or live[1].unit
-  end
-  if not plateUnit and plate then
-    plateUnit = UnitTokenFromPlate(plate) or plateUnit
-  end
-
-  local ac = 0
-  local native = 0
-  if plateUnit and overlays[plateUnit] then
-    ac = CountShownAuraKids(overlays[plateUnit])
-  end
-  -- Sum AC across overlays if target-specific is 0
-  if ac == 0 then
-    for _, holder in pairs(overlays) do
-      local n = CountShownAuraKids(holder)
-      if n > ac then
-        ac = n
-      end
-    end
-  end
-  if plate then
-    native = CountPlateHarmfulShown(plate)
-  elseif plateCount > 0 then
-    for i = 1, #live do
-      local n = CountPlateHarmfulShown(live[i].plate)
-      if n > native then
-        native = n
-      end
-    end
-  end
-
-  local tf = tonumber(lpd.tfRows) or 0
-  if tf == 0 and targetYes then
-    tf = #CollectTargetHarmfulRows(MaxIcons())
-    if tf == 0 then
-      tf = CountTargetFrameAuras()
-    end
-  end
-
-  local overlayN = 0
-  for _ in pairs(overlays) do
-    overlayN = overlayN + 1
-  end
-
-  local fb = 0
-  local kids = 0
-  if plateUnit and overlays[plateUnit] then
-    kids = RawChildCount(overlays[plateUnit])
-  end
-  local diagUnit = plateUnit
-  if plate then
-    diagUnit = CanonicalPlateUnit(plate, plateUnit) or diagUnit
-  end
-  if diagUnit and fallbacks[diagUnit] then
-    fb = tonumber(fallbacks[diagUnit]._painted) or 0
-  end
-
-  local mergeOn = Profile().mergeMissing == true and "1" or "0"
-  local paintedDiag = fb
-  if reason == "paint" and lpd.painted ~= nil then
-    paintedDiag = tonumber(lpd.painted) or paintedDiag
-  elseif diagUnit and tostring(lpd.unit or "") == tostring(diagUnit) then
-    local lp = tonumber(lpd.painted) or 0
-    if lp > paintedDiag then
-      paintedDiag = lp
-    end
-  end
-  local lpPaint = tonumber(lpd.painted) or 0
-  if lpPaint > paintedDiag then
-    local lpu = tostring(lpd.unit or "")
-    local du = tostring(diagUnit or "")
-    if lpu == "" or du == "" or lpu == du or OverlayUnitKey(diagUnit, plate) == lpu then
-      paintedDiag = lpPaint
-      fb = math.max(fb, lpPaint)
-    end
-  end
-  local tgtSrcLive = lpd.tgtSrc
-  if targetYes then
-    local tu = plateUnit or NameplateUnitFor("target")
-    local diagPlate = plate
-    if not diagPlate and tu then
-      diagPlate = PlateFor(tu)
-    end
-    if not diagPlate and HasTarget() then
-      diagPlate = PlateFor("target")
-    end
-    if diagPlate and ShouldUseTargetAuraSource(tu, diagPlate) then
-      tgtSrcLive = 1
-    elseif tu and HasTarget() and IsTargetPlate(tu, diagPlate) then
-      tgtSrcLive = 1
-    else
-      tgtSrcLive = 0
-    end
-  else
-    tgtSrcLive = 0
-  end
-  local card = string.format(
-    "PLATEBAND_CARD ver=%s reason=%s target=%s plate=%s plates=%s overlays=%s ac=%s fb=%s kids=%s tf=%s native=%s merge=%s harv=%s miss=%s painted=%s tgtSrc=%s friend=%s punit=%s acFail=%s enabled=%s safe=%s watch=%s seen=%s upd=%s blocked=%s pol=%s",
-    tostring(ns.Config.VERSION),
-    tostring(reason or "manual"),
-    targetYes and "yes" or "no",
-    (plateUnit or (plate and UnitTokenFromPlate(plate)) or "no"),
-    tostring(plateCount),
-    tostring(overlayN),
-    tostring(ac),
-    tostring(fb),
-    tostring(kids),
-    tostring(tf),
-    tostring(native),
-    mergeOn,
-    tostring(lpd.harv or "?"),
-    tostring(lpd.miss or "?"),
-    tostring(paintedDiag),
-    tostring(tgtSrcLive ~= nil and tgtSrcLive or "?"),
-    tostring(lpd.friendPlate or "?"),
-    tostring((plate and UnitTokenFromPlate(plate)) or plateUnit or lpd.unit or "?"),
-    acCreateFailed and "1" or "0",
-    tostring(Profile().enabled),
-    tostring(Profile().safeMode),
-    tostring(Profile().watchOn),
-    tostring(platesSeen),
-    tostring(overlayUpdates),
-    tostring(lastBlocked),
-    tostring(lpd.pol or "-")
-  )
-
-  local snap = {
-    at = time and time() or 0,
-    reason = tostring(reason or "manual"),
-    card = card,
-    target = targetYes and "yes" or "no",
-    plate = plateUnit or (plate and "yes" or "no"),
-    plates = plateCount,
-    overlays = overlayN,
-    ac = ac,
-    fb = fb,
-    kids = kids,
-    tf = tf,
-    native = native,
-    merge = mergeOn,
-    acFail = acCreateFailed and 1 or 0,
-    seen = platesSeen,
-    upd = overlayUpdates,
-    blocked = lastBlocked,
-  }
-
-  local db = ns.Config.EnsureDB()
-  db.lastDiagnose = snap
-  db.lastDiag = snap -- alias for older readers
-
-  if ns.SessionLog and ns.SessionLog.Append then
-    if opts.forceSession or opts.forceChat or not SilentTraceEnabled() or reason == "manual" or reason == "watch" then
-      pcall(ns.SessionLog.Append, card)
-    end
-  end
-
-  local sig = string.format("%s|%s|%s|%s|%s|%s",
-    snap.target, tostring(snap.plate), tostring(ac), tostring(tf), tostring(native), tostring(plateCount))
-
-  local chatOnChange = Profile().chatOnChange
-  if opts.forceChat then
-    -- watch ticker always prints via caller
-  elseif opts.silent or (SilentTraceEnabled() and reason ~= "manual" and reason ~= "watch") then
-    -- session paint trace only — no chat
-  elseif chatOnChange and sig ~= lastChatSig then
-    lastChatSig = sig
-    -- Only announce meaningful transitions (have plates or target), skip idle spam.
-    if targetYes or plateCount > 0 or ac > 0 or native > 0 then
-      if ns.Print then
-        ns.Print(card)
-      else
-        print("|cff7ec8e3" .. card .. "|r")
-      end
-    end
-  else
-    lastChatSig = lastChatSig or sig
-  end
-
-  return card, snap
-end
--- PlatesTraceDeps was built earlier with SnapshotDiagnose still nil: publish the real function now.
-Plateband.PlatesTraceDeps.SnapshotDiagnose = SnapshotDiagnose
-
 MaybeAutoDiagnose = function(reason, force)
   local p = Profile()
   if p.autoDiag == false and reason ~= "manual" and reason ~= "watch" then
     return
   end
-  if PlayerInCombat() and reason ~= "manual" and reason ~= "watch" then
+  if D.PlayerInCombat() and reason ~= "manual" and reason ~= "watch" then
     return
   end
   local now = GetTime and GetTime() or 0
-  if SilentTraceEnabled() then
+  if D.SilentTraceEnabled() then
     if reason == "manual" or reason == "watch" or reason == "start" or reason == "regen" or reason == "target" then
-      pcall(SnapshotDiagnose, reason or "auto", { silent = true, forceSession = true })
+      pcall(D.SnapshotDiagnose, reason or "auto", { silent = true, forceSession = true })
     end
     return
   end
@@ -6033,7 +5617,7 @@ MaybeAutoDiagnose = function(reason, force)
     return
   end
   lastDiagAt = now
-  pcall(SnapshotDiagnose, reason or "auto", {})
+  pcall(D.SnapshotDiagnose, reason or "auto", {})
 end
 
 OnEvent = function(_, event, arg1, arg2, arg3, arg4)
@@ -6239,6 +5823,7 @@ OnEvent = function(_, event, arg1, arg2, arg3, arg4)
     -- Only record Plateband blocks — BetterBackpack spam was drowning cards.
     if type(arg1) == "string" and arg1:find("Plateband", 1, true) then
       lastBlocked = arg1
+      PB.blockedN = (PB.blockedN or 0) + 1 -- /pb selftest: "ADDON_ACTION_BLOCKED count is 0"
       MaybeAutoDiagnose("blocked", true)
     end
   end
@@ -6341,7 +5926,7 @@ function Mod.Stop()
   local live = EnumerateLivePlates()
   for i = 1, #live do
     if live[i].plate then
-      MuteNativeBuffList(live[i].plate, true)
+      D.MuteNativeBuffList(live[i].plate, true)
     end
   end
 end
@@ -6378,242 +5963,8 @@ function Mod.AuraContainerStatus()
   return fn()
 end
 
---- /pb tree — which frames of the TARGET plate draw aura icons: one short line per native AurasFrame child
---- (shown, alpha, names of the shown aura buttons inside) + our own row. The summary comes LAST.
-function Mod.DumpTree()
-  local P = ns.Print or print
-  local plate = PlateFor("target")
-  if not plate then
-    P("tree: no target nameplate")
-    return
-  end
-  local unit = UnitTokenFromPlate(plate) or "?"
-  local function short(f)
-    local n
-    pcall(function()
-      n = (f.GetDebugName and f:GetDebugName()) or (f.GetName and f:GetName())
-    end)
-    n = tostring(n or "?")
-    return (n:gsub("^NamePlate%d+%.UnitFrame%.", ""):gsub("^AurasFrame%.", "A."):sub(1, 28))
-  end
-  -- Names of the shown aura buttons below f (depth <= 3).
-  local function auraNames(f, depth, out)
-    if depth > 3 or #out >= 6 then
-      return
-    end
-    local ok, kids = pcall(function()
-      return { f:GetChildren() }
-    end)
-    if not ok or type(kids) ~= "table" then
-      return
-    end
-    for i = 1, math.min(#kids, 16) do
-      local k = kids[i]
-      local shown = false
-      pcall(function()
-        shown = k:IsShown()
-      end)
-      if shown and not k._pbRow then
-        local nm
-        pcall(function()
-          if k.GetAuraInstance then
-            local _, d = k:GetAuraInstance()
-            nm = d and tostring(d.name)
-          end
-        end)
-        if nm then
-          out[#out + 1] = nm
-        else
-          auraNames(k, depth + 1, out)
-        end
-      end
-    end
-  end
-  local uf = plate.UnitFrame
-  local af = uf and uf.AurasFrame
-  P(string.format("tree: v%s unit=%s friendPlate=%s", tostring(ns.Config and ns.Config.VERSION), tostring(unit), tostring(IsPlayerOrFriendPlate(unit, plate))))
-  if af then
-    local ok, kids = pcall(function()
-      return { af:GetChildren() }
-    end)
-    if ok and type(kids) == "table" then
-      for i = 1, math.min(#kids, 10) do
-        local k = kids[i]
-        local shown, alpha = false, 0
-        pcall(function()
-          shown = k:IsShown()
-          alpha = k:GetAlpha()
-        end)
-        local names = {}
-        if shown and not k._pbRow then
-          auraNames(k, 1, names)
-        end
-        if shown and (#names > 0 or not k._pbRow) then
-          P(string.format("  %s a=%.1f%s [%s]", short(k), alpha, k._pbRow and " OURS" or "", table.concat(names, ",")))
-        end
-      end
-    end
-  else
-    P("  no AurasFrame")
-  end
-  -- Every aura of the plate's unit and what the rules do with it: name, duration, flags and kept/dropped.
-  do
-    local D = ns.PlatesPaintDeps
-    local friend = IsPlayerOrFriendPlate(unit, plate) or PlateUsesFriendlyHarmfulFilter(plate)
-    local seen = { HARMFUL = 0, HELPFUL = 0 }
-    -- Friendly units return no auras through "target"/"nameplateN" on this client; the party/raid token works.
-    local partyTok = ResolvePartyTokenForPlate and ResolvePartyTokenForPlate(plate)
-    local tokens = {}
-    if type(partyTok) == "string" then
-      tokens[#tokens + 1] = partyTok
-    end
-    tokens[#tokens + 1] = unit
-    tokens[#tokens + 1] = "target"
-    for _, tok in ipairs(tokens) do
-      if seen.HARMFUL + seen.HELPFUL > 0 then
-        break
-      end
-      for _, filter in ipairs({ "HARMFUL", "HELPFUL" }) do
-        for i = 1, 8 do
-          local ok, data = pcall(C_UnitAuras.GetAuraDataByIndex, tok, i, filter)
-          if not ok or type(data) ~= "table" then
-            break
-          end
-          seen[filter] = seen[filter] + 1
-          local line
-          pcall(function()
-            local row = { auraInstanceID = data.auraInstanceID, spellId = data.spellId, icon = data.icon }
-            local helpful = D and D.GapRowIsHelpful and D.GapRowIsHelpful(row, data, tok)
-            local list = { row }
-            local dropped = D and D.ApplyGapPolicy and D.ApplyGapPolicy(list, tok, friend and true or false, true) or 0
-            line = string.format("  %s %s dur=%s h/H=%s/%s type=%s -> %s",
-              filter:sub(1, 4), tostring(data.name), tostring(data.duration), tostring(data.isHelpful),
-              tostring(data.isHarmful), tostring(helpful), dropped == 0 and "KEPT" or "dropped")
-          end)
-          P(line or ("  " .. filter .. " " .. i .. " (unreadable)"))
-        end
-      end
-      P(string.format("  auras read on %s: HARM=%d HELP=%d (friend rules=%s)", tok, seen.HARMFUL, seen.HELPFUL, tostring(friend and true or false)))
-    end
-    local oc = ns.PlatesPaintDeps and ns.PlatesPaintDeps.lastOwnCast
-    P("  last own cast: " .. tostring(oc or "none (cast Power Word: Shield in combat)"))
-    P("  last blocked: " .. tostring(lastBlocked))
-    do
-      local key = OverlayUnitKey(NameplateUnitFor("target"), plate)
-      local fb = key and fallbacks[key]
-      local np = 0
-      pcall(function()
-        np = fb and fb:GetNumPoints() or 0
-      end)
-      P(string.format("  our row: key=%s exists=%s anchored=%s points=%d painted=%s shown=%s shift=%s",
-        tostring(key), tostring(fb ~= nil), tostring(fb and fb._pbAnchored), np, tostring(fb and fb._painted),
-        tostring(fb and fb:IsShown()), tostring(fb and fb._pbShift)))
-    end
-    -- Event-path probes recorded during combat (UNIT_AURA), and a timer-path probe printed next frame.
-    PB.probeWanted = true -- start recording the in-combat UNIT_AURA probe for the next /pb tree run
-    for u, text in pairs(PB.probeEvent or {}) do
-      P("  " .. text)
-    end
-    if C_Timer and C_Timer.After then
-      C_Timer.After(0, function()
-        for _, tk in ipairs(tokens) do
-          local okT, resT = pcall(C_UnitAuras.GetAuraDataByIndex, tk, 1, "HELPFUL")
-          P(string.format("  timer-path %s %s: %s", InCombatLockdown and InCombatLockdown() and "COMBAT" or "ooc", tk,
-            okT and (resT and "OK data" or "OK nil") or ("ERR " .. tostring(resT):sub(1, 60))))
-        end
-      end)
-    end
-    -- Which read API works for this unit? Show the ERROR text (friendly units may be restricted).
-    local combat = InCombatLockdown and InCombatLockdown() and "COMBAT" or "ooc"
-    P("  state: " .. combat)
-    for _, tok in ipairs(tokens) do
-      local parts = {}
-      for _, filter in ipairs({ "HARMFUL", "HELPFUL" }) do
-        local function probe(label, fn)
-          local ok, res = pcall(fn)
-          if ok then
-            return label .. "=" .. tostring(res)
-          end
-          return label .. "=ERR(" .. tostring(res):sub(1, 70) .. ")"
-        end
-        parts[#parts + 1] = filter:sub(1, 4) .. " "
-          .. probe("byIndex", function()
-            local d = C_UnitAuras.GetAuraDataByIndex(tok, 1, filter)
-            return d and "data" or "nil"
-          end)
-          .. " "
-          .. probe("slots", function()
-            return select("#", C_UnitAuras.GetAuraSlots(tok, filter)) - 1
-          end)
-      end
-      P("  API " .. tok .. ": " .. table.concat(parts, " | "))
-    end
-  end
-  -- Our icons on this plate: what each one holds (explains a missing countdown).
-  do
-    local fbx = fallbacks[unit] or fallbacks["target"]
-    P(string.format("  icons: row=%s slots=%s", fbx and "yes" or "NO", fbx and type(fbx.icons) == "table" and tostring(#fbx.icons) or "nil"))
-    if fbx and type(fbx.icons) == "table" then
-      for i = 1, #fbx.icons do
-        local b = fbx.icons[i]
-        local shown = false
-        pcall(function()
-          shown = b:IsShown()
-        end)
-        if shown then
-          local r = b._pbRow or {}
-          local function num(v)
-            if v == nil then
-              return "nil"
-            end
-            if IsSecret(v) then
-              return "SECRET"
-            end
-            return tostring(v)
-          end
-          local cdShown = false
-          pcall(function()
-            cdShown = b.cooldown and b.cooldown:IsShown() or false
-          end)
-          local left = "?"
-          if type(r.expirationTime) == "number" and not IsSecret(r.expirationTime) then
-            left = string.format("%.1f", r.expirationTime - (GetTime and GetTime() or 0))
-          end
-          P(string.format("  icon%d spell=%s dur=%s exp=%s left=%s synthetic=%s cooldownShown=%s helpful=%s",
-            i, num(r.spellId), num(r.duration), num(r.expirationTime), left, tostring(r._pbSynthetic),
-            tostring(cdShown), tostring(r.isHelpful)))
-        end
-      end
-    end
-  end
-  -- Experimental AuraContainer row of this plate (0.7.0): exists / bound / shown / buttons.
-  do
-    local acTree = ns.PlatesPaintDeps and ns.PlatesPaintDeps.AcTreeLines
-    if acTree then
-      local okT, lines = pcall(acTree, plate)
-      if okT and type(lines) == "table" then
-        for i = 1, #lines do
-          P(lines[i])
-        end
-      elseif not okT then
-        P("  AC: tree error " .. tostring(lines):sub(1, 100))
-      end
-    end
-  end
-  local fb = fallbacks[unit] or fallbacks["target"]
-  local lpd = lastPaintDebug or {}
-  P(string.format("tree: OUR painted=%s miss=%s pol=%s friend=%s fb=%s",
-    tostring(lpd.painted), tostring(lpd.miss), tostring(lpd.pol or "-"), tostring(lpd.friendPlate),
-    fb and "yes" or "no"))
-end
-
 function Mod.IsAcFailed()
   return acCreateFailed
-end
-
-function Mod.Diagnose()
-  local card = SnapshotDiagnose("manual", {})
-  return card
 end
 
 function Mod.SetWatch(on)
@@ -6621,7 +5972,7 @@ function Mod.SetWatch(on)
   p.watchOn = on and true or false
   EnsureWatchTicker()
   if p.watchOn then
-    local card = SnapshotDiagnose("watch_on", { forceChat = true })
+    local card = D.SnapshotDiagnose("watch_on", { forceChat = true })
     return card
   end
   return nil

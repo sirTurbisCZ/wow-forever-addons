@@ -14,7 +14,8 @@ local frame
 local widgets = {} -- refreshers
 local PANEL_W, PANEL_H = 580, 460 -- settings mode
 local BIG_W, BIG_H = 1060, 680 -- browser mode (clamped to 92 % of UIParent)
-local NAV_W, NAV_B, PAD, TOP = 132, 96, 10, 36
+local NAV_W, NAV_B, PAD, TOP = 132, 108, 10, 36
+local NAV_TEXT_L, NAV_TEXT_R = 10, 6 -- nav label: left inset, right margin inside the button
 local WIDTH = PANEL_W - NAV_W - PAD * 3 - 26
 local notes = {} -- { fs, sec, pad }: note widths follow the content width of their section's mode
 local secMode = {} -- section frame -> mode
@@ -289,6 +290,7 @@ local function Relayout(m, force)
   end
   for i = 1, #navBtns do
     navBtns[i]:SetWidth(nw - 8)
+    navBtns[i].text:SetWidth(nw - 8 - NAV_TEXT_L - NAV_TEXT_R)
   end
   for i = 1, #SECTIONS do
     local def = SECTIONS[i]
@@ -422,7 +424,10 @@ local function NavButton(f, i, slot)
   bar:Hide()
   btn.bar = bar
   btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  btn.text:SetPoint("LEFT", 10, 0)
+  btn.text:SetPoint("LEFT", NAV_TEXT_L, 0)
+  btn.text:SetJustifyH("LEFT")
+  btn.text:SetWordWrap(false) -- a label wider than its column is cut with an ellipsis (full text in the tooltip), never drawn over the content
+  btn.text:SetWidth((layoutMode == "browser" and NAV_B or NAV_W) - 8 - NAV_TEXT_L - NAV_TEXT_R)
   btn.text:SetText(T(SECTIONS[i].label))
   btn:SetScript("OnClick", Seekwell.Safe("window.nav", function()
     ShowSection(SECTIONS[i].id)
@@ -431,9 +436,19 @@ local function NavButton(f, i, slot)
     if current ~= SECTIONS[i].id then
       hl:Show()
     end
+    local label = T(SECTIONS[i].label)
+    local w = tonumber(btn.text:GetWidth()) or 0
+    if GameTooltip and w > 0 and (tonumber(btn.text:GetStringWidth()) or 0) > w then
+      GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+      GameTooltip:SetText(label)
+      GameTooltip:Show()
+    end
   end)
   btn:SetScript("OnLeave", function()
     hl:Hide()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
   end)
   navBtns[i] = btn
 end

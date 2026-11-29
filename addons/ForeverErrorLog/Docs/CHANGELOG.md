@@ -1,5 +1,12 @@
 # ForeverErrorLog changelog
 
+## Release 0.5.0 — privacy hint and combat-restriction note (#73, #76, #77, #84)
+
+- **Privacy hint (#73):** the hint line of the "Copy for GitHub issue" box and the generated issue text now say "Check for character, guild and realm names before posting publicly" (Czech in the window).
+- **Combat-restriction note (#76):** errors that mention secret values, taint (`tainted`, `ADDON_ACTION_BLOCKED` / `FORBIDDEN`) get one extra line in the window and in the issue text: "Blizzard combat restriction in <addon>; report it to that addon's author". Only a note; no addon is ever disabled. Localised (Czech included).
+- **Addon compartment and Options entry (#77):** ForeverErrorLog shows in the addon list of the minimap's addon button (click: the error window, tooltip on hover) and in Options > AddOns with one **Open settings** button (Czech: Otevřít nastavení) that toggles the same window. The category is registered at login only when the client has the Settings API (inside `pcall`); `Settings.OpenToCategory` is never called (it taints the Options panel). New file `Modules/Compartment.lua`, three `AddonCompartmentFunc*` lines in the `.toc`; the error capture path is untouched.
+- **`/felog selftest` (#84):** a diagnostic that sends a deliberate error through the real handler (a probe stands in for the previous handler, so no popup appears) and checks it is stored with addon ForeverErrorLog and that the previous handler still receives it, then removes it again; also checks that `ADDON_ACTION_BLOCKED` / `FORBIDDEN` are registered, `debugstack` returns a stack and the issue text of a huge error stays within 60000 characters. One PASS / FAIL / SKIP line each and a summary; the output stays English.
+
 ## Release 0.4.1 — player guides (#66)
 
 - New task-based player guides in English and Czech: `Docs/GUIDE.md` and `Docs/GUIDE.cs.md` (linked from `Docs/README.md`), and a getting-started page in the repository root. No behaviour change.

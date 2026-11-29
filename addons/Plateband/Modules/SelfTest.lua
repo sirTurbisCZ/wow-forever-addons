@@ -1,6 +1,6 @@
 --[[
   Plateband selftest — real wiring checks, results printed to chat (and sessionLog when dev telemetry is on).
-  /pb selftest
+  /pb selftest — wiring checks (silent unless FAIL) and live-client checks (always one PASS / FAIL / SKIP line each)
 ]]
 
 Plateband = Plateband or {}
@@ -85,6 +85,70 @@ function Mod.Run()
   check("version_match", meta == nil or tostring(meta) == tostring(ver),
     string.format("toc=%s config=%s", tostring(meta), tostring(ver)))
 
-  Log(string.format("SELFTEST end ver=%s pass=%d fail=%d", tostring(ver), nPass, nFail))
-  return nPass, nFail
+  -- Facts only the live client can answer (#84). Each prints PASS, FAIL or SKIP (SKIP: the precondition is missing).
+  local nSkip = 0
+  local function live(name, status, detail)
+    detail = tostring(detail or "")
+    Log(string.format("SELFTEST live=%s %s %s", name, status, detail))
+    if status == "PASS" then
+      nPass = nPass + 1
+    elseif status == "FAIL" then
+      nFail = nFail + 1
+    else
+      nSkip = nSkip + 1
+    end
+    if ns.Print then
+      ns.Print(string.format("selftest %s %s: %s", status, name, detail))
+    end
+  end
+
+  live("target_auracontainer", Mod.CheckTargetContainer())
+  local okSec, sec = false, nil
+  if C_Secrets and type(C_Secrets.ShouldAurasBeSecret) == "function" then
+    okSec, sec = pcall(C_Secrets.ShouldAurasBeSecret)
+  end
+  live("secrets_api", okSec and type(sec) == "boolean" and "PASS" or "FAIL",
+    okSec and ("C_Secrets.ShouldAurasBeSecret() = " .. tostring(sec)) or "C_Secrets.ShouldAurasBeSecret missing or failing")
+  local tipOk = GameTooltip ~= nil and type(GameTooltip.SetUnitAuraByAuraInstanceID) == "function"
+  live("aura_tooltip_api", tipOk and "PASS" or "FAIL",
+    tipOk and "GameTooltip:SetUnitAuraByAuraInstanceID exists" or "GameTooltip:SetUnitAuraByAuraInstanceID missing (hover tooltips cannot use it)")
+  local pb = ns.PlatesTraceDeps and ns.PlatesTraceDeps.PB
+  if type(pb) ~= "table" then
+    live("blocked_actions", "SKIP", "plates module not loaded")
+  else
+    local n = tonumber(pb.blockedN) or 0
+    live("blocked_actions", n == 0 and "PASS" or "FAIL",
+      n == 0 and "ADDON_ACTION_BLOCKED count 0 this session" or string.format("ADDON_ACTION_BLOCKED count %d this session (see /pb diagnose blocked=)", n))
+  end
+
+  Log(string.format("SELFTEST end ver=%s pass=%d fail=%d skip=%d", tostring(ver), nPass, nFail, nSkip))
+  return nPass, nFail, nSkip
+end
+
+--- Does the target's nameplate hold one of our AuraContainers? Returns status, detail.
+function Mod.CheckTargetContainer()
+  local D = ns.PlatesPaintDeps
+  if not (D and D.AC and D.Profile and D.PlateFor) then
+    return "SKIP", "plates module not loaded"
+  end
+  local okP, p = pcall(D.Profile)
+  if not okP or type(p) ~= "table" or p.useAuraContainer ~= true then
+    return "SKIP", "AuraContainer row is switched off (/pb ac on)"
+  end
+  if D.AC.api == false then
+    return "FAIL", "this client has no AuraContainer: " .. tostring(D.AC.apiWhy)
+  end
+  local okF, plate = pcall(D.PlateFor, "target")
+  if not okF or not plate then
+    return "SKIP", "no target nameplate (target a unit with a visible plate)"
+  end
+  local host = D.AC.hosts and D.AC.hosts[plate]
+  if host and host._pbBuilt and type(host._pbC) == "table" and (host._pbC.friend or host._pbC.enemy) then
+    return "PASS", string.format("target plate has an AuraContainer (side=%s)", tostring(host._pbSide))
+  end
+  if InCombatLockdown and InCombatLockdown() then
+    return "SKIP", "in combat: containers are built out of combat"
+  end
+  return "FAIL", string.format("target plate has no AuraContainer (host=%s built=%s, why=%s)", tostring(host ~= nil),
+    tostring(host and host._pbBuilt), tostring(host and host._pbWhy or D.AC.buildFailed or "-"))
 end

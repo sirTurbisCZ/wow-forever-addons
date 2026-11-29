@@ -5,7 +5,10 @@
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
-## Version: 0.7.1
+## AddonCompartmentFunc: Seekwell_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: Seekwell_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: Seekwell_OnCompartmentLeave
+## Version: 0.8.0
 ## SavedVariables: SeekwellDB
 ## SavedVariablesPerCharacter: SeekwellCharDB
 ## OptionalDeps: ForeverErrorLog, TnnysMobLoot, ForeverDungeonJournal, ForeverDBData
@@ -17,6 +20,7 @@ Locale/enUS.lua
 Locale/csCZ.lua
 Locale/csCZ_ui.lua
 Locale/csCZ_browser.lua
+Locale/csCZ_extra.lua
 Config.lua
 Util/Ext.lua
 Util/Secret.lua
@@ -51,6 +55,9 @@ UI/ZoneView.lua
 UI/MapPreview.lua
 UI/ItemView.lua
 UI/Browser.lua
+UI/QuestNeeds.lua
+UI/DungeonReminder.lua
+UI/Compartment.lua
 Modules/Minimap.lua
 Core.lua
 Util/SelfTest.lua

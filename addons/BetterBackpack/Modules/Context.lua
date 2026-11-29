@@ -3,7 +3,7 @@
   Never UseContainerItem from insecure OnClick.
   Bank: keep SecureActionButton type2=item (Blizzard UseContainerItem deposits).
   Merchant/mail/auction: clear type2 + Pickup + Sell / ClickSendMail / ClickAuctionSellItemButton (OOC only).
-  Mail detect = MailFrame:IsVisible(). Auction = AuctionFrame (create-auction slot).
+  Mail detect = MailFrame:IsVisible(). Auction = classic AuctionFrame, only when ClickAuctionSellItemButton exists (#71).
 ]]
 
 BetterBackpack = BetterBackpack or {}
@@ -72,19 +72,19 @@ local function BankIsOpen()
   return false
 end
 
+--- Selling at the auction house is not supported (#71): Forever only has C_AuctionHouse (Blizzard_AuctionHouseUI) and
+--- the classic ClickAuctionSellItemButton is nil. The "auction" context therefore exists only when that classic call
+--- and the classic window are really there; otherwise the right-click keeps its normal secure use and nothing is
+--- picked up or put on the cursor.
+function Context.AuctionSupported()
+  return type(ClickAuctionSellItemButton) == "function"
+end
+
 local function AuctionIsOpen()
-  -- Classic / Forever: AuctionFrame (Blizzard_AuctionUI). Prefer Auctions tab when present.
-  if FrameShown(AuctionFrame) then
-    if AuctionFrameAuctions and FrameShown(AuctionFrameAuctions) then
-      return true
-    end
-    -- Frame open but other tab — still allow (ClickAuctionSellItemButton switches/uses sell slot).
-    return true
+  if not Context.AuctionSupported() then
+    return false
   end
-  if FrameShown(AuctionHouseFrame) then
-    return true
-  end
-  return false
+  return FrameShown(AuctionFrame) and true or false
 end
 
 function Context.SpecialRmbContext()

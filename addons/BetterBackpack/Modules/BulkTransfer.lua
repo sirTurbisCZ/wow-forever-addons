@@ -355,6 +355,10 @@ local function TransferMail(bag, slot)
 end
 
 local function TransferAuction(bag, slot)
+  -- #71: without the classic call (Forever has only C_AuctionHouse) there is nothing to do: never pick the item up.
+  if type(ClickAuctionSellItemButton) ~= "function" then
+    return false
+  end
   local b, s = ContainerAPI(bag, slot)
   if SlotLocked(b, s) then
     return false
@@ -362,9 +366,7 @@ local function TransferAuction(bag, slot)
   if not PickupSlot(b, s) or not CursorHasSomething() then
     return false
   end
-  if ClickAuctionSellItemButton then
-    pcall(ClickAuctionSellItemButton)
-  end
+  pcall(ClickAuctionSellItemButton)
   if ClearCursor then
     pcall(ClearCursor)
   end

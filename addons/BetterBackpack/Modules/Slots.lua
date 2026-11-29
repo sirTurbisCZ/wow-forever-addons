@@ -588,6 +588,9 @@ local function EnsureCooldown(btn)
   return btn.cooldown
 end
 
+--- Counters for /bb combat (cooldown swipes drawn from secret values, and refusals).
+Slots.Stats = { cdSecretSet = 0, cdSecretFail = 0 }
+
 function Slots.SyncCooldown(btn, bag, slot)
   local cd = EnsureCooldown(btn)
   if not cd then
@@ -606,7 +609,19 @@ function Slots.SyncCooldown(btn, bag, slot)
     end
   end
   if IsSecret(start) or IsSecret(duration) or IsSecret(enable) then
-    return
+    -- In combat the client may hand out secret values (#70). Cooldown:SetCooldown accepts them, so draw the swipe with
+    -- them as they are; when the call is refused leave the swipe as it was (never clear it, never compare a secret).
+    if IsSecret(start) or IsSecret(duration) then
+      local okSet = pcall(cd.SetCooldown, cd, start, duration)
+      local st = Slots.Stats
+      if okSet then
+        st.cdSecretSet = st.cdSecretSet + 1
+      else
+        st.cdSecretFail = st.cdSecretFail + 1
+      end
+      return
+    end
+    enable = 1 -- only the enable flag is unreadable: the readable start and duration decide
   end
   if type(start) == "number" and type(duration) == "number" and duration > 0 and enable ~= 0 then
     cd:SetCooldown(start, duration)
@@ -2058,6 +2073,38 @@ function Slots.Diag()
     end
   end
   return d
+end
+
+--- Counters for the combat timeline (#70): placed buttons, how many of them are shown and mouse-enabled, how many
+--- buttons are registered with the secure driver. No allocation; one pass over the buttons.
+function Slots.CombatCounts()
+  local placed, shown, mouse = 0, 0, 0
+  for _, btn in pairs(buttons) do
+    if btn and btn._bbPlaced then
+      placed = placed + 1
+      if btn.IsShown and btn:IsShown() then
+        shown = shown + 1
+      end
+      if btn.IsMouseEnabled and btn:IsMouseEnabled() then
+        mouse = mouse + 1
+      end
+    end
+  end
+  return placed, shown, mouse
+end
+
+--- What the secure state driver last reported: its "state-bbcombat" attribute ("1" in combat, "0" out of it), "-" when
+--- no driver exists (created in combat / unsupported client).
+function Slots.DriverState()
+  local h = Slots.MH.frame
+  if not h then
+    return "-"
+  end
+  local ok, v = pcall(h.GetAttribute, h, "state-bbcombat")
+  if ok and v ~= nil then
+    return tostring(v)
+  end
+  return "?"
 end
 
 --- True when every placed button already matches the wanted state (cheap check for the regular refresh).
