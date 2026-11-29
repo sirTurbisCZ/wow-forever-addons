@@ -1,4 +1,9 @@
--- BetterBackpack.OpenClose - B + /bb (stable base).
+-- BetterBackpack.OpenClose - B + /bb.
+-- #95: NO Blizzard global is written here. A replaced global (OpenAllBags, CloseBackpack ...) taints every Blizzard
+-- function that reads it: BankFrame OnShow read OpenAllBags and the later PurchaseBankTab() was blocked.
+-- B: an override binding clicks our own button (Blizzard never runs). Everything else (bag bar backpack button, vendor /
+-- bank / mail auto open) is seen through hooksecurefunc post-hooks. The native combined bag is reparented once under
+-- an unnamed hidden frame (Baganator pattern); the single-bag frames ContainerFrame1..13 are never touched.
 
 BetterBackpack = BetterBackpack or {}
 BetterBackpack.Modules = BetterBackpack.Modules or {}
@@ -9,29 +14,31 @@ BetterBackpack.Modules.OpenClose = OpenClose
 local Config = BetterBackpack.Config
 local Layout = BetterBackpack.Modules.Layout
 
-local hooksInstalled = false
 local inBagKey = false
 local inOpenIntent = false
--- 0.5.40: no frame/Open/Close/bag-bar hooks — ToggleAllBags replace only.
-local SOFT_BAG_HOOKS = true
 local suppressUntil = 0
 local bagsOpen = false
 local toggleLockUntil = 0
-local pulseToken = 0
 local openBusy = false
 local closeBusy = false
-local ignoringBagShow = false
-local nativeSession = false
-local nativeFocusBag = nil
-local backpackBarArmUntil = 0
 local TOGGLE_LOCK = 0.28
 local BAG_KEY_DEBOUNCE = 0.14
 local lastBagKeyHandledAt = 0
-local guardElapsed = 0
+local lastIntentFrameTime = -1 -- GetTime() of the last open / close we made for a B key or an OpenAllBags (same-frame dedupe)
+local shutdown = false -- ShutdownToBlizzard ran: hooks and bindings stay inert until the next Ensure / InstallHooks
+local hooked = {} -- Blizzard function name -> true once hooksecurefunc was called (hooks cannot be removed: never stack)
+local hiddenParent -- unnamed hidden frame the native combined bag lives under while we own the bag
+local nativePending = false -- native hide / restore wanted but deferred (combat)
+local nativeMode = "native" -- "native" (Blizzard's) | "hidden" (under hiddenParent) | "alpha" (SetParent refused / combat)
+local bindingsPending = false
+local keyButton -- insecure Button 'BetterBackpackBagKeyButton' the override bindings click
+local boundKeys = 0
 
--- Forward decl (assigned later in file).
-local InvokeNativeKeyRing
-local ApplyBagKeyReplace -- forward declaration: ScheduleBagKeyHookRetries uses it before its definition
+-- Blizzard globals a replacement of ours would taint; /bb bagkey and /bb selftest report issecurevariable() of each.
+OpenClose.BAG_GLOBALS = {
+  "OpenAllBags", "CloseBackpack", "ToggleBackpack", "ToggleAllBags", "ToggleBag", "OpenBag", "OpenBackpack",
+  "ToggleKeyRing", "CloseSpecialWindows",
+}
 
 local function InCombat()
   return InCombatLockdown and InCombatLockdown() and true or false
@@ -47,107 +54,12 @@ end
 
 local function EnabledReplace()
   local p = Profile()
-  return p.enabled and not p.safeMode and p.replaceBlizzard
+  return not shutdown and p.enabled and not p.safeMode and p.replaceBlizzard
 end
 
 local function OverlayAllowed()
   local p = Profile()
   return p.enabled and not p.safeMode
-end
-
--- Bag-bar clicks on single bags are always native (the opt-out mode was removed in 1.2.25).
-local function BagBarNativeEnabled()
-  return true
-end
-
-function OpenClose.IsNativeSession()
-  return nativeSession
-end
-
-local function EndNativeSession()
-  nativeSession = false
-  nativeFocusBag = nil
-end
-
-
-local function RestoreFrameInteractive(f)
-  if not f then
-    return
-  end
-  pcall(function()
-    f:SetAlpha(1)
-    f:EnableMouse(true)
-  end)
-end
-
-local function NormalizeBagID(bagID)
-  local Slots = BetterBackpack.Modules.Slots
-  if Slots and type(Slots.SafeNum) == "function" then
-    local plain = Slots.SafeNum(bagID, nil)
-    if plain ~= nil then
-      return plain
-    end
-  end
-  if type(bagID) == "number" then
-    if Slots and type(Slots.SafeNum) == "function" and Slots.SafeNum(bagID, nil) == nil then
-      return bagID
-    end
-    return bagID
-  end
-  if type(bagID) == "string" then
-    local n = tonumber(bagID)
-    if n then
-      return n
-    end
-  end
-  return nil
-end
-
-local function BBKeyringBagIndex()
-  local Slots = BetterBackpack.Modules.Slots
-  if Slots and type(Slots.KeyringBagIndex) == "function" then
-    local raw = Slots.KeyringBagIndex()
-    if type(NormalizeBagID) == "function" then
-      local k = NormalizeBagID(raw)
-      if k ~= nil then
-        return k
-      end
-    elseif raw ~= nil then
-      return raw
-    end
-  end
-  if KEYRING_CONTAINER ~= nil then
-    if type(NormalizeBagID) == "function" then
-      return NormalizeBagID(KEYRING_CONTAINER)
-    end
-    return KEYRING_CONTAINER
-  end
-  return -2
-end
-
-local function KeyRingFrameNames()
-  local names = {
-    "KeyRingFrame",
-    "ContainerFrameKeyRing",
-    "ContainerFrame-2",
-  }
-  local key = BBKeyringBagIndex()
-  if KEYRING_CONTAINER ~= nil then
-    names[#names + 1] = "ContainerFrame-" .. tostring(KEYRING_CONTAINER)
-  end
-  if key ~= nil then
-    names[#names + 1] = "ContainerFrame-" .. tostring(key)
-  end
-  if Enum and Enum.BagIndex and Enum.BagIndex.Keyring ~= nil then
-    names[#names + 1] = "ContainerFrame-" .. tostring(Enum.BagIndex.Keyring)
-  end
-  return names
-end
-
-local function SetFocusBag(bagID)
-  if Layout and Layout.SetBagFocus then
-    pcall(Layout.SetBagFocus, bagID)
-  end
 end
 
 local function ClearFocusBag()
@@ -156,212 +68,11 @@ local function ClearFocusBag()
   end
 end
 
-local function FocusBagsMatch(a, b)
-  if a == nil or b == nil then
-    return false
-  end
-  local Slots = BetterBackpack.Modules.Slots
-  if
-    Slots
-    and type(Slots.IsReagentBag) == "function"
-    and Slots.IsReagentBag(a)
-    and Slots.IsReagentBag(b)
-  then
-    return true
-  end
-  return a == b
-end
-
 local function ClearCategoryFilter()
   local Filter = BetterBackpack.Modules.Filter
   if Filter and Filter.SetCategory then
     pcall(Filter.SetCategory, "all")
   end
-end
-
-local function RestoreNativeBagFrames()
-  if BagBarNativeEnabled() then
-    return
-  end
-  for i = 1, 13 do
-    local cf = _G["ContainerFrame" .. i]
-    if cf and not InCombat() and cf.IsShown and cf:IsShown() then
-      pcall(function()
-        local left = cf:GetLeft()
-        if left ~= nil and left < -500 then
-          cf:ClearAllPoints()
-          cf:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        end
-      end)
-    end
-    RestoreFrameInteractive(cf)
-  end
-  -- B/CloseOurs: static keyring frames only (no KeyRingFrameNames — live FELog nil @ ~154).
-  for _, name in ipairs({
-    "KeyRingFrame",
-    "ContainerFrameKeyRing",
-    "ContainerFrame-2",
-    "ContainerFrame-" .. tostring(KEYRING_CONTAINER or -2),
-  }) do
-    RestoreFrameInteractive(_G[name])
-  end
-  -- Never restore CombinedBags here — was undoing blackout during B/open.
-end
-
-local function FrameOnScreen(f)
-  if not f or not f:IsShown() then
-    return false
-  end
-  local a = 1
-  pcall(function()
-    a = f:GetAlpha() or 1
-  end)
-  if a < 0.05 then
-    return false
-  end
-  local left
-  pcall(function()
-    left = f:GetLeft()
-  end)
-  if left ~= nil and left < -500 then
-    return false
-  end
-  return true
-end
-
-local function NativeContainersVisible()
-  for i = 1, 13 do
-    if FrameOnScreen(_G["ContainerFrame" .. i]) then
-      return true
-    end
-  end
-  for _, name in ipairs({
-    "KeyRingFrame",
-    "ContainerFrame-2",
-    "ContainerFrameKeyRing",
-    "ContainerFrame-" .. tostring(KEYRING_CONTAINER or -2),
-  }) do
-    if FrameOnScreen(_G[name]) then
-      return true
-    end
-  end
-  return false
-end
-
-local function KeyRingFrameIsShown()
-  for _, name in ipairs(KeyRingFrameNames()) do
-    local f = _G[name]
-    if f and f.IsShown and f:IsShown() then
-      return true, f
-    end
-  end
-  local key = BBKeyringBagIndex()
-  local Slots = BetterBackpack.Modules.Slots
-  for i = 1, 13 do
-    local f = _G["ContainerFrame" .. i]
-    if f and f.IsShown and f:IsShown() and f.GetID then
-      local id
-      pcall(function()
-        id = NormalizeBagID(f:GetID())
-      end)
-      if id ~= nil and (
-        (key ~= nil and FocusBagsMatch(id, key))
-        or (Slots and Slots.IsKeyringBag and Slots.IsKeyringBag(id))
-      ) then
-        return true, f
-      end
-    end
-  end
-  return false, nil
-end
-
-local function NativeKeyRingVisible()
-  for _, name in ipairs(KeyRingFrameNames()) do
-    if FrameOnScreen(_G[name]) then
-      return true
-    end
-  end
-  local key = BBKeyringBagIndex()
-  if key ~= nil then
-    for i = 1, 13 do
-      local f = _G["ContainerFrame" .. i]
-      if f and f:IsShown() and f.GetID then
-        local id
-        pcall(function()
-          id = NormalizeBagID(f:GetID())
-        end)
-        if id ~= nil and FocusBagsMatch(id, key) then
-          return FrameOnScreen(f)
-        end
-      end
-    end
-  end
-  return false
-end
-
-local function RestoreShownNativeBags()
-  for i = 1, 13 do
-    local f = _G["ContainerFrame" .. i]
-    if f and f:IsShown() then
-      RestoreFrameInteractive(f)
-    end
-  end
-  for _, name in ipairs(KeyRingFrameNames()) do
-    local f = _G[name]
-    if f and f:IsShown() then
-      RestoreFrameInteractive(f)
-    end
-  end
-end
-
-local function KeyRingNativeOpen()
-  if NativeKeyRingVisible() then
-    return true
-  end
-  if KeyRingFrameIsShown() then
-    return true
-  end
-  local key = BBKeyringBagIndex()
-  if nativeSession and nativeFocusBag ~= nil and key ~= nil and FocusBagsMatch(key, nativeFocusBag) then
-    return true
-  end
-  return false
-end
-
-local function CloseNativeBags()
-  ignoringBagShow = true
-  if type(CloseAllBags) == "function" then
-    pcall(CloseAllBags)
-  end
-  EndNativeSession()
-  ignoringBagShow = false
-end
-
-local function OrigToggle(name)
-  local fn = OpenClose["_orig_" .. name]
-  if type(fn) == "function" then
-    return fn
-  end
-  return nil
-end
-
-local function CallOrigToggle(name, ...)
-  local orig = OpenClose["_blizzard_" .. name] or OrigToggle(name)
-  if type(orig) ~= "function" then
-    return false
-  end
-  return pcall(orig, ...)
-end
-
-local function BlackoutCombinedOnly()
-  local f = ContainerFrameCombinedBags
-  if not f then
-    return
-  end
-  pcall(function()
-    f:SetAlpha(0)
-    f:EnableMouse(false)
-  end)
 end
 
 function OpenClose.SuppressReplace(seconds)
@@ -484,41 +195,6 @@ local function ResetOverlaySessionState()
     end
   end)
 end
-
-local function Blackout(f)
-  if not f then
-    return
-  end
-  pcall(function()
-    f:SetAlpha(0)
-    f:EnableMouse(false)
-  end)
-end
-
-local function BlackoutAll()
-  Blackout(ContainerFrameCombinedBags)
-  if BagBarNativeEnabled() then
-    return
-  end
-  for i = 1, 13 do
-    Blackout(_G["ContainerFrame" .. i])
-  end
-end
-
-local function Park(f)
-  if not f then
-    return
-  end
-  Blackout(f)
-  if InCombatLockdown and InCombatLockdown() then
-    return
-  end
-  pcall(function()
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -8000, 8000)
-  end)
-end
-
 local combatTraceOnce = {}
 
 local function CombatTraceOnce(tag, detail)
@@ -563,114 +239,89 @@ function OpenClose.ResetCombatTrace()
   combatTraceOnce = {}
 end
 
---- CombinedBags must not win over our overlay (B often opens it via ToggleBackpack).
-local function CloseNativeCombinedBags()
+-- Native combined bag: hide it by reparenting once (out of combat) under an unnamed hidden frame. Combat (a /reload in
+-- combat): alpha 0 until PLAYER_REGEN_ENABLED, then the reparent. If the client refuses SetParent (frame protected) it
+-- stays at alpha 0; mouse is left alone (EnableMouse on a protected frame is refused in combat too). Never calls a
+-- Blizzard bag function. ContainerFrame1..13 (single bags / bag bar) are not touched.
+local function SetNativeHidden(hide)
   local f = ContainerFrameCombinedBags
   if not f then
     return
   end
-  Blackout(f)
   if InCombat() then
-    return
-  end
-  if f.IsShown and f:IsShown() then
-    Park(f)
     pcall(function()
-      f:Hide()
+      f:SetAlpha(hide and 0 or 1)
     end)
-  end
-end
-
---- Hide Blizzard bag UI for our overlay. Bag-bar native: CombinedBags only — never touch ContainerFrame*.
-local function ParkBlizzardForOverlay()
-  local combined = ContainerFrameCombinedBags
-  if combined then
-    Blackout(combined)
-  end
-  if not InCombat() and combined and combined.IsShown and combined:IsShown() then
-    Park(combined)
-  end
-  if BagBarNativeEnabled() then
+    nativePending = true
+    nativeMode = hide and "alpha" or "native"
     return
   end
-  for i = 1, 13 do
-    local cf = _G["ContainerFrame" .. i]
-    if cf and cf:IsShown() then
-      Blackout(cf)
-    end
+  nativePending = false
+  if hide and not hiddenParent then
+    hiddenParent = CreateFrame("Frame")
+    hiddenParent:Hide()
   end
-  if InCombat() then
-    return
-  end
-  for i = 1, 13 do
-    local cf = _G["ContainerFrame" .. i]
-    if cf and cf:IsShown() then
-      Park(cf)
-    end
-  end
-end
-
-local function ParkAllShown()
-  ParkBlizzardForOverlay()
-end
-
-local function ForceCloseBlizzard()
-  ignoringBagShow = true
-  BlackoutAll()
-  if type(CloseAllBags) == "function" then
-    pcall(CloseAllBags)
-  end
-  BlackoutAll()
-  ignoringBagShow = false
-end
-
-
-local function PulsePark()
-  pulseToken = pulseToken + 1
-  local token = pulseToken
-  local delays = { 0, 0.05, 0.15, 0.3 }
-  for i = 1, #delays do
-    local d = delays[i]
-    local function tick()
-      if token ~= pulseToken or not SessionOpen() then
-        return
-      end
-      ParkAllShown()
-      if Layout and Layout.Raise then
-        pcall(Layout.Raise)
-      end
-    end
-    if d == 0 then
-      tick()
-    elseif C_Timer and C_Timer.After then
-      C_Timer.After(d, tick)
-    end
+  local want = hide and hiddenParent or UIParent
+  pcall(function()
+    f:SetParent(want)
+  end)
+  local parent
+  pcall(function()
+    parent = f:GetParent()
+  end)
+  local moved = parent == want
+  pcall(function()
+    f:SetAlpha((hide and not moved) and 0 or 1)
+  end)
+  if not hide then
+    nativeMode = "native"
+  else
+    nativeMode = moved and "hidden" or "alpha"
   end
 end
 
---- Combat open failed (no bag frame yet, for example after /reload in combat): OpenOurs has already blacked out the
---- Blizzard bag, so give it back instead of leaving the player with no bag at all.
+local function ApplyNative()
+  SetNativeHidden(EnabledReplace() and true or false)
+end
+
+--- Combat open failed (no bag frame yet, for example after /reload in combat): give the Blizzard bag back instead of
+--- leaving the player with no bag at all. Re-hidden after combat.
 local function FallbackToBlizzardBag()
-  ignoringBagShow = true
   OpenClose.SuppressReplace(2.0)
-  RestoreFrameInteractive(ContainerFrameCombinedBags)
-  if not BagBarNativeEnabled() then
-    for i = 1, 13 do
-      RestoreFrameInteractive(_G["ContainerFrame" .. i])
-    end
-  end
   local f = ContainerFrameCombinedBags
-  local shown = false
-  if f and f.IsShown then
-    local ok, v = pcall(f.IsShown, f)
-    shown = ok and v and true or false
+  if not f then
+    return
   end
-  if not shown then
-    CallOrigToggle("ToggleBackpack")
+  pcall(function()
+    f:SetParent(UIParent)
+    f:SetAlpha(1)
+  end)
+  local parent
+  pcall(function()
+    parent = f:GetParent()
+  end)
+  if parent ~= UIParent then
+    CombatTraceOnce("OpenOurs", "Blizzard bag could not be given back (SetParent refused in combat)")
+    return
   end
-  ignoringBagShow = false
+  nativePending = true
+  nativeMode = "native"
+  pcall(function()
+    if not f:IsShown() then
+      f:Show()
+    end
+  end)
 end
 OpenClose._FallbackToBlizzardBag = FallbackToBlizzardBag
+
+local function NativeVisible()
+  local f = ContainerFrameCombinedBags
+  if not f then
+    return false
+  end
+  local ok, v = pcall(f.IsVisible, f)
+  return ok and v and true or false
+end
 
 local function OpenOurs()
   if closeBusy then
@@ -702,8 +353,6 @@ local function OpenOurs()
   end
   openBusy = true
   OpenClose._openBusy = true
-  pcall(CloseNativeCombinedBags)
-  ParkBlizzardForOverlay()
 
   if InCombat() then
     BagCombatDiag("OpenOurs-combat")
@@ -725,14 +374,12 @@ local function OpenOurs()
     if shown or visible then
       bagsOpen = shown or visible
       toggleLockUntil = Now() + TOGGLE_LOCK
-      ParkBlizzardForOverlay()
       if Layout and Layout.Raise then
         pcall(Layout.Raise)
       end
       return true
     end
     bagsOpen = false
-    ParkBlizzardForOverlay()
     local global = _G.BetterBackpackFrame
     local built = global and tostring(global._bbBuilt) or "nil"
     local alpha = global and tostring(global:GetAlpha()) or "nil"
@@ -770,14 +417,6 @@ local function OpenOurs()
         Layout.Hide()
       end
     end)
-    -- Keep Blizzard parked/closed — Unblackout + shown CombinedBags re-entered
-    -- OnShow→OpenOurs and amplified the Toggle open/close thrash.
-    pcall(CloseNativeCombinedBags)
-    if not InCombat() then
-      ForceCloseBlizzard()
-    else
-      ParkBlizzardForOverlay()
-    end
     if BetterBackpack.RecordError and (not OpenClose._lastOpenFailAt or (Now() - OpenClose._lastOpenFailAt) > 5) then
       OpenClose._lastOpenFailAt = Now()
       BetterBackpack.RecordError("OpenOurs", ok and tostring(shown) or tostring(shown))
@@ -789,35 +428,10 @@ local function OpenOurs()
   OpenClose._openBusy = false
   bagsOpen = OursVisible()
   toggleLockUntil = bagsOpen and (Now() + TOGGLE_LOCK) or toggleLockUntil
-  pcall(CloseNativeCombinedBags)
-  if bagsOpen then
-    if not InCombat() then
-      PulsePark()
-    else
-      ParkBlizzardForOverlay()
-    end
-    if Layout and Layout.Raise then
-      pcall(Layout.Raise)
-    end
+  if bagsOpen and Layout and Layout.Raise then
+    pcall(Layout.Raise)
   end
   return bagsOpen == true
-end
-
-local function RestoreCombinedBagsUI()
-  local f = ContainerFrameCombinedBags
-  if not f then
-    return
-  end
-  RestoreFrameInteractive(f)
-  if InCombat() then
-    return
-  end
-  pcall(function()
-    if f.IsShown and f:IsShown() then
-      f:ClearAllPoints()
-      f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    end
-  end)
 end
 
 function OpenClose.CloseOurs(opts)
@@ -834,7 +448,6 @@ function OpenClose.CloseOurs(opts)
   bagsOpen = false
   openBusy = false
   OpenClose._openBusy = false
-  pulseToken = pulseToken + 1
   if InCombat() and Layout and Layout.CombatNote then
     Layout.CombatNote("close", "in combat")
   end
@@ -854,24 +467,6 @@ function OpenClose.CloseOurs(opts)
       end)
     end
     BetterBackpack._bbClosing = false
-
-    if not OursVisible() and not InCombat() then
-      if opts.closeBlizzard ~= false then
-        if BagBarNativeEnabled() then
-          RestoreCombinedBagsUI()
-        else
-          ForceCloseBlizzard()
-        end
-      else
-        RestoreCombinedBagsUI()
-      end
-    elseif InCombat() then
-      ParkBlizzardForOverlay()
-    end
-    -- bagBarNative: ParkBlizzardForOverlay never touches ContainerFrame* — skip restore (FELog CloseOurs nil).
-    if not BagBarNativeEnabled() then
-      pcall(RestoreNativeBagFrames)
-    end
     ResetOverlaySessionState()
     if not InCombat() and Layout and Layout.EnsureCombatShell then
       pcall(Layout.EnsureCombatShell)
@@ -941,32 +536,18 @@ function OpenClose.NotifyHidden()
   ResetOverlaySessionState()
 end
 
+
 function OpenClose.ShutdownToBlizzard()
   bagsOpen = false
-  pulseToken = pulseToken + 1
-  OpenClose.RestoreBlizzardToggles()
+  shutdown = true
   OpenClose.SuppressReplace(2.0)
   BetterBackpack._bbClosing = true
   if Layout and Layout.Hide then
     pcall(Layout.Hide)
   end
   BetterBackpack._bbClosing = false
-  pcall(function()
-    local f = ContainerFrameCombinedBags
-    if f then
-      f:SetAlpha(1)
-      f:EnableMouse(true)
-    end
-  end)
-  for i = 1, 13 do
-    local f = _G["ContainerFrame" .. i]
-    if f then
-      pcall(function()
-        f:SetAlpha(1)
-        f:EnableMouse(true)
-      end)
-    end
-  end
+  pcall(ApplyNative)
+  pcall(OpenClose.ApplyBindings)
 end
 
 function OpenClose.BagsOpen()
@@ -989,22 +570,20 @@ function OpenClose.OpenOurs()
   return OpenOurs()
 end
 
--- ToggleAllBags (B): BetterBackpack overlay XOR only — no native bag filtering.
+-- B (OPENALLBAGS / TOGGLEBACKPACK) and the ToggleBackpack / ToggleAllBags hooks: our overlay XOR only.
+-- Same-frame dedupe (Baganator pattern): post-hooks fire inner-first (ToggleAllBags -> OpenAllBags), so one shared
+-- lastIntentFrameTime: an open / close made in this GetTime() frame ignores any further intent in the same frame.
 local function onBagKey(src)
   src = src or "?"
   if inBagKey then
     BagKeyTrace("skip", src .. " inBagKey")
     return
   end
-  if src == "CloseBackpack" and not SessionOpen() then
-    BagKeyTrace("skip", "CloseBackpack already closed")
-    return
-  end
-  if src == "OpenBackpack" and SessionOpen() then
-    BagKeyTrace("skip", "OpenBackpack already open")
-    return
-  end
   local t = Now()
+  if t == lastIntentFrameTime then
+    BagKeyTrace("skip", src .. " same frame")
+    return
+  end
   if (t - lastBagKeyHandledAt) < BAG_KEY_DEBOUNCE then
     BagKeyTrace("skip", string.format("%s debounce %.0fms", src, (t - lastBagKeyHandledAt) * 1000))
     return
@@ -1030,26 +609,21 @@ local function onBagKey(src)
   local ok, err = pcall(function()
     if visible then
       BagKeyTrace("close", src)
-      OpenClose.CloseOurs({ closeBlizzard = true, suppress = 0.05 })
-      BagKeyTrace("after-close", string.format(
-        "visible=%s busy=%s/%s",
+      OpenClose.CloseOurs({ suppress = 0.05 })
+    else
+      BagKeyTrace("open", src)
+      local opened = OpenOurs()
+      BagKeyTrace("after-open", string.format(
+        "opened=%s visible=%s busy=%s/%s",
+        tostring(opened),
         tostring(SessionOpen()),
         tostring(openBusy),
         tostring(closeBusy)
       ))
-      return
     end
-    BagKeyTrace("open", src)
-    pcall(CloseNativeCombinedBags)
-    pcall(ParkBlizzardForOverlay)
-    local opened = OpenOurs()
-    BagKeyTrace("after-open", string.format(
-      "opened=%s visible=%s busy=%s/%s",
-      tostring(opened),
-      tostring(SessionOpen()),
-      tostring(openBusy),
-      tostring(closeBusy)
-    ))
+    if SessionOpen() ~= visible then
+      lastIntentFrameTime = t
+    end
   end)
   if not ok then
     ReleaseStaleBusy()
@@ -1061,290 +635,23 @@ local function onBagKey(src)
   inBagKey = false
 end
 
-
--- Replace Toggle* instead of hooksecurefunc (post-hooks fought XOR).
-local BLIZZARD_TOGGLES = { "ToggleBag", "ToggleBackpack", "ToggleKeyRing", "ToggleAllBags" }
-local BLIZZARD_OPENS = { "OpenAllBags", "OpenBag", "OpenBackpack", "CloseBackpack" }
-
-local function CaptureBlizzardToggles()
-  for i = 1, #BLIZZARD_TOGGLES do
-    local name = BLIZZARD_TOGGLES[i]
-    local key = "_blizzard_" .. name
-    if type(OpenClose[key]) ~= "function" then
-      local fn = _G[name]
-      if type(fn) == "function" then
-        OpenClose[key] = fn
-      end
-    end
-  end
-end
-
-local function CaptureBlizzardOpens()
-  for i = 1, #BLIZZARD_OPENS do
-    local name = BLIZZARD_OPENS[i]
-    local key = "_blizzard_" .. name
-    if type(OpenClose[key]) ~= "function" then
-      local fn = _G[name]
-      if type(fn) == "function" then
-        OpenClose[key] = fn
-      end
-    end
-  end
-end
-
-local function RestoreBlizzardToggle(globalName)
-  local orig = OpenClose["_blizzard_" .. globalName] or OpenClose["_orig_" .. globalName]
-  if type(orig) ~= "function" then
-    return
-  end
-  _G[globalName] = orig
-  OpenClose["_orig_" .. globalName] = nil
-  OpenClose["_replaced_" .. globalName] = nil
-  OpenClose["_bb_wrap_" .. globalName] = nil
-end
-
-local function RestoreBlizzardOpen(globalName)
-  local orig = OpenClose["_blizzard_" .. globalName] or OpenClose["_orig_" .. globalName]
-  if type(orig) ~= "function" then
-    return
-  end
-  _G[globalName] = orig
-  OpenClose["_orig_" .. globalName] = nil
-  OpenClose["_replaced_" .. globalName] = nil
-  OpenClose["_bb_wrap_" .. globalName] = nil
-end
-
-function OpenClose.RestoreBlizzardToggles()
-  CaptureBlizzardToggles()
-  for i = 1, #BLIZZARD_TOGGLES do
-    RestoreBlizzardToggle(BLIZZARD_TOGGLES[i])
-  end
-  CaptureBlizzardOpens()
-  for i = 1, #BLIZZARD_OPENS do
-    RestoreBlizzardOpen(BLIZZARD_OPENS[i])
-  end
-end
-
-OpenClose.RestoreAllBlizzardBagToggles = OpenClose.RestoreBlizzardToggles
-
-local function ReplaceToggle(globalName, handler)
-  local wrapKey = "_bb_wrap_" .. globalName
-  if OpenClose["_replaced_" .. globalName] and _G[globalName] == OpenClose[wrapKey] then
-    return true
-  end
-  local orig = OpenClose["_orig_" .. globalName]
-  if type(orig) ~= "function" then
-    orig = OpenClose["_blizzard_" .. globalName]
-  end
-  if type(orig) ~= "function" then
-    local fn = _G[globalName]
-    if type(fn) == "function" and fn ~= OpenClose[wrapKey] then
-      orig = fn
-      OpenClose["_blizzard_" .. globalName] = orig
-    end
-  end
-  if type(orig) ~= "function" then
-    return false
-  end
-  OpenClose["_replaced_" .. globalName] = true
-  OpenClose["_orig_" .. globalName] = orig
-  local wrapper = function(...)
-    if not EnabledReplace() then
-      return orig(...)
-    end
-    local ok, err = pcall(handler, ...)
-    if not ok then
-      if BetterBackpack and BetterBackpack.RecordError then
-        BetterBackpack.RecordError(globalName, err)
-      elseif DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff5050BetterBackpack|r " .. tostring(globalName) .. ": " .. tostring(err))
-      end
-    end
-  end
-  OpenClose[wrapKey] = wrapper
-  _G[globalName] = wrapper
-  return true
-end
-
-local hooksLogged = false
-local bagPathLogged = false
-
-local function LogHooksOnce(detail)
-  if hooksLogged then
-    return
-  end
-  hooksLogged = true
-  if BetterBackpack.TraceAction then
-    BetterBackpack.TraceAction("BAGKEY hooks ok · " .. tostring(detail or "bag-bar"))
-  end
-end
-
-
---- Plain number when possible; otherwise raw bag token (incl. secret Enum indices).
-local function BagIDForNative(bagID)
-  local plain = NormalizeBagID(bagID)
-  if plain ~= nil then
-    return plain
-  end
-  if bagID ~= nil then
-    return bagID
-  end
-  return nil
-end
-
-
-
-
-local function FinishNativeOpen()
-  OpenClose._nativeOpening = false
-  RestoreShownNativeBags()
-  if type(UpdateContainerFrameAnchors) == "function" then
-    pcall(UpdateContainerFrameAnchors)
-  end
-  if type(UpdateInventoryAndQuestFlags) == "function" then
-    pcall(UpdateInventoryAndQuestFlags)
-  end
-  ignoringBagShow = false
-end
-
-InvokeNativeKeyRing = function()
-  local key = BBKeyringBagIndex()
-  ignoringBagShow = true
-  OpenClose._nativeOpening = true
-  BlackoutCombinedOnly()
-
-  local function opened()
-    if NativeKeyRingVisible() or KeyRingFrameIsShown() then
-      return true
-    end
-    return false
-  end
-
-  if not CallOrigToggle("ToggleKeyRing") and key ~= nil then
-    CallOrigToggle("ToggleBag", key)
-  end
-  if not opened() and key ~= nil then
-    if not CallOrigToggle("ToggleBag", key) and type(OpenBag) == "function" then
-      pcall(OpenBag, key)
-    end
-  end
-  if not opened() and type(OpenKeyRing) == "function" then
-    pcall(OpenKeyRing)
-  end
-
-  local _, krFrame = KeyRingFrameIsShown()
-  if krFrame then
-    RestoreFrameInteractive(krFrame)
-  end
-  RestoreShownNativeBags()
-
-  if C_Timer and C_Timer.After then
-    C_Timer.After(0, FinishNativeOpen)
-    C_Timer.After(0.05, FinishNativeOpen)
-  else
-    FinishNativeOpen()
-  end
-end
-
-local function InvokeNativeToggleBag(bagID)
-  local raw = bagID
-  local Slots = BetterBackpack.Modules.Slots
-  if Slots and Slots.IsKeyringBag and raw ~= nil and Slots.IsKeyringBag(raw) then
-    InvokeNativeKeyRing()
-    return
-  end
-  local apiBag = BagIDForNative(raw)
-  ignoringBagShow = true
-  OpenClose._nativeOpening = true
-  BlackoutCombinedOnly()
-  if apiBag ~= nil and not CallOrigToggle("ToggleBag", apiBag) and type(OpenBag) == "function" then
-    pcall(OpenBag, apiBag)
-  end
-  if C_Timer and C_Timer.After then
-    C_Timer.After(0, FinishNativeOpen)
-    C_Timer.After(0.05, FinishNativeOpen)
-  else
-    FinishNativeOpen()
-  end
-end
-
-
-local function onBackpackToggle(...)
-  if not EnabledReplace() then
-    BagKeyTrace("backpack", "native replaceOff")
-    CallOrigToggle("ToggleBackpack", ...)
-    return
-  end
-  if BagBarNativeEnabled() and Now() < backpackBarArmUntil then
-    BagKeyTrace("backpack", "native arm")
-    if SessionOpen() or OursVisible() then
-      OpenClose.CloseOurs({ closeBlizzard = false, suppress = 0.05 })
-    end
-    BlackoutCombinedOnly()
-    CallOrigToggle("ToggleBackpack", ...)
-    return
-  end
-  onBagKey("ToggleBackpack")
-end
-
--- Open-only (OpenAllBags / OpenBag): open if closed; if open, park Blizzard + refresh focus.
-local function onOpenIntent(bagID)
-  if inOpenIntent or inBagKey or ignoringBagShow or closeBusy or openBusy then
+-- OpenAllBags (vendor / bank / mail windows, ToggleAllBags opening): open if closed; if open, raise + refresh.
+local function onOpenIntent()
+  if inOpenIntent or inBagKey or closeBusy or openBusy then
     return
   end
   if not EnabledReplace() then
     return
   end
-  if BagBarNativeEnabled() then
-    bagID = NormalizeBagID(bagID)
-    if bagID ~= nil then
-      InvokeNativeToggleBag(bagID)
-      return
-    end
-    inOpenIntent = true
-    pcall(CloseNativeCombinedBags)
-    pcall(BlackoutCombinedOnly)
-    ClearFocusBag()
-    ClearCategoryFilter()
-    if SessionOpen() or OursVisible() or openBusy then
-      ParkAllShown()
-      if Layout and Layout.Raise then
-        pcall(Layout.Raise)
-      end
-      if Layout and Layout.Relayout then
-        pcall(Layout.Relayout)
-      end
-      inOpenIntent = false
-      return
-    end
-    if OpenClose.IsReplaceSuppressed() then
-      OpenClose.ClearReplaceSuppress()
-    end
-    local t = Now()
-    if t < toggleLockUntil then
-      ParkAllShown()
-      inOpenIntent = false
-      return
-    end
-    toggleLockUntil = t + TOGGLE_LOCK
-    pcall(OpenOurs)
-    inOpenIntent = false
+  local t = Now()
+  if t == lastIntentFrameTime then
+    BagKeyTrace("skip", "OpenAllBags same frame")
     return
   end
   inOpenIntent = true
-  bagID = NormalizeBagID(bagID)
-
-  BlackoutAll()
-  CloseNativeBags()
-  if bagID ~= nil then
-    SetFocusBag(bagID)
-    ClearCategoryFilter()
-  else
-    ClearFocusBag()
-    ClearCategoryFilter()
-  end
-  if SessionOpen() or openBusy then
-    ParkAllShown()
+  ClearFocusBag()
+  ClearCategoryFilter()
+  if SessionOpen() then
     if Layout and Layout.Raise then
       pcall(Layout.Raise)
     end
@@ -1357,144 +664,96 @@ local function onOpenIntent(bagID)
   if OpenClose.IsReplaceSuppressed() then
     OpenClose.ClearReplaceSuppress()
   end
-  local t = Now()
   if t < toggleLockUntil then
-    ParkAllShown()
     inOpenIntent = false
     return
   end
   toggleLockUntil = t + TOGGLE_LOCK
   pcall(OpenOurs)
+  if SessionOpen() then
+    lastIntentFrameTime = t
+  end
   inOpenIntent = false
 end
 
--- ToggleBag + bag-bar OnClick often fire together — debounce to one XOR.
-local lastBagToggleAt = 0
-
--- Bag-bar: orig Blizzard ToggleBag only (raw id, incl. secret Enum). Overlay mode: focus lane.
-
-
-
-
-
-
-
-
-
-local BAG_KEY_TOGGLES = { "ToggleAllBags", "ToggleBackpack" }
-
-local function ReplaceOpen(globalName, handler)
-  local wrapKey = "_bb_wrap_" .. globalName
-  if OpenClose["_replaced_" .. globalName] and _G[globalName] == OpenClose[wrapKey] then
-    return true
-  end
-  local orig = OpenClose["_orig_" .. globalName]
-  if type(orig) ~= "function" then
-    orig = OpenClose["_blizzard_" .. globalName]
-  end
-  if type(orig) ~= "function" then
-    local fn = _G[globalName]
-    if type(fn) == "function" and fn ~= OpenClose[wrapKey] then
-      orig = fn
-      OpenClose["_blizzard_" .. globalName] = orig
+local function Guarded(label, fn)
+  local ok, err = pcall(fn)
+  if not ok then
+    if BetterBackpack.RecordError then
+      BetterBackpack.RecordError(label, err)
+    elseif DEFAULT_CHAT_FRAME then
+      DEFAULT_CHAT_FRAME:AddMessage("|cffff5050BetterBackpack|r " .. tostring(label) .. ": " .. tostring(err))
     end
   end
-  if type(orig) ~= "function" then
-    return false
-  end
-  OpenClose["_replaced_" .. globalName] = true
-  OpenClose["_orig_" .. globalName] = orig
-  local wrapper = function(...)
-    if not EnabledReplace() then
-      return orig(...)
-    end
-    local ok, err = pcall(handler, ...)
-    if not ok then
-      if BetterBackpack and BetterBackpack.RecordError then
-        BetterBackpack.RecordError(globalName, err)
-      elseif DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff5050BetterBackpack|r " .. tostring(globalName) .. ": " .. tostring(err))
-      end
-    end
-  end
-  OpenClose[wrapKey] = wrapper
-  _G[globalName] = wrapper
-  return true
 end
 
-local function PersistBagKeyHookState()
-  if not (Config and Config.EnsureDB) then
+-- hooksecurefunc post-hooks: Blizzard's function stays the global (stays secure). Once per name, never removed.
+local function HookOnce(name, handler)
+  if hooked[name] or type(_G[name]) ~= "function" or not hooksecurefunc then
     return
   end
-  local db = Config.EnsureDB()
-  local wrapTB = OpenClose._bb_wrap_ToggleBackpack
-  local wrapTA = OpenClose._bb_wrap_ToggleAllBags
-  local gTB = _G.ToggleBackpack
-  local gTA = _G.ToggleAllBags
-  db.bagKeyHook = {
-    t = (time and time()) or 0,
-    ver = Config.VERSION,
-    toggleBackpack = {
-      globalType = type(gTB),
-      ours = gTB == wrapTB,
-      replaced = OpenClose._replaced_ToggleBackpack and true or false,
-    },
-    toggleAllBags = {
-      globalType = type(gTA),
-      ours = gTA == wrapTA,
-      replaced = OpenClose._replaced_ToggleAllBags and true or false,
-    },
-    openBackpack = type(_G.OpenBackpack),
-    closeBackpack = type(_G.CloseBackpack),
-  }
+  hooked[name] = true
+  pcall(hooksecurefunc, name, function()
+    if EnabledReplace() then
+      Guarded(name, handler)
+    end
+  end)
 end
 
-local bagKeyRetryGen = 0
+local function InstallBlizzardHooks()
+  HookOnce("OpenAllBags", function()
+    onOpenIntent()
+  end)
+  HookOnce("ToggleBackpack", function()
+    onBagKey("ToggleBackpack")
+  end)
+  HookOnce("ToggleAllBags", function()
+    onBagKey("ToggleAllBags")
+  end)
+end
 
-local function ScheduleBagKeyHookRetries()
-  if not (C_Timer and C_Timer.After) then
+-- B through override bindings: the key clicks our insecure button, Blizzard's ToggleAllBags never runs. Binding calls
+-- are protected: in combat they wait for PLAYER_REGEN_ENABLED (until then the old bindings stay, the hooks cover B).
+local BAG_KEY_BINDINGS = { "OPENALLBAGS", "TOGGLEBACKPACK" }
+
+function OpenClose.ApplyBindings()
+  if InCombat() then
+    bindingsPending = true
     return
   end
-  bagKeyRetryGen = bagKeyRetryGen + 1
-  local gen = bagKeyRetryGen
-  local delays = { 0.05, 0.25, 1, 3, 5, 10, 20 }
-  for i = 1, #delays do
-    C_Timer.After(delays[i], function()
-      if gen ~= bagKeyRetryGen then
-        return
-      end
-      if not EnabledReplace() then
-        return
-      end
-      pcall(ApplyBagKeyReplace)
-      pcall(PersistBagKeyHookState)
+  bindingsPending = false
+  if not (SetOverrideBindingClick and ClearOverrideBindings and GetBindingKey and CreateFrame) then
+    return
+  end
+  if not keyButton then
+    keyButton = CreateFrame("Button", "BetterBackpackBagKeyButton", UIParent)
+    keyButton:SetScript("OnClick", function()
+      Guarded("BagKeyButton", function()
+        onBagKey("key")
+      end)
     end)
   end
+  ClearOverrideBindings(keyButton)
+  boundKeys = 0
+  if not EnabledReplace() then
+    return
+  end
+  for i = 1, #BAG_KEY_BINDINGS do
+    local keys = { GetBindingKey(BAG_KEY_BINDINGS[i]) }
+    for k = 1, #keys do
+      SetOverrideBindingClick(keyButton, true, keys[k], "BetterBackpackBagKeyButton")
+      boundKeys = boundKeys + 1
+    end
+  end
 end
 
-local function ApplyOpenAPIReplace()
-  CaptureBlizzardOpens()
-  ReplaceOpen("OpenAllBags", function()
-    onOpenIntent(nil)
-  end)
-  ReplaceOpen("OpenBag", function(bagID)
-    onOpenIntent(bagID)
-  end)
-  ReplaceOpen("OpenBackpack", function()
-    onBagKey("OpenBackpack")
-  end)
-  ReplaceOpen("CloseBackpack", function()
-    if BetterBackpack._bbEscRearm or BetterBackpack._bbEscPass then
-      return
-    end
-    if Layout and Layout.IsBagFrameVisible and not Layout.IsBagFrameVisible() then
-      return
-    end
-    if not (SessionOpen() or OursVisible()) then
-      return
-    end
-    onBagKey("CloseBackpack")
-  end)
+function OpenClose.OnRegenEnabled()
+  if nativePending then
+    pcall(ApplyNative)
+  end
+  if bindingsPending then
+    pcall(OpenClose.ApplyBindings)
+  end
 end
 
 function OpenClose.OnMerchantShow()
@@ -1508,9 +767,6 @@ function OpenClose.OnMerchantShow()
     if not (SessionOpen() or OursVisible()) then
       return
     end
-    pcall(CloseNativeCombinedBags)
-    pcall(BlackoutCombinedOnly)
-    pcall(ParkBlizzardForOverlay)
     if Layout and Layout.Raise then
       pcall(Layout.Raise)
     end
@@ -1525,20 +781,18 @@ function OpenClose.OnMerchantShow()
   end
 end
 
-ApplyBagKeyReplace = function()
-  CaptureBlizzardToggles()
-  -- No RestoreBlizzardToggles here: InstallHooks re-runs via C_Timer; restore + _replaced_* skips re-hook (B dead after reload).
-  -- ToggleBag / ToggleKeyRing stay native — only B paths replaced (0.5.45 path).
-  ReplaceToggle("ToggleAllBags", function(...)
-    onBagKey("ToggleAllBags")
-  end)
-  ReplaceToggle("ToggleBackpack", onBackpackToggle)
-  ApplyOpenAPIReplace()
-  PersistBagKeyHookState()
+local function Apply()
+  shutdown = false
+  if BetterBackpackDB then
+    BetterBackpackDB.bagKeyHook = nil -- state of the removed global replacement (< 1.7.2)
+  end
+  InstallBlizzardHooks()
+  ApplyNative()
+  OpenClose.ApplyBindings()
 end
 
 function OpenClose.EnsureBagKeyReplace()
-  pcall(ApplyBagKeyReplace)
+  pcall(Apply)
 end
 
 local CONFLICT_BAG_ADDONS = {
@@ -1589,25 +843,53 @@ function OpenClose.WarnBagConflicts()
   end
 end
 
+--- One row per Blizzard bag global: { name, secure, by }. issecurevariable is false (and names the addon) once an addon
+--- has written the global, which taints every Blizzard function that reads it (#95).
+function OpenClose.TaintReport()
+  local rows = {}
+  for i = 1, #OpenClose.BAG_GLOBALS do
+    local name = OpenClose.BAG_GLOBALS[i]
+    local secure, by = true, nil
+    if issecurevariable then
+      local ok, s, who = pcall(issecurevariable, name)
+      if ok then
+        secure, by = s and true or false, who
+      end
+    end
+    rows[#rows + 1] = { name = name, secure = secure, by = by }
+  end
+  return rows
+end
+
 function OpenClose.DiagnoseBagKey()
   local lines = {}
-  local wrap = OpenClose._bb_wrap_ToggleBackpack
-  local g = _G.ToggleBackpack
   local p = Profile()
   lines[#lines + 1] = string.format(
-    "ver=%s replace=%s enabled=%s safe=%s bagBarNative=%s",
+    "ver=%s replace=%s enabled=%s safe=%s shutdown=%s",
     tostring(Config.VERSION),
     tostring(p.replaceBlizzard),
     tostring(p.enabled),
     tostring(p.safeMode),
-    "always"
+    tostring(shutdown)
   )
   lines[#lines + 1] = string.format(
-    "ToggleBackpack: global=%s ours=%s replaced=%s",
-    type(g),
-    tostring(g == wrap),
-    tostring(OpenClose._replaced_ToggleBackpack and true or false)
+    "hooks: OpenAllBags=%s ToggleBackpack=%s ToggleAllBags=%s · override keys=%d · native combined bag=%s visible=%s",
+    tostring(hooked.OpenAllBags == true),
+    tostring(hooked.ToggleBackpack == true),
+    tostring(hooked.ToggleAllBags == true),
+    boundKeys,
+    nativeMode,
+    tostring(NativeVisible())
   )
+  local rows = OpenClose.TaintReport()
+  for i = 1, #rows do
+    local r = rows[i]
+    lines[#lines + 1] = string.format(
+      "%s: %s",
+      r.name,
+      r.secure and "secure (PASS)" or ("TAINTED by " .. tostring(r.by or "?") .. " (FAIL)")
+    )
+  end
   if C_AddOns and C_AddOns.IsAddOnLoaded then
     lines[#lines + 1] = string.format(
       "BagShelves loaded=%s folder=%s",
@@ -1616,16 +898,6 @@ function OpenClose.DiagnoseBagKey()
     )
   end
   local db = (Config and Config.EnsureDB and Config.EnsureDB()) or BetterBackpackDB
-  local hk = db and db.bagKeyHook
-  if hk then
-    lines[#lines + 1] = string.format(
-      "bagKeyHook t=%s tb_ours=%s ta_ours=%s openBP=%s",
-      tostring(hk.t),
-      tostring(hk.toggleBackpack and hk.toggleBackpack.ours),
-      tostring(hk.toggleAllBags and hk.toggleAllBags.ours),
-      tostring(hk.openBackpack)
-    )
-  end
   local esc = db and db.bagEsc
   if esc then
     lines[#lines + 1] = string.format(
@@ -1655,39 +927,30 @@ function OpenClose.DiagnoseBagKey()
   return lines
 end
 
+local hooksLogged = false
+
 function OpenClose.InstallHooks()
-  local first = not hooksInstalled
-  if first then
-    hooksInstalled = true
+  local ok, err = pcall(Apply)
+  if not ok then
+    if BetterBackpack and BetterBackpack.RecordError then
+      BetterBackpack.RecordError("hooks", err)
+    end
+    return
   end
-  local ok, err = pcall(ApplyBagKeyReplace)
-  if first then
-    ScheduleBagKeyHookRetries()
-  end
-  if first and ok then
-    local n = 0
-    if OpenClose._replaced_ToggleAllBags then
-      n = n + 1
-    end
-    if OpenClose._replaced_ToggleBackpack then
-      n = n + 1
-    end
-    if OpenClose._replaced_OpenAllBags then
-      n = n + 1
-    end
-    if n > 0 then
-      LogHooksOnce(string.format(
-        "B/OpenAllBags → BB · %d toggles · OpenBag hooked",
-        n
+  if not hooksLogged then
+    hooksLogged = true
+    if BetterBackpack.TraceAction then
+      BetterBackpack.TraceAction(string.format(
+        "BAGKEY hooks ok · no Blizzard global replaced · hooks %s/%s/%s · override keys %d · native %s",
+        tostring(hooked.OpenAllBags == true),
+        tostring(hooked.ToggleBackpack == true),
+        tostring(hooked.ToggleAllBags == true),
+        boundKeys,
+        nativeMode
       ))
-    else
-      LogHooksOnce("bag-key toggles missing · /bb only")
     end
-  elseif first and BetterBackpack and BetterBackpack.RecordError then
-    BetterBackpack.RecordError("hooks", err)
   end
 end
-
 
 function OpenClose.RunOpenCloseSelfTest()
   local pass, fail, notes = 0, 0, {}
@@ -1719,26 +982,17 @@ end
 function OpenClose.DumpOpenState()
   local lockRem = math.max(0, toggleLockUntil - Now())
   local supRem = math.max(0, suppressUntil - Now())
-  local kr = KeyRingNativeOpen() and "open" or "closed"
-  local krKey = tostring(BBKeyringBagIndex())
   return string.format(
-    "open overlay=%s session=%s layout=%s · native sess=%s focus=%s ui=%s · keyring=%s idx=%s · lock=%.2fs suppress=%.2fs · busy o/c=%s/%s · bagBarNative=%s",
+    "open overlay=%s session=%s layout=%s · native=%s visible=%s · lock=%.2fs suppress=%.2fs · busy o/c=%s/%s · keys=%d",
     tostring(bagsOpen),
     tostring(SessionOpen()),
     tostring(OursVisible()),
-    tostring(nativeSession),
-    tostring(nativeFocusBag),
-    tostring(NativeContainersVisible()),
-    kr,
-    krKey,
+    nativeMode,
+    tostring(NativeVisible()),
     lockRem,
     supRem,
     tostring(openBusy),
     tostring(closeBusy),
-    tostring(BagBarNativeEnabled())
+    boundKeys
   )
 end
-
-OpenClose.ForceCloseBlizzard = ForceCloseBlizzard
-OpenClose.ParkAllShown = ParkAllShown
-OpenClose.BlackoutAll = BlackoutAll

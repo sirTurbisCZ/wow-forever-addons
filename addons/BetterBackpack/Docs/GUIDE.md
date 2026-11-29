@@ -24,7 +24,7 @@ It has no minimap button, does not support selling at the auction house yet and 
 2. Items are grouped in lanes: Junk, Consumables, Recipes, Materials, Gems, Gear, Quest, Keys, Containers, Other. Trash is off by default.
 3. Click a lane header to collapse it. `Esc` closes the bags first.
 
-If it does not work: B opens Blizzard's bags? Another bag addon is active; run `/bb bagkey`.
+If it does not work: B opens Blizzard's bags? Another bag addon is active, or the key was not bound yet (logged in during combat); run `/bb bagkey` (`override keys=` should be 1 or more).
 
 ### I want to move an item to another lane
 1. Pick up the item and drop it on the header of the target lane (or on an item in that lane).
@@ -86,7 +86,7 @@ Use this when the bag acted oddly during a fight (it did not open, a click did n
 
 ### I want to check that the bag works in my game
 1. Out of combat (some checks are skipped in combat) type `/bb selftest`.
-2. It prints the wiring checks and then one PASS, FAIL or SKIP line each for: slot buttons take clicks after combat, our Esc handler (`esc=ok`), blocked actions (0), and the game functions the bag needs (`DeleteCursorItem`, `C_Container.PickupContainerItem`, readable item fields). The last line is a summary.
+2. It prints the wiring checks and then one PASS, FAIL or SKIP line each for: slot buttons take clicks after combat, our Esc handler (`esc=ok`), blocked actions (0), whether Blizzard's bag functions are untainted (**Blizzard bag globals**, **bank-open path untainted**: a FAIL names the addon that replaced one), and the game functions the bag needs (`DeleteCursorItem`, `C_Container.PickupContainerItem`, readable item fields). The last line is a summary.
 3. It only reads: it does not sell, move or destroy anything.
 4. `esc=replaced` or an Esc FAIL means another addon wraps Esc after ours: press Esc once and run `/bb selftest` again. If a line still says FAIL, paste the whole output into an issue.
 
@@ -161,7 +161,7 @@ Diagnostics only: `/bb combat` and `/bb selftest` (see the recipes above), `/bb 
 1. Is BetterBackpack enabled at character select?
 2. Newly installed? Restart the game fully. Updated? `/reload`.
 3. In combat? See below.
-4. Another bag addon (for example BagShelves or CombinedBags) running? Disable it; `/bb bagkey` shows whether B is ours.
+4. Another bag addon (for example BagShelves or CombinedBags) running? Disable it; `/bb bagkey` shows whether B is bound to our bag and whether any Blizzard bag function is tainted.
 5. Odd layout or errors: `/bb safe` gives the bags back to Blizzard; `/bb on` resumes. An item "missing"? `/bb assign <itemID> clear` and check Lane rules.
 6. Version: the settings footer, the login line, or `/bb help` (last line).
 7. Report: Settings > **Report a problem**, paste the text (versions, locale, settings; no item names) into an issue at https://github.com/sirTurbisCZ/wow-forever-addons/issues and say what you did and what you expected.
@@ -178,7 +178,7 @@ Diagnostics only: `/bb combat` and `/bb selftest` (see the recipes above), `/bb 
 
 ## Troubleshooting
 
-- **B opens Blizzard's bag:** another bag addon is active (BagShelves, CombinedBags), or you logged in during combat. Disable the other addon, `/bb bagkey`, then `/reload` out of combat.
+- **B opens Blizzard's bag:** another bag addon is active (BagShelves, CombinedBags), or you logged in during combat. Disable the other addon, `/bb bagkey` (`override keys=`), then `/reload` out of combat.
 - **No window at all after `/bb safe`:** `/bb on` resumes.
 - **Bag misbehaves in combat:** after the fight `/bb combat copy`, paste the text into an issue; run `/bb selftest` too.
 - **Esc does not close the bag:** `/bb slots` shows `esc=`; `replaced` means another addon took over Esc. Press Esc once and run `/bb selftest`.

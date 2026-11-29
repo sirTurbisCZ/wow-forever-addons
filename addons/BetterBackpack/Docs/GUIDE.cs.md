@@ -26,7 +26,7 @@ Nemá tlačítko u minimapy, zatím nepodporuje prodej v aukci a nenahrazuje okn
 2. Předměty jsou v sekcích: Odpad, Spotřeba, Recepty, Materiály, Drahokamy, Výbava, Úkoly, Klíče, Tašky, Ostatní. Koš je ve výchozím stavu vypnutý.
 3. Kliknutím na záhlaví sekci sbalíš. `Esc` zavře nejdřív tašky.
 
-Když to nejde: B otevírá tašky Blizzardu? Běží jiný addon na tašky; zkus `/bb bagkey`.
+Když to nejde: B otevírá tašky Blizzardu? Běží jiný addon na tašky, nebo klávesa ještě nebyla navázaná (přihlášení v boji); zkus `/bb bagkey` (`override keys=` má být 1 nebo víc).
 
 ### Chci přesunout předmět do jiné sekce
 1. Vezmi předmět a pusť ho na záhlaví cílové sekce (nebo na předmět v ní).
@@ -87,7 +87,7 @@ Použij to, když se taška v souboji chovala divně (neotevřela se, klik nic n
 
 ### Chci zkontrolovat, že taška v mé hře funguje
 1. Mimo boj (v boji se část kontrol přeskočí) napiš `/bb selftest`.
-2. Vypíše kontroly zapojení a pak po jednom řádku PASS, FAIL nebo SKIP pro: slot tlačítka přijímají kliky po boji, naše obsluha Esc (`esc=ok`), blokované akce (0) a herní funkce, které taška potřebuje (`DeleteCursorItem`, `C_Container.PickupContainerItem`, čitelná pole předmětu). Poslední řádek je souhrn.
+2. Vypíše kontroly zapojení a pak po jednom řádku PASS, FAIL nebo SKIP pro: slot tlačítka přijímají kliky po boji, naše obsluha Esc (`esc=ok`), blokované akce (0), jestli jsou funkce tašek Blizzardu nezkažené (**Blizzard bag globals**, **bank-open path untainted**: FAIL jmenuje addon, který některou nahradil) a herní funkce, které taška potřebuje (`DeleteCursorItem`, `C_Container.PickupContainerItem`, čitelná pole předmětu). Poslední řádek je souhrn.
 3. Jen čte: nic neprodává, nepřesouvá ani neničí.
 4. `esc=replaced` nebo FAIL u Esc znamená, že jiný addon obalil Esc až po nás: stiskni jednou Esc a spusť `/bb selftest` znovu. Pokud některý řádek dál říká FAIL, vlož celý výpis do issue.
 
@@ -162,7 +162,7 @@ Jen diagnostika: `/bb combat` a `/bb selftest` (viz postupy výše), `/bb dump`,
 1. Je BetterBackpack zapnutý při výběru postavy?
 2. Nově nainstalovaný? Úplně restartuj hru. Aktualizovaný? `/reload`.
 3. Jsi v boji? Viz níže.
-4. Neběží jiný addon na tašky (třeba BagShelves nebo CombinedBags)? Vypni ho; `/bb bagkey` ukáže, jestli je B naše.
+4. Neběží jiný addon na tašky (třeba BagShelves nebo CombinedBags)? Vypni ho; `/bb bagkey` ukáže, jestli je B navázané na naši tašku a jestli není některá funkce tašek Blizzardu zkažená (tainted).
 5. Divné rozložení nebo chyby: `/bb safe` vrátí tašky Blizzardu; `/bb on` pokračuje. "Mizí" předmět? `/bb assign <itemID> clear` a zkontroluj Lane rules.
 6. Verze: patička nastavení, řádek při přihlášení, nebo `/bb help` (poslední řádek).
 7. Hlášení: Settings > **Report a problem**, vlož text (verze, jazyk, nastavení; bez názvů předmětů) do issue na https://github.com/sirTurbisCZ/wow-forever-addons/issues a napiš, co jsi dělal a co jsi čekal.
@@ -179,7 +179,7 @@ Jen diagnostika: `/bb combat` a `/bb selftest` (viz postupy výše), `/bb dump`,
 
 ## Řešení potíží
 
-- **B otevře tašku Blizzardu:** běží jiný addon na tašky (BagShelves, CombinedBags), nebo ses přihlásil v boji. Vypni ten druhý addon, zkus `/bb bagkey` a pak `/reload` mimo boj.
+- **B otevře tašku Blizzardu:** běží jiný addon na tašky (BagShelves, CombinedBags), nebo ses přihlásil v boji. Vypni ten druhý addon, zkus `/bb bagkey` (`override keys=`) a pak `/reload` mimo boj.
 - **Po `/bb safe` žádné okno:** `/bb on` to obnoví.
 - **Taška se v boji chová divně:** po souboji `/bb combat copy`, vlož text do issue; spusť i `/bb selftest`.
 - **Esc tašku nezavře:** `/bb slots` ukáže `esc=`; `replaced` znamená, že Esc převzal jiný addon. Stiskni jednou Esc a spusť `/bb selftest`.
