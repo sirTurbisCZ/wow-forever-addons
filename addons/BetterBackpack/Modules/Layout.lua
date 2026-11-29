@@ -1853,6 +1853,9 @@ local function DoLayout(occ, sig)
   -- Slots.Place mutates secure buttons (parent/points/size): never in combat lockdown.
   -- Defer: Layout.Refresh runs the layout on PLAYER_REGEN_ENABLED.
   if InCombatLockdown and InCombatLockdown() then
+    if not BetterBackpack._bbLayoutPending then
+      Layout.CombatNote("layout-deferred", "")
+    end
     BetterBackpack._bbLayoutPending = true
     return
   end
@@ -3206,9 +3209,15 @@ function Layout.EnsureMain()
     if InCombatLockdown and InCombatLockdown() then
       return
     end
+    self._bbMoving = true
     self:StartMoving()
   end)
   built:SetScript("OnDragStop", function(self)
+    -- a drag that was refused at its start (combat) must not stop / save anything (#70)
+    if not self._bbMoving then
+      return
+    end
+    self._bbMoving = nil
     self:StopMovingOrSizing()
     PersistPos()
   end)
@@ -3439,7 +3448,7 @@ end
 function Layout.SyncShellMouse(visible)
   local f = main or _G.BetterBackpackFrame
   if f then
-    if visible and f.EnableMouse then
+    if visible and f.EnableMouse and not (InCombatLockdown and InCombatLockdown()) then
       pcall(f.EnableMouse, f, true) -- parking turned the bag frame itself off; ShellMouse only handles its children
     end
     ShellMouse(f, visible and true or false, 0)
@@ -3512,6 +3521,20 @@ end
 
 function Layout.IsShown()
   return Layout.IsBagFrameVisible()
+end
+
+--- The closed bag kept "shown" at alpha 0 (warm shell) - what a bag looks like between B presses (#70 timeline).
+function Layout.IsParked()
+  local f = main or _G.BetterBackpackFrame
+  return (f and BetterBackpack._bbKeepShown and not Layout.IsBagFrameVisible()) and true or false
+end
+
+--- One line on the combat timeline (/bb combat); never raises.
+function Layout.CombatNote(ev, detail)
+  local CL = BetterBackpack.Modules and BetterBackpack.Modules.CombatLog
+  if CL and CL.Note then
+    CL.Note(ev, detail)
+  end
 end
 
 local BAG_SPECIAL_FRAME = "BetterBackpackFrame"
@@ -3632,6 +3655,83 @@ local function RearmCombatParkFrame(f)
   Layout.SyncBagUISpecialFrame()
 end
 
+--- State of the CloseSpecialWindows wrapper (#69), shown by /bb slots: calls, calls in combat, errors of our own part.
+Layout.Esc = { calls = 0, combatCalls = 0, errors = 0 }
+
+--- "ok" = our wrapper is the current global, "replaced" = another addon set the global after us (our wrapper may still
+--- be in its chain), "none" = never installed (no global, or the module is off).
+function Layout.EscStatus()
+  local st = Layout.Esc
+  local state = "none"
+  if st.wrapper then
+    state = (CloseSpecialWindows == st.wrapper) and "ok" or "replaced"
+  end
+  return state, st.calls, st.combatCalls, st.errors, st.lastError
+end
+
+local function EscCallOrig(st, orig, ...)
+  st.origCalled = true
+  local ret = orig(...)
+  st.origDone = true
+  st.origRet = ret
+  return ret
+end
+
+--- Our part of CloseSpecialWindows. Called through pcall by the wrapper: an error here must never stop ESC.
+function Layout.EscRun(orig, st, ...)
+  Layout.SyncBagUISpecialFrame()
+  local userVisible = Layout.IsBagFrameVisible()
+  local inCombat = InCombatLockdown and InCombatLockdown() and true or false
+  Layout.EscDebugTrace("pre", string.format("vis=%s", tostring(userVisible)))
+
+  if userVisible then
+    local OC = BetterBackpack.Modules and BetterBackpack.Modules.OpenClose
+    if inCombat then
+      -- Blizzard's loop would Hide() our frame, which carries protected slot buttons: refused in combat
+      -- (ADDON_ACTION_BLOCKED). Take it out of the list, let Blizzard close its own windows, close ours by alpha.
+      Layout.StripBagSpecialFrame()
+      local ret = EscCallOrig(st, orig, ...)
+      local closed = OC and OC.CloseFromEsc and OC.CloseFromEsc()
+      Layout.EscDebugTrace("post-combat", string.format("ret=%s closed=%s", tostring(ret), tostring(closed)))
+      return closed and true or ret
+    end
+    BetterBackpack._bbEscPass = true
+    local ret = EscCallOrig(st, orig, ...)
+    BetterBackpack._bbEscPass = nil
+    Layout.SyncBagUISpecialFrame()
+    Layout.EscDebugTrace("post-open", string.format("ret=%s stillVis=%s", tostring(ret), tostring(Layout.IsBagFrameVisible())))
+    if Layout.IsBagFrameVisible() then
+      if OC and OC.CloseFromEsc then
+        return OC.CloseFromEsc() and true or ret
+      end
+    end
+    return ret
+  end
+
+  -- Parked keep-shown (Show+alpha0): not in UISpecialFrames but ButtonFrame IsShown
+  -- still breaks ESC stack on Forever — transient Hide for orig only, then re-arm (combat B).
+  local f = main or _G.BetterBackpackFrame
+  local rearm = false
+  if f and BetterBackpack._bbKeepShown and f.IsShown and f:IsShown()
+      and (combatVisuallyHidden or FrameAlpha(f) < ALPHA_ESC_MIN) then
+    if not inCombat then
+      rearm = true
+      BetterBackpack._bbEscRearm = true
+      pcall(function()
+        f:Hide()
+      end)
+    end
+  end
+
+  local ret = EscCallOrig(st, orig, ...)
+  if rearm then
+    BetterBackpack._bbEscRearm = nil
+    RearmCombatParkFrame(f)
+  end
+  Layout.EscDebugTrace("post-park", string.format("ret=%s rearm=%s", tostring(ret), tostring(rearm)))
+  return ret
+end
+
 function Layout.InstallEscGuard()
   if Layout._escGuardInstalled then
     return
@@ -3641,49 +3741,44 @@ function Layout.InstallEscGuard()
   end
   Layout._escGuardInstalled = true
   local orig = CloseSpecialWindows
-  CloseSpecialWindows = function(...)
-    Layout.SyncBagUISpecialFrame()
-    local userVisible = Layout.IsBagFrameVisible()
-    Layout.EscDebugTrace("pre", string.format("vis=%s", tostring(userVisible)))
-
-    if userVisible then
-      BetterBackpack._bbEscPass = true
-      local ret = orig(...)
-      BetterBackpack._bbEscPass = nil
-      Layout.SyncBagUISpecialFrame()
-      Layout.EscDebugTrace("post-open", string.format("ret=%s stillVis=%s", tostring(ret), tostring(Layout.IsBagFrameVisible())))
-      if Layout.IsBagFrameVisible() then
-        local OC = BetterBackpack.Modules and BetterBackpack.Modules.OpenClose
-        if OC and OC.CloseFromEsc then
-          return OC.CloseFromEsc() and true or ret
-        end
+  local st = Layout.Esc
+  local wrapper
+  wrapper = function(...)
+    st.calls = st.calls + 1
+    local inCombat = InCombatLockdown and InCombatLockdown() and true or false
+    if inCombat then
+      st.combatCalls = st.combatCalls + 1
+    end
+    st.origCalled, st.origDone, st.origRet = false, false, nil
+    local ok, ret = pcall(Layout.EscRun, orig, st, ...)
+    local CL = BetterBackpack.Modules and BetterBackpack.Modules.CombatLog
+    if ok then
+      if inCombat and CL and CL.Note then
+        CL.Note("esc", ret and "closed" or "no-op")
       end
       return ret
     end
-
-    -- Parked keep-shown (Show+alpha0): not in UISpecialFrames but ButtonFrame IsShown
-    -- still breaks ESC stack on Forever — transient Hide for orig only, then re-arm (combat B).
-    local f = main or _G.BetterBackpackFrame
-    local rearm = false
-    if f and BetterBackpack._bbKeepShown and f.IsShown and f:IsShown()
-        and (combatVisuallyHidden or FrameAlpha(f) < ALPHA_ESC_MIN) then
-      if not (InCombatLockdown and InCombatLockdown()) then
-        rearm = true
-        BetterBackpack._bbEscRearm = true
-        pcall(function()
-          f:Hide()
-        end)
-      end
+    -- Our part failed: ESC itself must still work. Clear what the failed run may have left set, fall through.
+    st.errors = st.errors + 1
+    st.lastError = tostring(ret):sub(1, 160)
+    BetterBackpack._bbEscPass = nil
+    BetterBackpack._bbEscRearm = nil
+    if BetterBackpack.RecordError then
+      pcall(BetterBackpack.RecordError, "esc", ret)
     end
-
-    local ret = orig(...)
-    if rearm then
-      BetterBackpack._bbEscRearm = nil
-      RearmCombatParkFrame(f)
+    if CL and CL.Note then
+      CL.Note("esc-error", st.lastError)
     end
-    Layout.EscDebugTrace("post-park", string.format("ret=%s rearm=%s", tostring(ret), tostring(rearm)))
-    return ret
+    if st.origDone then
+      return st.origRet
+    end
+    if st.origCalled then
+      error(ret, 0) -- the original itself failed: same behaviour as without us
+    end
+    return orig(...)
   end
+  st.wrapper = wrapper
+  CloseSpecialWindows = wrapper
 end
 
 --- Reuse prebuilt UI for lockdown — no CreateFrame / EnsureTitleChrome / DoLayout.
@@ -3764,13 +3859,22 @@ end
 
 local function CombatPlaceFrame(frame)
   pcall(function()
-    frame:ClearAllPoints()
     local p = Profile()
+    local point, relPoint, x, y = "CENTER", "CENTER", 180, 60
     if p.userMoved and type(p.pos) == "table" and p.pos.point then
-      frame:SetPoint(p.pos.point, UIParent, p.pos.relPoint or p.pos.point, p.pos.x or 0, p.pos.y or 0)
-    else
-      frame:SetPoint("CENTER", UIParent, "CENTER", 180, 60)
+      point, relPoint, x, y = p.pos.point, p.pos.relPoint or p.pos.point, p.pos.x or 0, p.pos.y or 0
     end
+    -- A frame that protected slot buttons are anchored to cannot be re-anchored in combat (ADDON_ACTION_BLOCKED, #70):
+    -- when it already sits where it should (the normal case, the warm shell was placed out of combat) do nothing.
+    if InCombatLockdown and InCombatLockdown() and frame.GetNumPoints and frame:GetNumPoints() == 1 then
+      local cp, crel, crp, cx, cy = frame:GetPoint(1)
+      if cp == point and crel == UIParent and crp == relPoint
+          and math.abs((tonumber(cx) or 0) - x) < 0.5 and math.abs((tonumber(cy) or 0) - y) < 0.5 then
+        return
+      end
+    end
+    frame:ClearAllPoints()
+    frame:SetPoint(point, UIParent, relPoint, x, y)
   end)
 end
 
@@ -3832,8 +3936,11 @@ local function CombatPresentFrame(frame)
     if frame.GetParent and frame:GetParent() ~= UIParent then
       frame:SetParent(UIParent)
     end
-    frame:SetFrameLevel(500)
-    if frame.SetScale then
+    -- in combat only what really differs (a write to a frame with protected children can be refused, #70)
+    if frame:GetFrameLevel() ~= 500 then
+      frame:SetFrameLevel(500)
+    end
+    if frame.SetScale and frame.GetScale and frame:GetScale() ~= 1 then
       frame:SetScale(1)
     end
   end)
@@ -3854,8 +3961,7 @@ local function CombatPresentFrame(frame)
   -- driver (Slots.MH) showed them at combat start, PLAYER_REGEN_ENABLED re-asserts the whole bag (Layout.RegenResync).
   pcall(function()
     if inCombat then
-      frame:SetAlpha(1)
-      frame:EnableMouse(true)
+      frame:SetAlpha(1) -- EnableMouse on a frame carrying protected buttons is refused in lockdown (#70)
     else
       frame:Show()
       frame:SetAlpha(1)
@@ -3868,7 +3974,9 @@ local function CombatPresentFrame(frame)
         content:Show()
       end
       content:SetAlpha(1)
-      content:EnableMouse(true)
+      if not inCombat then
+        content:EnableMouse(true)
+      end
     end)
   end
   pcall(Layout.SyncShellMouse, true)
@@ -3897,10 +4005,14 @@ end
 -- Combat open: alpha 1 (no DoLayout in lockdown).
 function Layout.CombatShow()
   local frame = Layout.CombatAttachMain() or _G.BetterBackpackFrame
+  local res
   if not frame or not frame._bbBuilt then
-    return Layout.ShowCombatMinimal()
+    res = Layout.ShowCombatMinimal()
+  else
+    res = CombatPresentFrame(frame)
   end
-  return CombatPresentFrame(frame)
+  Layout.CombatNote("combat-show", res and "ok" or "failed")
+  return res
 end
 
 -- Combat close: alpha 0 only (never Hide in lockdown).
@@ -3911,9 +4023,14 @@ function Layout.CombatHide()
     Layout.SyncBagUISpecialFrame()
     return true
   end
+  if InCombatLockdown and InCombatLockdown() then
+    Layout.CombatNote("combat-hide", "")
+  end
   pcall(function()
     frame:SetAlpha(0)
-    frame:EnableMouse(false)
+    if not (InCombatLockdown and InCombatLockdown()) then
+      frame:EnableMouse(false)
+    end
   end)
   ParkOffscreen(frame)
   pcall(Layout.SyncSlotMouse)
@@ -4284,7 +4401,12 @@ function Layout.RegenResync()
   if InCombatLockdown and InCombatLockdown() then
     return false
   end
+  Layout.CombatNote("regen-resync", Layout.IsBagFrameVisible() and "visible" or "parked")
   pcall(Slots.SyncAllAttrs)
+  if Layout._bbPlacePending then
+    Layout._bbPlacePending = nil
+    pcall(PlaceOnScreen)
+  end
   if Layout.IsBagFrameVisible() then
     BetterBackpack._bbLayoutPending = false
     pcall(DoLayout)
@@ -4347,15 +4469,17 @@ function Layout.UpdateMoney()
 end
 
 function Layout.Raise()
-  if not main then
-    return
+  if not main or (InCombatLockdown and InCombatLockdown()) then
+    return -- Raise / SetParent on the bag frame are refused in combat (#70); the level was set when it was shown
   end
   -- Forever: no SetToplevel / SetFrameStrata on our frame — level only.
   pcall(function()
     if main:GetParent() ~= UIParent then
       main:SetParent(UIParent)
     end
-    main:SetFrameLevel(500)
+    if main:GetFrameLevel() ~= 500 then
+      main:SetFrameLevel(500)
+    end
     if main.Raise then
       main:Raise()
     end
@@ -4366,7 +4490,13 @@ function Layout.ResetPosition()
   local p = Profile()
   p.userMoved = false
   p.pos = nil
+  if InCombatLockdown and InCombatLockdown() then
+    -- the bag frame carries protected slot buttons: it cannot be moved in combat, Layout.RegenResync does it (#70)
+    Layout._bbPlacePending = true
+    return false
+  end
   PlaceOnScreen()
+  return true
 end
 
 function Layout.DebugState()

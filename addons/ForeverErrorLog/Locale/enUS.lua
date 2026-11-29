@@ -32,6 +32,7 @@ L.HELP_LINES = {
   "/felog taint on/off — record blocked/forbidden addon actions (default on)",
   "/felog blink on/off — the minimap button blinks on a new error (default on)",
   "/felog lang auto/en/cs — interface language (default auto)",
+  "/felog selftest — check the handler, taint events, stacks and the issue text (PASS / FAIL / SKIP)",
 }
 L.LIST_HEADER = "%d error(s) — last 15:"
 L.DUMP_HINT = "send WTF/.../SavedVariables/ForeverErrorLog.lua after /reload (sessionLog + errors)"

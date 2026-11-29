@@ -74,6 +74,33 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "asset=${ADDON}-${VER}.zip" >> "$GITHUB_OUTPUT"
 
+      - name: Check changelog and Config version
+        env:
+          ADDON: ${{ steps.meta.outputs.addon }}
+          VER: ${{ steps.meta.outputs.version }}
+        run: |
+          CL="addons/${ADDON}/Docs/CHANGELOG.md"
+          if [[ -f "$CL" ]]; then
+            TOP="$(grep -m1 '^## Release' "$CL" || true)"
+            if [[ -z "$TOP" ]]; then
+              echo "$CL has no '## Release' section" >&2
+              exit 1
+            fi
+            TOP_VER="$(printf '%s\n' "$TOP" | sed -E 's/^## Release[[:space:]]+([^[:space:]]+).*/\1/')"
+            if [[ "$TOP_VER" != "$VER" ]]; then
+              echo "Top changelog section is '$TOP' but the tag version is $VER. Add '## Release $VER' to $CL." >&2
+              exit 1
+            fi
+          fi
+          CFG="addons/${ADDON}/Config.lua"
+          if [[ -f "$CFG" ]]; then
+            CFG_VER="$(grep -E '^[[:space:]]*Config\.VERSION[[:space:]]*=' "$CFG" | head -1 | sed -E 's/.*=[[:space:]]*"([^"]*)".*/\1/' || true)"
+            if [[ -n "$CFG_VER" && "$CFG_VER" != "$VER" ]]; then
+              echo "Config.lua VERSION ($CFG_VER) does not match the TOC ## Version ($VER)" >&2
+              exit 1
+            fi
+          fi
+
       - name: Lua syntax check (all addons)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1

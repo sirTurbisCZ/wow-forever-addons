@@ -455,8 +455,13 @@ local function BuildMapMobs()
   end
 end
 
+--- Indexes are built on first use, not at Load: the npc -> items index (the largest, about 5 MB with the real data) only
+--- when something asks for an npc's drops (F.Drops); an item search or the quest page never pays for it. A /sw fdb reload
+--- rebuilds it only when it was in use.
 local function StartIndexes()
-  BuildNpcItems()
+  if st.dropsUsed then
+    BuildNpcItems()
+  end
 end
 
 -- loading ---------------------------------------------------------------------------------------------------
@@ -601,6 +606,63 @@ F.ItemInfo = Guard("iteminfo", function(id)
   return v[1], tonumber(v[2])
 end)
 
+--- Icon file id of an item (8th field of its record), or nil. Needs no client cache.
+F.ItemIcon = Guard("itemicon", function(id)
+  local t = Sub("item")
+  local v = t and t[tonumber(id) or -1]
+  local icon = type(v) == "table" and tonumber(v[8]) or nil
+  return icon and icon > 0 and icon or nil
+end)
+
+--- Item id by exact name: `names` = candidate spellings. A case-exact pass over the item table, then a case-insensitive one
+--- (through the lower-case name index when a search already built it, else straight over the table: nothing is kept, the
+--- 32k lower-case strings are garbage at once, so the quest page never pays for the 1.7 MB index). Several items with one
+--- name: the one with a drop / skin source wins, then a vendor, then the lowest id. nil when none.
+F.ItemByName = Guard("itembyname", function(names)
+  local t = Sub("item")
+  if not t or type(names) ~= "table" then
+    return nil
+  end
+  local want, lowerWant = {}, {}
+  for _, n in ipairs(names) do
+    want[n] = true
+    lowerWant[n:lower()] = true
+  end
+  local drop, skin, vend = Sub("drop"), Sub("skin"), Sub("vend")
+  local best, bestScore
+  local function Consider(id)
+    local score = ((drop and drop[id]) or (skin and skin[id])) and 2 or ((vend and vend[id]) and 1 or 0)
+    if not best or score > bestScore or (score == bestScore and id < best) then
+      best, bestScore = id, score
+    end
+  end
+  for id, v in next, t do
+    local n = type(id) == "number" and type(v) == "table" and v[1]
+    if n and want[n] then
+      Consider(id)
+    end
+  end
+  if best then
+    return best
+  end
+  local x = idx.itemNames
+  if x then
+    for i = 1, #x.ids do
+      if lowerWant[x.lower[i]] then
+        Consider(x.ids[i])
+      end
+    end
+  else
+    for id, v in next, t do
+      local n = type(id) == "number" and type(v) == "table" and v[1]
+      if type(n) == "string" and lowerWant[n:lower()] then
+        Consider(id)
+      end
+    end
+  end
+  return best
+end)
+
 function F.ItemName(id)
   local n = F.ItemInfo(id)
   return n
@@ -630,6 +692,7 @@ F.Drops = Guard("drops", function(npcID)
   if not (npcID and Data()) then
     return nil
   end
+  st.dropsUsed = true
   if not idx.npcItems then
     BuildNpcItems()
     if not idx.npcItems then

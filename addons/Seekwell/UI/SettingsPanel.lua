@@ -135,6 +135,12 @@ local function BuildBasic(sec, H, y)
       Seekwell.Alerts.Apply()
     end
   end)
+  y = y - 28
+  H.Check(sec, T("Remind me of wishlist items when I enter a dungeon"), y, function()
+    return Block("alerts").dungeonReminder ~= false
+  end, function(on)
+    Block("alerts").dungeonReminder = on
+  end)
   y = y - 32
   local Lg = Seekwell.Lang
   local function LangText()

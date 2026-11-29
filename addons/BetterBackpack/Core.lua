@@ -143,6 +143,10 @@ local function ModuleWanted()
   return p.enabled and not p.safeMode
 end
 
+local function CombatLog()
+  return BetterBackpack.Modules and BetterBackpack.Modules.CombatLog
+end
+
 local function WarmCombatShell(tag)
   if not ModuleWanted() then
     return
@@ -163,6 +167,10 @@ end
 -- combat lockdown when the event runs, retry (bounded); a second light check follows after the dust settled.
 local function ResyncAfterCombat(attempt)
   if InCombatLockdown and InCombatLockdown() then
+    local CL = CombatLog()
+    if CL then
+      CL.Note("resync-retry", attempt)
+    end
     if attempt < 12 and C_Timer and C_Timer.After then
       C_Timer.After(0.5, function()
         ResyncAfterCombat(attempt + 1)
@@ -220,8 +228,34 @@ for i = 1, #bagQ.delays do
   end
 end
 
+-- Deferred jobs waiting, for the combat timeline (#70): refresh stages, a layout postponed by combat, a placement.
+do
+  local CL = CombatLog()
+  if CL then
+    CL.pendingFn = function()
+      local n = 0
+      for i = 1, #bagQ.delays do
+        if bagQ.pending[i] then
+          n = n + 1
+        end
+      end
+      if BetterBackpack._bbLayoutPending then
+        n = n + 1
+      end
+      if Layout and Layout._bbPlacePending then
+        n = n + 1
+      end
+      return n
+    end
+  end
+end
+
 local function QueueBagRefresh()
   if InCombatLockdown and InCombatLockdown() then
+    local CL = CombatLog()
+    if CL then
+      CL.Count("combatRefresh")
+    end
     if Layout and Layout.IsShown and Layout.IsShown() and Layout.RefreshCooldowns then
       Layout.RefreshCooldowns()
     end
@@ -325,6 +359,7 @@ bootFrame:RegisterEvent("BANKFRAME_CLOSED")
 bootFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 bootFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 bootFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
+pcall(bootFrame.RegisterEvent, bootFrame, "ADDON_ACTION_FORBIDDEN")
 
 local blockedQuietUntil = 0
 
@@ -560,6 +595,12 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
 
   if event == "PLAYER_REGEN_DISABLED" then
     BetterBackpack._combatFrozen = true
+    local CL = CombatLog()
+    if CL then
+      CL.combats = CL.combats + 1
+      CL.Note("regen-off", "combat start")
+      CL.NoteLater("arm-check", "+0.3s", 0.3)
+    end
     -- Slot buttons are armed by the secure state driver (Slots.MH); this covers a client that has not set the
     -- lockdown yet at this event (a no-op otherwise).
     if Layout and Layout.ArmForCombat then
@@ -570,6 +611,11 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
 
   if event == "PLAYER_REGEN_ENABLED" then
     BetterBackpack._combatFrozen = false
+    local CL = CombatLog()
+    if CL then
+      CL.Note("regen-on", "combat end")
+      CL.NoteLater("post-check", "+0.3s", 0.3)
+    end
     OpenClose = OC() or OpenClose
     if OpenClose and OpenClose.ClearReplaceSuppress then
       OpenClose.ClearReplaceSuppress()
@@ -578,10 +624,17 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     return
   end
 
-  if event == "ADDON_ACTION_BLOCKED" then
+  if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
     local addon, func = ...
     local a = tostring(addon or ""):lower()
     if a == "" or (a ~= addonName:lower() and not a:find("betterbackpack", 1, true)) then
+      return
+    end
+    local CL = CombatLog()
+    if CL then
+      CL.Blocked(event == "ADDON_ACTION_BLOCKED" and "blocked" or "forbidden", func)
+    end
+    if event == "ADDON_ACTION_FORBIDDEN" then
       return
     end
     local t = GetTime and GetTime() or 0
@@ -877,6 +930,13 @@ SlashCmdList.BETTERBACKPACK = function(msg)
       end
       ok = ok and ocOk
     end
+    local ST = BetterBackpack.Modules.SelfTest
+    if ST and ST.Print then
+      local okST, sum = pcall(ST.Print, Print)
+      if okST and type(sum) == "table" and sum.FAIL > 0 then
+        ok = false
+      end
+    end
     if ok then
       Print(L.SELFTEST_HINT or "selftest PASS — still need 1× manual combat RMB")
       Print("merge regression OK (open/close + VisibleGridSignature + sell wiring) — manual: vendor Shift+RMB merged stack")
@@ -888,13 +948,48 @@ SlashCmdList.BETTERBACKPACK = function(msg)
 
   if cmd == "slots" then
     local d = Slots.Diag and Slots.Diag() or {}
+    local escState = Layout.EscStatus and Layout.EscStatus() or "?"
+    local CL = CombatLog()
     Print(string.format(
-      "slots: total=%s secure=%s proxy=%s placed=%s shown=%s mouse=%s usable=%s driver=%s refs=%s combat=%s bagVisible=%s",
+      "slots: total=%s secure=%s proxy=%s placed=%s shown=%s mouse=%s usable=%s driver=%s refs=%s combat=%s bagVisible=%s esc=%s blocked=%s",
       tostring(d.total), tostring(d.secure), tostring(d.proxy), tostring(d.placed), tostring(d.shown),
       tostring(d.mouse), tostring(d.usable), tostring(d.driver), tostring(d.refs),
       tostring(InCombatLockdown and InCombatLockdown() and true or false),
-      tostring(Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() and true or false)
+      tostring(Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() and true or false),
+      tostring(escState), tostring(CL and CL.blocked or "?")
     ))
+    return
+  end
+
+  -- #70: combat timeline (English only, like the other diagnostics). /bb combat | copy | clear
+  if cmd == "combat" then
+    local CL = CombatLog()
+    if not CL then
+      Print("CombatLog module not loaded")
+      return
+    end
+    local sub = ((rest or ""):match("^(%S+)") or ""):lower()
+    if sub == "clear" then
+      CL.Clear()
+      Print("combat timeline cleared")
+      return
+    end
+    if sub == "copy" then
+      local Footer = BetterBackpack.Modules.SettingsFooter
+      if Footer and Footer.ShowReport then
+        Footer.ShowReport(CL.Text())
+        return
+      end
+    end
+    Print("combat: " .. CL.Summary())
+    local lines = CL.Lines()
+    if #lines == 0 then
+      Print("combat: no combat events recorded yet (fight, open / close the bag, then /bb combat again)")
+    end
+    for i = 1, #lines do
+      Print(lines[i])
+    end
+    Print("combat: /bb combat copy opens the text in a window you can copy from")
     return
   end
 
@@ -941,10 +1036,11 @@ SlashCmdList.BETTERBACKPACK = function(msg)
   end
 
   if cmd == "resetpos" then
+    local moved = true
     if Layout.ResetPosition then
-      Layout.ResetPosition()
+      moved = Layout.ResetPosition()
     end
-    Print(T("position reset"))
+    Print(moved == false and T("position reset after combat") or T("position reset"))
     return
   end
 

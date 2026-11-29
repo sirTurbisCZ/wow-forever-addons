@@ -21,9 +21,10 @@ Click **Set key** on the Target page of the settings (`/sw settings`): it opens 
 
 Current version: see the `## Version` line in `Seekwell.toc`.
 
-- **Browser** (left-click the minimap button or `/sw`): search items, mobs and dungeons on the left, details and a zone map with pins on the right. Tabs Search, Wishlist and Zone. Right-click the button for settings, Shift+left-click for the target panel.
+- **Browser** (left-click the minimap button or `/sw`): search items, mobs and dungeons on the left, details and a zone map with pins on the right. Tabs Search, Wishlist, Zone and Quest items. Right-click the button for settings, Shift+left-click for the target panel.
 - **Map pins** on the world map, minimap and the browser preview: silver dots for mob spots, a cyan rim for spots you learned yourself, violet pins for dungeon entrances.
 - **Wishlist** with quantities and automatic tick when you own enough, **alerts** for wanted mobs and drops, **zone view**, **learning** from your own loot, positions, vendors and quests.
+- **Quest items** (0.8.0): the items your active quests still need, with where they drop (`/sw needs`). **Dungeon reminder**: one chat line with the wishlist items that drop in the dungeon you enter.
 - **Forever content**: dungeons from ForeverDungeonJournal, optional forever-db data, Forever-only items marked with an F.
 - `/sw selftest` checks every part, `/sw perf` shows memory and CPU per addon.
 
@@ -61,7 +62,7 @@ Star items in the target panel. The **Wishlist** section of the window lists the
 ### Window and minimap button
 
 - **Left-click** the minimap button opens the browser. **Right-click** opens the settings. **Shift+left-click** opens the target panel (target drops). **Drag** moves the button around the minimap (the position is saved).
-- Settings pages: **Target** (open the panel, the key you chose, **Set key**), **Learned** (how much is stored, *Clear learned data* with a confirmation), **Alerts**, **Data sources**, **Map**, **Sharing**, **Forever**, **Settings**. Browser pages: Search, Wishlist, Zone.
+- Settings pages: **Target** (open the panel, the key you chose, **Set key**), **Learned** (how much is stored, *Clear learned data* with a confirmation), **Alerts**, **Data sources**, **Map**, **Sharing**, **Forever**, **Settings**. Browser pages: Search, Wishlist, Zone, Quest items. Seekwell is also in the minimap AddOns menu (left-click browser, right-click settings) and has a small entry in Options > AddOns with an **Open settings** button.
 
 ### Language
 
@@ -69,7 +70,7 @@ Seekwell is available in English and Czech. The default, `auto`, uses Czech when
 
 ## Settings page
 
-- **Basic** (on top): minimap button, "Drops from" lines on tooltips and how many, the wishlist line, owned items, alerts on/off.
+- **Basic** (on top): minimap button, "Drops from" lines on tooltips and how many, the wishlist line, owned items, alerts on/off, the dungeon reminder.
 - **Advanced** (click the heading; closed by default, Seekwell remembers it): tooltip details, Classic estimates, quest items, learning from loot, sharing, nameplate alerts, the ForeverDB memory option, map spot grouping, debug output and the `/sw status` / `/sw probe` buttons.
 - **Data sources**: a check or a grey cross for Tnny's Mob Loot, forever-db data, Seekwell_Locations and ForeverDungeonJournal, what each gives and how to get it. The page only looks at what is installed and loads nothing.
 - Hover any checkbox or slider for a one-sentence explanation. None of them needs `/reload`.
@@ -81,6 +82,21 @@ Seekwell is available in English and Czech. The default, `auto`, uses Czech when
 |---------|--------------|
 | `/sw` | Open or close the window |
 | `/sw target` | Show what drops from your target (same as the key) |
+| `/sw settings [section]` | The settings window (also `/sw options`) |
+| `/sw find <name>` / `/sw browse [text]` | Open an item or mob by name / open the browser with a search |
+| `/sw item <link or id>` | Print all known sources of an item (drops, vendors, quests) in chat |
+| `/sw wish add <name/link/id> [x20]` / `qty <name/id> <n>` / `del <name>` / `list` | Wishlist |
+| `/sw hunt <item or mob>` / `/sw hunt off` | Pin the hunt on the world map and minimap |
+| `/sw map [on\|off\|unhide]` | Map pins on or off; `unhide` shows the mobs you hid again |
+| `/sw zone` | The Zone page: mobs, wished drops and vendors of your zone |
+| `/sw dungeon [name]` | Forever dungeons (bosses, loot, quests, entrance) |
+| `/sw forever [on\|off]` | Search shows only Forever content; without an argument it lists the active Forever bridges |
+| `/sw alert ...` | Alerts, see Alerts below |
+| `/sw share on\|off\|status\|clear` | Sharing of learned data (off by default) |
+| `/sw fdb [status\|on\|off\|reload]` | The ForeverDB data addon |
+| `/sw locations on\|off\|status` | The Seekwell_Locations data |
+| `/sw perf` | Memory and CPU per addon, FPS and latency (diagnostic) |
+| `/sw needs` | The items your active quests still need, with where they drop (opens the Quest items page) |
 | `/sw status` | Version, Tinny data (counts, date), learned data, wishlist size |
 | `/sw selftest` | Checks every piece in the running game: one PASS / WARN / FAIL / SKIP line each and a summary (changes nothing you would notice) |
 | `/sw probe` | Which client APIs exist, Tinny tables and counts, whether your target's GUID is secret |
@@ -109,6 +125,7 @@ Stored in `SeekwellDB.settings`. The wishlist is in `SeekwellCharDB.wish`, one p
 | `dev` | false | Debug output |
 | `ui.advanced` | false | The Advanced group of the Settings page is open |
 | `map.cellYards` | 40 | Map spots of one mob closer than this many yards are merged into one pin with a number (Advanced) |
+| `alerts.dungeonReminder` | true | One chat line with the wishlist items that drop in the dungeon you enter (Settings > Basic) |
 | `panel` | centre right | Target panel position |
 
 ## Alerts
@@ -119,6 +136,14 @@ Window section **Alerts** (`/sw alert ...`, settings `settings.alerts`; the old 
 - **Wanted drop**: "Got <Item>" when a wished item reaches you. It counts only your own chat loot lines: items you loot, items handed to you (single items and stacks), things you craft or create, and rolls you win. The texts come from the game's own message strings, so other client languages (for example Czech) work the same way; lines about other players never count, and a chat line the game hides (secret value) is skipped.
 - **Wanted item up for roll**: "Wanted: <item> is up for roll" when a roll starts for a wishlist item you do not own yet. Seekwell never rolls for you. The event is registered only while alerts and "wanted drop" are on.
 - Commands: `/sw alert on|off|test|status|nameplates on|off|sound on|off|remove on|off|mob add|del <npcID|target>|mob list`.
+
+## Quest items (0.8.0)
+
+The **Quest items** page of the browser (also `/sw needs`) lists every item that an active quest still asks for and you do not have yet: the item, how many you have of how many, the quest, and the top three drop sources from Seekwell's data. Click a row to open the item (with "Pin the selection" on, the map pins follow it); **Pin** puts the hunt on the map. It reads the quest log when the page opens and after a quest log change (at most once a second, only while the page is shown); nothing is polled. A quest objective names its item only as text, so the item is found by its name (the client's own answer first, then Tinny's and the ForeverDB item names; case, apostrophe style and a plural "s" are forgiven, a partial name is not): an item Seekwell does not recognise is still listed ("item not recognised"), without sources or click; one it recognises but cannot place says "no known source". Quests under a collapsed zone heading in the quest log are not read.
+
+## Dungeon reminder (0.8.0)
+
+When you enter a dungeon or raid, Seekwell prints one chat line, once per entry: `Wishlist items that drop in <dungeon>: [item] [item] ...` (at most 6, then `+N more`). It needs the **ForeverDungeonJournal** data to know which items drop where; without it, or for an instance the journal does not list, it stays silent. Click an item in the line to open it in the browser (the link is a Seekwell link, handled through the game's `EventRegistry`; if that is missing the names are printed without links). Turn it off with **Settings > Basic > Remind me of wishlist items when I enter a dungeon** (`alerts.dungeonReminder`).
 
 ## Where does an item drop?
 
@@ -144,7 +169,7 @@ Content new in WoW Forever (items, mobs, dungeons that do not exist in Classic) 
 
 | Part | Meaning |
 |------|---------|
-| Disc colour | drop chance: grey < 1 %, white 1-10 %, green 10-30 %, gold > 30 %, light blue = unknown |
+| Dot size | drop chance band, so it does not depend on colour: small dot below 10 %, a little larger 10-30 %, larger with a thick rim above 30 %; the exact % is in the tooltip |
 | Glyph | skull = mob, coin = vendor, yellow ! = quest, portal = dungeon entrance |
 | Ring | cyan = a spot you learned yourself, thin dark = Classic spawn data, violet = dungeon entrance |
 | Number | several spots clustered into one (bigger pin) |

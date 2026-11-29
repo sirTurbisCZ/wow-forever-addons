@@ -2,7 +2,7 @@
 ## Title: Wayfarer
 ## Notes: Party and raid nameplate marks, one-key fishing, class procs and timers, a minimap button and one settings window.
 ## Author: tuma
-## Version: 0.4.1
+## Version: 0.5.0
 ## SavedVariables: WayfarerDB
 ## OptionalDeps: ForeverErrorLog
 ## DefaultState: enabled
@@ -10,6 +10,9 @@
 ## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Ability_Hunter_BeastCall
+## AddonCompartmentFunc: Wayfarer_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: Wayfarer_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: Wayfarer_OnCompartmentLeave
 
 Locale/Lang.lua
 Locale/enUS.lua
@@ -22,4 +25,6 @@ Modules/ProcHUD.lua
 Modules/ProcList.lua
 Modules/EasyFish.lua
 Modules/Settings.lua
+Modules/Compartment.lua
+Modules/SelfTest.lua
 Core.lua

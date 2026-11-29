@@ -12,7 +12,7 @@ local Config = BetterBackpack.Config
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "1.6.1"
+Config.VERSION = "1.7.0"
 
 local function CharVendorDefaults()
   return {
@@ -134,8 +134,9 @@ function Config.EnsureDB()
   local from = tonumber(db.schemaVersion) or 0
 
   -- Fast path (GetProfile runs per slot per redraw): this table was already migrated and defaulted this session and
-  -- the schema is current, so the profile / defaults / log checks below cannot change anything.
-  if Config._ensuredDB == db and from == CURRENT_SCHEMA and type(db.profile) == "table"
+  -- the schema is current or NEWER (a downgrade from a later version keeps its higher number, #72), so the profile /
+  -- defaults / log checks below cannot change anything.
+  if Config._ensuredDB == db and from >= CURRENT_SCHEMA and type(db.profile) == "table"
       and type(db.errors) == "table" and type(db.sessionLog) == "table" and type(db.actionTrace) == "table"
   then
     return db

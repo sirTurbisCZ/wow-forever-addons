@@ -10,7 +10,7 @@ It does not play for you: it never hooks a fish, never casts your rotation and n
 
 ## First five minutes
 
-1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.4.0 · /wf` in chat and a small round button at the minimap.
+1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.5.0 · /wf` in chat and a small round button at the minimap.
 2. Open the settings: left-click the minimap button or type `/wf`. Sections on the left: General, Party marks, Procs, Fishing. Hover any option for a one-line explanation.
 3. Worth changing now: in Party marks pick the colour mode; in Fishing choose your key; in Procs tick the buffs you want as icons.
 4. Check it works: join a group and look at the nameplates of your party; for procs use `/wf proc test` (out of combat).
@@ -29,6 +29,7 @@ If it does not work: a nameplate seen for the first time in combat gets its mark
 
 ### I want to use the minimap button
 - Left-click: settings window. Right-click: party marks on or off. Drag: move it around the minimap (saved).
+- No button? Wayfarer is also in the addon list of the minimap's addon button (click: settings), and in Options > AddOns > Wayfarer the **Open settings** button opens the same window.
 - Lost it? `/wf minimap reset`. Hide or show it: `/wf minimap off` / `on`, or Settings > General > Show the minimap button.
 
 ### I want the Arcane Blast stack meter (mage)
@@ -57,7 +58,40 @@ In combat the game hides your auras from addons. Wayfarer therefore lets a Blizz
 5. By hand: `/wf proc add <spellId>`; the id of a buff you have is shown by `/wf proc auras`. `/wf proc ids` lists the followed ids.
 
 ### I want procs on another class
-Shaman (Clearcasting from Elemental Focus, Flurry, Nature's Swiftness), druid (Clearcasting from Omen of Clarity, Nature's Grace, Nature's Swiftness), priest (Inner Focus, Spirit Tap, Power Infusion) and warlock (Shadow Trance) show an icon while the buff is up. There is no stack meter. These spell ids are not verified on Forever yet: if an icon is missing, run `/wf proc auras` while the buff is up and report the id and name, or add it yourself as in the previous recipe. Warrior, rogue, hunter and paladin have no built-in procs, but you can still tick buffs.
+Every class has built-in proc icons that show while the buff is up. There is no stack meter outside the mage.
+
+| Class | Proc | What it tells you | Ids |
+|---|---|---|---|
+| Mage | Clearcasting | your next spell costs no mana | tested |
+| Mage | Missile Barrage | Arcane Missiles is empowered (the game also lights up that spell) | tested |
+| Mage | Presence of Mind | your next spell is instant | tested |
+| Mage | Heating Up | crits stack and make the next Pyroblast faster (the game lights up Pyroblast) | unverified |
+| Mage | Fingers of Frost | 2 charges for 15 s | unverified |
+| Shaman | Clearcasting (Elemental Focus) | your next damage spell costs less mana | unverified |
+| Shaman | Flurry | faster attacks after a critical hit | unverified |
+| Shaman | Nature's Swiftness | your next nature spell is instant | unverified |
+| Shaman | Maelstrom Weapon | stacks up to 5, each makes Lightning Bolt 20 % faster and cheaper | unverified |
+| Druid | Clearcasting (Omen of Clarity) | your next spell costs no mana | unverified |
+| Druid | Nature's Grace | your next spell is cast faster | unverified |
+| Druid | Nature's Swiftness | your next nature spell is instant | unverified |
+| Druid | Eclipse | Wrath charges the next Starfires, up to 4 | unverified |
+| Priest | Inner Focus | your next spell costs no mana and crits more | unverified |
+| Priest | Spirit Tap | faster mana regeneration for a while after a kill | unverified |
+| Priest | Power Infusion | more spell power and cheaper spells for a short time | unverified |
+| Priest | Holy Purpose (Searing Light) | your next Holy Nova costs no mana | unverified |
+| Warlock | Shadow Trance (Nightfall) | your next Shadow Bolt is instant (the game lights up Shadow Bolt) | unverified |
+| Warlock | Decimation | a 10 s window that empowers Soul Fire | unverified |
+| Paladin | Infusion of Light | your next Holy Light is faster | unverified |
+| Paladin | Redoubt | more block chance for 10 s after you are hit | unverified |
+| Warrior | Enrage | an Enrage buff that can start after a damaging hit | unverified |
+| Warrior | Flurry | +10 % attack speed for 15 s | unverified |
+| Hunter | Quick Shots | +30 % ranged haste for 12 s | unverified |
+| Hunter | Rapid Killing | the next shot after a kill hits harder, 20 s | unverified |
+| Rogue | Remorseless | more crit on your next strike for 20 s after a kill | unverified |
+
+The icon only shows that the buff is on you; Wayfarer does not change what the buff does. The short descriptions are the usual Classic meaning or taken from the addon's code notes, so the exact numbers on Forever may differ. "Unverified" means the spell id comes from a public source and has not been confirmed on Forever yet: ids unverified, check with `/wf proc auras` while the buff is up. Wake of Fire, Revelation and Vengeance are left out on purpose (not sure enough), and so are abilities that merely become usable (Overpower, Revenge, Riposte, Mongoose Bite) and cooldown buffs.
+
+If an icon is missing: run `/wf proc auras` while the buff is up and report the id and name, or add it yourself as in the previous recipe.
 
 ### I want one-key fishing
 1. Settings > Fishing: Fish with one key is on by default, but nothing is bound until you choose a key.
@@ -69,7 +103,18 @@ Shaman (Clearcasting from Elemental Focus, Flurry, Nature's Swiftness), druid (C
 If it does not work: SKTools Easy Fishing and other one-key fishing addons overlap with this. Use only one of them on the same key; the settings and `/wf fish status` warn when another is active.
 
 ### I want to check what is going on
-`/wf status` shows what is enabled. `/wf proc status` says why the procs HUD runs or not. `/wf proc diag` (in combat with a proc up) shows what the client lets the addon read. `/wf fish status` shows the key and conflicts.
+`/wf status` shows what is enabled. `/wf proc status` says why the procs HUD runs or not. `/wf proc diag` (in combat with a proc up) shows what the client lets the addon read. `/wf fish status` shows the key and conflicts. `/wf selftest` checks the pieces in the running game (proc spell ids, the combat icon container, the fishing key binding round trip, an overlapping SKTools Easy Fishing, blocked actions) and prints one PASS / FAIL / SKIP line each; paste it into an issue if something is off.
+
+### I want to check that Wayfarer works in my game (selftest)
+1. Out of combat type `/wf selftest`.
+2. It prints one PASS, FAIL or SKIP line each for: the proc spell ids of your class (do they resolve with the expected name), the combat icon container, the fishing key (a test key is set and cleared again), an overlapping SKTools Easy Fishing, and the number of actions the game blocked (should be 0). The last line is a summary. The output is English.
+3. A FAIL on a proc id names the id and what the game answered: that id is wrong on Forever, report it with the output of `/wf proc auras`. SKIP means the check needs something first (for example to be out of combat).
+4. It changes nothing you would notice. Paste the output into an issue when something is off.
+
+### I want to report a problem
+1. Open the settings (`/wf`), click **Report a problem** at the bottom, press Ctrl+C in the box.
+2. The text holds: the issues link, the Wayfarer version, client build, locale, your class (for example MAGE), the versions of the loaded addons from this collection and your settings as `key=value` lines. It has no character, guild or realm names: only known setting keys are listed, a value is printed only when it is a short plain word or number (else `?`), and lists show only their numbers.
+3. Paste it into a new issue at https://github.com/sirTurbisCZ/wow-forever-addons/issues, add the output of `/wf selftest` and say what you did. Still glance over your own message for names before posting publicly.
 
 ### I want to change the language
 `/wf lang auto`, `/wf lang en` or `/wf lang cs`, or the Language button in Settings > General. Auto means Czech for a Czech client or when CzechForever is loaded. No `/reload` needed. Diagnostic output and the problem report stay English.
@@ -135,12 +180,13 @@ Also `/wayfarer`.
 | `/wf proc on` / `off` | Procs and timers |
 | `/wf proc test` / `unlock` / `lock` / `reset` | Place the HUD |
 | `/wf proc add <spellId>` / `ids` | Add a buff as proc / list followed ids |
+| `/wf proc auras` | List the buffs and debuffs on you with their ids (use it to check or report a proc id) |
 | `/wf proc container on` / `off` / `refresh` | Combat icon container or old icons only |
 | `/wf fish on` / `off` / `key <KEY>` / `clear` | One-key fishing |
 | `/wf lang auto` / `en` / `cs` | Language |
 | `/wf reset` | Default settings |
 | `/wf help` | Command list |
-| Diagnostics: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status` | see the recipe "I want to check what is going on" |
+| Diagnostics: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status`, `/wf selftest` | see the recipe "I want to check what is going on" |
 
 ## When something does not work
 
@@ -153,10 +199,19 @@ Also `/wayfarer`.
 
 ## Limits and good to know
 
-- Not verified in the game yet: that the container shows your own auras in combat on this client, the Arcane Blast window (assumed 18 s) and whether a new cast refreshes it (both are learned from the real aura; `/wf proc status` shows default or learned), and the proc ids of shaman, druid, priest and warlock.
+- Not verified in the game yet: that the container shows your own auras in combat on this client, the Arcane Blast window (assumed 18 s) and whether a new cast refreshes it (both are learned from the real aura; `/wf proc status` shows default or learned), and the proc ids of every class except the tested mage ones (Clearcasting, Missile Barrage, Presence of Mind). Some procs may therefore show no icon until the id is confirmed.
 - Procs without a glow (for example Clearcasting, Flurry) can only be shown in combat through the container.
 - Marks need friendly nameplates and are created out of combat.
 - Only your own class is tracked for built-in procs.
 - Nothing is sent anywhere; the saved data is the addon's settings.
+## Troubleshooting
+
+- **No icon for a proc:** the id may be wrong on Forever. Get the buff, run `/wf proc auras`, and report the id and name, or tick the buff under Settings > Procs > Buffs I can see now.
+- **No proc icons in combat:** `/wf proc diag` in combat with a proc up, then `/wf proc container off` for the old icons.
+- **No marks on nameplates:** turn on friendly player nameplates (Options > Nameplates) and be in a group; a plate first seen in combat gets its mark after the fight.
+- **Fishing key does nothing:** pick a key (`/wf fish key F`), equip a pole, `/wf fish status`; another one-key fishing addon (SKTools Easy Fishing) on the same key conflicts.
+- **No minimap button:** `/wf minimap reset`, or use the addon list of the minimap's addon button or Options > AddOns > Wayfarer.
+- **Something is off:** `/wf selftest`, then **Report a problem** and paste both into an issue. Errors: `/felog` if ForeverErrorLog is installed.
+
 <!-- screenshot: Arcane Blast meter with 4 pips and the countdown -->
 <!-- screenshot: party marks on nameplates -->

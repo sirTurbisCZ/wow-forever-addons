@@ -15,6 +15,7 @@ L.HELP_LINES = {
   "/wf proc — procs and timers: on/off/test/unlock/lock/reset",
   "/wf fish — one-key fishing: on/off/key <KEY>/clear",
   "/wf status — what is enabled",
+  "/wf selftest — check the pieces in the running game (PASS / FAIL / SKIP)",
   "/wf reset — restore default settings",
   "/wf lang auto/en/cs — interface language",
 }

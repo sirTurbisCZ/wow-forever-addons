@@ -24,7 +24,7 @@ Items are grouped into lanes: Junk, Consumables, Recipes, Materials, Gems, Gear,
 ### Junk lane and selling
 
 - Junk holds grey items plus anything you drag into it. The lane is always visible, even when empty, so you can drop items on it.
-- **Plain right-click** on an item at a vendor sells it; at a mailbox it attaches the item. (At the auction house a right-click tries to put the item into the sell slot of the classic auction window; this is not verified on this client. There is no bulk move to the auction house.)
+- **Plain right-click** on an item at a vendor sells it; at a mailbox it attaches the item. **Selling at the auction house is not supported yet:** Forever has only the new auction house window, so BetterBackpack does nothing there (a right-click uses the item as usual, nothing is picked up, there is no bulk move).
 - **Shift+right-click** on a stacked icon at a vendor or mailbox moves **all** physical stacks of that item.
 - **Sell button:** while a vendor window is open (and not in combat) the Junk lane header has a small **Sell** button. It does the same as Ctrl+Shift+right-click on the header; its tooltip shows what it sells and the value.
 - **Ctrl+Shift+right-click** on a lane header at a vendor, mailbox or bank moves the whole lane. The **Junk** lane sells everything in it, whatever its quality. Other lanes keep a safety filter (quest items, green or better, unknown quality are skipped). The **Trash** lane is never sold.
@@ -46,7 +46,7 @@ Weapons and armor show their item level as a small number in the top-left corner
 
 ## Settings (`/bb settings`)
 
-BetterBackpack has no minimap button. Open the settings with `/bb settings` or with the gear button on the bag.
+BetterBackpack has no minimap button. Open the settings with `/bb settings`, with the gear button on the bag, from the addon list of the minimap's addon button, or with the **Open settings** button under Options > AddOns > BetterBackpack.
 
 | Section | What |
 |---------|------|
@@ -77,9 +77,16 @@ At the bottom of the settings window: the addon version, **Reset to defaults** (
 |---------|--------|
 | `/bb` | Toggle bags |
 | `/bb on` / `/bb off` | Enable, or restore Blizzard's bags |
-| `/bb slots` | Slot button counters for diagnosing combat use (placed / shown / mouse / usable) |
+| `/bb slots` | Slot button counters for diagnosing combat use (placed / shown / mouse / usable), the state of our Esc handler (`esc=ok`) and the blocked-action count |
+| `/bb combat` | Timeline of the last 40 combat events: bag visible or parked, slot buttons shown / mouse-enabled, pending work, blocked actions, state-driver state; `/bb combat copy` opens it in a window to copy, `/bb combat clear` empties it. The same text is part of **Report a problem**. |
 | `/bb sort` / `/bb tidy` | Out-of-combat tidy (`SortBags` plus stack merge) |
 | `/bb settings` | Settings panel |
+| `/bb stack` | Merge partial stacks in the bags (out of combat) |
+| `/bb resetpos` | Put the bag window back at its default position (after combat when used in combat) |
+| `/bb bagkey` | Diagnostic: is the **B** key ours or another addon's (`ToggleBackpack ours=true`) |
+| `/bb bags` | Diagnostic: reagent bag and free-slot counts |
+| `/bb frame` / `/bb frame open` | Diagnostic: state of the bag frame (and open it) |
+| `/bb debug [on\|off]` | Debug trace to SavedVariables (not chat) |
 | `/bb search <text>` | Filter by name or item id (empty clears) |
 | `/bb filter <lane\|all>` | Show only one lane |
 | `/bb pin <itemID>` | Toggle a ghost pin for an item you do not own |
@@ -93,7 +100,7 @@ At the bottom of the settings window: the addon version, **Reset to defaults** (
 | `/bb reset all` | Reset everything, every character |
 | `/bb safe` | Release to Blizzard's bags |
 | `/bb dump` | Status, errors and the action trace tail |
-| `/bb selftest` | Wiring self-check (does not sell or move items) |
+| `/bb selftest` | Wiring self-check (does not sell or move items); ends with one PASS / FAIL / SKIP line each for the slot buttons after combat, our Esc handler (`esc=ok`), the blocked-action count, `DeleteCursorItem`, `C_Container.PickupContainerItem` and the readable fields of `GetContainerItemInfo`, and a summary (English) |
 | `/bb help` | Full list |
 
 Also `/betterbackpack`.
@@ -104,7 +111,7 @@ The interface is available in English and Czech (Čeština). The setting `langua
 
 - `/bb lang auto/en/cs` shows or sets the language; **Settings → Features → Language** cycles Auto / English / Čeština. Open windows and the bag are re-labelled at once.
 - The choice survives **Reset to defaults** and `/bb reset`.
-- Not translated: the commands themselves, the diagnostic commands (`/bb dump`, `selftest`, `slots`, `bags`, `frame`, `debug`, `trashtest`) and the "Report a problem" text, which stays English so it can be pasted into GitHub issues. Saved lane keys and item names stay as they are.
+- Not translated: the commands themselves, the diagnostic commands (`/bb dump`, `selftest`, `slots`, `combat`, `bags`, `frame`, `debug`, `trashtest`) and the "Report a problem" text, which stays English so it can be pasted into GitHub issues. Saved lane keys and item names stay as they are.
 - Czech texts are in `Locale/csCZ.lua` (English text -> Czech).
 
 ## Notes

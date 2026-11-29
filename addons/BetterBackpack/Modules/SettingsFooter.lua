@@ -94,6 +94,16 @@ function Footer.ReportText()
     out[#out + 1] = MONOREPO_ADDONS[i] .. " " .. AddonVersion(MONOREPO_ADDONS[i])
   end
   out[#out + 1] = ""
+  -- #70: the combat timeline (events, bag / slot state, blocked actions); no item, lane or character names
+  local CL = Mod("CombatLog")
+  if CL and CL.Text then
+    local okT, text = pcall(CL.Text)
+    if okT and type(text) == "string" then
+      out[#out + 1] = text
+      out[#out + 1] = ""
+    end
+  end
+  out[#out + 1] = ""
   out[#out + 1] = "Settings:"
   local lines = SettingLines()
   for i = 1, #lines do
@@ -166,9 +176,10 @@ local function EnsureReport()
   return f
 end
 
-function Footer.ShowReport()
+function Footer.ShowReport(override)
   local f = EnsureReport()
-  local text = Footer.ReportText()
+  -- a text given by the caller (/bb combat copy); the button passes its own frame, which is not a text
+  local text = type(override) == "string" and override or Footer.ReportText()
   reportBox._bbText = text
   reportBox:SetText(text)
   local _, lines = text:gsub("\n", "\n")

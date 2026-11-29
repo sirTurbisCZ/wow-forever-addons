@@ -10,7 +10,7 @@ Nehraje za tebe: nikdy za tebe neseká rybu, neseslá rotaci a nemění zdravotn
 
 ## Prvních pět minut
 
-1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.4.0 · /wf` a malé kulaté tlačítko u minimapy.
+1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.5.0 · /wf` a malé kulaté tlačítko u minimapy.
 2. Otevři nastavení: levý klik na tlačítko u minimapy nebo `/wf`. Vlevo jsou sekce Obecné (General), Značky skupiny (Party marks), Procs a Rybaření (Fishing). Po najetí myší na volbu se zobrazí vysvětlení.
 3. Co stojí za změnu hned: v Značky skupiny vyber barvy, v Rybaření klávesu, v Procs zaškrtni buffy, které chceš jako ikony.
 4. Ověř, že to funguje: vstup do skupiny a podívej se na nameplaty spoluhráčů; procs vyzkoušíš příkazem `/wf proc test` (mimo boj).
@@ -29,6 +29,7 @@ Když to nefunguje: nameplate poprvé spatřený v boji dostane značku až po b
 
 ### Chci používat tlačítko u minimapy
 - Levý klik: okno nastavení. Pravý klik: značky skupiny zap/vyp. Tažení: přesun kolem minimapy (uloží se).
+- Bez tlačítka? Wayfarer je i v seznamu doplňků u tlačítka doplňků na minimapě (klik: nastavení) a v Možnosti > AddOns > Wayfarer otevře stejné okno tlačítko **Otevřít nastavení**.
 - Ztratilo se? `/wf minimap reset`. Skrýt nebo ukázat: `/wf minimap off` / `on`, nebo Nastavení > Obecné > Zobrazit tlačítko u minimapy.
 
 ### Chci ukazatel stacků Arcane Blast (mág)
@@ -57,7 +58,40 @@ V boji hra skrývá tvoje aury před doplňky. Proto ikony kreslí kontejner aur
 5. Ručně: `/wf proc add <spellId>`; id buffu, který máš, ukáže `/wf proc auras`. `/wf proc ids` vypíše sledovaná id.
 
 ### Chci procs pro jinou třídu
-Šaman (Clearcasting z Elemental Focus, Flurry, Nature's Swiftness), druid (Clearcasting z Omen of Clarity, Nature's Grace, Nature's Swiftness), kněz (Inner Focus, Spirit Tap, Power Infusion) a černokněžník (Shadow Trance) mají ikonu, dokud buff trvá. Ukazatel stacků není. Tato id kouzel zatím nejsou na Forever ověřená: když ikona chybí, spusť `/wf proc auras`, dokud buff trvá, a nahlas id a jméno, nebo buff přidej sám podle předchozího postupu. Válečník, lupič, lovec a paladin vestavěné procs nemají, ale buffy zaškrtnout můžou.
+Každá třída má vestavěné proc ikony, které se ukážou, dokud buff trvá. Mimo mága není ukazatel stacků.
+
+| Třída | Proc | Co ti říká | Id |
+|---|---|---|---|
+| Mág | Clearcasting | další kouzlo nestojí manu | otestováno |
+| Mág | Missile Barrage | Arcane Missiles je posílené (hra toto kouzlo i rozsvítí) | otestováno |
+| Mág | Presence of Mind | další kouzlo je okamžité | otestováno |
+| Mág | Heating Up | krity se sčítají a další Pyroblast je rychlejší (hra rozsvítí Pyroblast) | neověřeno |
+| Mág | Fingers of Frost | 2 náboje na 15 s | neověřeno |
+| Šaman | Clearcasting (Elemental Focus) | další útočné kouzlo stojí méně many | neověřeno |
+| Šaman | Flurry | rychlejší útoky po kritu | neověřeno |
+| Šaman | Nature's Swiftness | další kouzlo přírody je okamžité | neověřeno |
+| Šaman | Maelstrom Weapon | stackuje do 5, každý zrychlí a zlevní Lightning Bolt o 20 % | neověřeno |
+| Druid | Clearcasting (Omen of Clarity) | další kouzlo nestojí manu | neověřeno |
+| Druid | Nature's Grace | další kouzlo se sesílá rychleji | neověřeno |
+| Druid | Nature's Swiftness | další kouzlo přírody je okamžité | neověřeno |
+| Druid | Eclipse | Wrath nabije další Starfiry, nejvýš 4 | neověřeno |
+| Kněz | Inner Focus | další kouzlo nestojí manu a víc kritá | neověřeno |
+| Kněz | Spirit Tap | rychlejší regenerace many po zabití | neověřeno |
+| Kněz | Power Infusion | na chvíli víc síly kouzel a levnější kouzla | neověřeno |
+| Kněz | Holy Purpose (Searing Light) | další Holy Nova nestojí manu | neověřeno |
+| Černokněžník | Shadow Trance (Nightfall) | další Shadow Bolt je okamžitý (hra rozsvítí Shadow Bolt) | neověřeno |
+| Černokněžník | Decimation | 10 s okno, které posílí Soul Fire | neověřeno |
+| Paladin | Infusion of Light | další Holy Light je rychlejší | neověřeno |
+| Paladin | Redoubt | po zásahu 10 s větší šance na blok | neověřeno |
+| Válečník | Enrage | buff Enrage, který se může spustit po zranění | neověřeno |
+| Válečník | Flurry | +10 % rychlosti útoku na 15 s | neověřeno |
+| Lovec | Quick Shots | +30 % rychlosti střelby na 12 s | neověřeno |
+| Lovec | Rapid Killing | další výstřel po zabití zasáhne silněji, 20 s | neověřeno |
+| Lupič | Remorseless | po zabití 20 s větší šance na kritický zásah dalšího úderu | neověřeno |
+
+Ikona jen ukazuje, že buff na tobě je; Wayfarer nemění, co buff dělá. Krátké popisy jsou obvyklý význam z Classicu nebo poznámky z kódu doplňku, takže přesná čísla na Forever se mohou lišit. „Neověřeno“ znamená, že id kouzla pochází z veřejného zdroje a na Forever ho zatím nikdo nepotvrdil: id neověřena, zkontroluj `/wf proc auras`, dokud buff trvá. Wake of Fire, Revelation a Vengeance jsou vynechané schválně (nejistota) a také schopnosti, které se jen stanou použitelnými (Overpower, Revenge, Riposte, Mongoose Bite), a buffy na cooldowny.
+
+Když ikona chybí: spusť `/wf proc auras`, dokud buff trvá, a nahlas id a jméno, nebo buff přidej sám podle předchozího postupu.
 
 ### Chci rybařit jednou klávesou
 1. Nastavení > Rybaření: Rybařit jednou klávesou je výchozí zapnuté, ale nic se nepřiřadí, dokud nezvolíš klávesu.
@@ -69,7 +103,18 @@ V boji hra skrývá tvoje aury před doplňky. Proto ikony kreslí kontejner aur
 Když to nefunguje: SKTools Easy Fishing a jiné doplňky s rybařením jednou klávesou se překrývají. Na jedné klávese používej jen jeden; nastavení i `/wf fish status` upozorní, že je aktivní jiný.
 
 ### Chci zjistit, co se děje
-`/wf status` ukáže, co je zapnuto. `/wf proc status` řekne, proč procs HUD běží či ne. `/wf proc diag` (v boji s aktivním procem) ukáže, co klient doplňku dovolí číst. `/wf fish status` ukáže klávesu a konflikty.
+`/wf status` ukáže, co je zapnuto. `/wf proc status` řekne, proč procs HUD běží či ne. `/wf proc diag` (v boji s aktivním procem) ukáže, co klient doplňku dovolí číst. `/wf fish status` ukáže klávesu a konflikty. `/wf selftest` zkontroluje části v běžící hře (id spellů procs, kontejner ikon v boji, nastavení a zrušení klávesy rybaření, překryv se SKTools Easy Fishing, blokované akce) a vypíše řádek PASS / FAIL / SKIP na každou; při potížích ho vlož do issue.
+
+### Chci zkontrolovat, že Wayfarer v mé hře funguje (selftest)
+1. Mimo boj napiš `/wf selftest`.
+2. Vypíše po jednom řádku PASS, FAIL nebo SKIP pro: id spellů procs tvé třídy (zda se přeloží na čekané jméno), kontejner ikon v boji, klávesu rybaření (zkušební klávesa se nastaví a zase zruší), překryv se SKTools Easy Fishing a počet akcí, které hra zablokovala (má být 0). Poslední řádek je souhrn. Výpis je anglicky.
+3. FAIL u id procu pojmenuje id a co hra odpověděla: takové id je na Forever špatně, nahlas ho s výpisem `/wf proc auras`. SKIP znamená, že kontrola potřebuje něco navíc (třeba být mimo boj).
+4. Nic znatelně nemění. Při potížích výpis vlož do issue.
+
+### Chci nahlásit problém
+1. Otevři nastavení (`/wf`), dole klikni na **Nahlásit problém** (Report a problem) a v okně stiskni Ctrl+C.
+2. Text obsahuje: odkaz na issues, verzi Wayfarer, build klienta, jazyk, tvou třídu (např. MAGE), verze načtených doplňků z této sbírky a tvé nastavení jako řádky `klíč=hodnota`. Neobsahuje jména postav, gild ani realmů: vypisují se jen známé klíče nastavení, hodnota jen když je to krátké prosté slovo nebo číslo (jinak `?`) a seznamy ukazují jen čísla.
+3. Vlož ho do nového issue na https://github.com/sirTurbisCZ/wow-forever-addons/issues, přidej výpis `/wf selftest` a napiš, co jsi dělal. I tak si svou zprávu před zveřejněním projdi, jestli v ní nejsou jména.
 
 ### Chci změnit jazyk
 `/wf lang auto`, `/wf lang en` nebo `/wf lang cs`, nebo tlačítko Jazyk v Nastavení > Obecné. Automaticky znamená česky pro český klient nebo s načteným CzechForever. `/reload` netřeba. Diagnostické výpisy a hlášení problému zůstávají anglicky.
@@ -135,12 +180,13 @@ Také `/wayfarer`.
 | `/wf proc on` / `off` | Procs a časovače |
 | `/wf proc test` / `unlock` / `lock` / `reset` | Umístění HUD |
 | `/wf proc add <spellId>` / `ids` | Přidá buff jako proc / vypíše sledovaná id |
+| `/wf proc auras` | Vypíše buffy a debuffy na tobě i s id (na kontrolu nebo nahlášení id procu) |
 | `/wf proc container on` / `off` / `refresh` | Kontejner pro ikony v boji, nebo jen staré ikony |
 | `/wf fish on` / `off` / `key <KEY>` / `clear` | Rybaření jednou klávesou |
 | `/wf lang auto` / `en` / `cs` | Jazyk |
 | `/wf reset` | Výchozí nastavení |
 | `/wf help` | Seznam příkazů |
-| Diagnostika: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status` | viz postup "Chci zjistit, co se děje" |
+| Diagnostika: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status`, `/wf selftest` | viz postup "Chci zjistit, co se děje" |
 
 ## Když něco nefunguje
 
@@ -153,10 +199,19 @@ Také `/wayfarer`.
 
 ## Omezení a co je dobré vědět
 
-- Zatím neověřeno ve hře: že kontejner v boji ukáže tvoje vlastní aury na tomto klientu, okno Arcane Blast (předpoklad 18 s) a zda ho nové seslání obnoví (obojí se učí ze skutečné aury; `/wf proc status` ukáže default nebo learned) a proc id šamana, druida, kněze a černokněžníka.
+- Zatím neověřeno ve hře: že kontejner v boji ukáže tvoje vlastní aury na tomto klientu, okno Arcane Blast (předpoklad 18 s) a zda ho nové seslání obnoví (obojí se učí ze skutečné aury; `/wf proc status` ukáže default nebo learned) a proc id všech tříd kromě otestovaných mágových (Clearcasting, Missile Barrage, Presence of Mind). Některý proc proto nemusí mít ikonu, dokud se id nepotvrdí.
 - Procs bez záře (např. Clearcasting, Flurry) lze v boji ukázat jen přes kontejner.
 - Značky potřebují nameplaty přátel a tvoří se mimo boj.
 - Vestavěné procs se sledují jen pro tvou třídu.
 - Nic se nikam neposílá; ukládá se jen nastavení doplňku.
+## Řešení potíží
+
+- **Proc nemá ikonu:** id může být na Forever špatně. Získej buff, spusť `/wf proc auras` a nahlas id a jméno, nebo buff zaškrtni v Nastavení > Procs > Buffy, které teď vidím.
+- **Žádné proc ikony v boji:** `/wf proc diag` v boji s aktivním procem, pak `/wf proc container off` vrátí staré ikony.
+- **Žádné značky na nameplatech:** zapni nameplaty přátelských hráčů (Možnosti > Nameplaty) a buď ve skupině; nameplate poprvé spatřený v boji dostane značku až po boji.
+- **Klávesa rybaření nic nedělá:** zvol klávesu (`/wf fish key F`), nasaď prut, `/wf fish status`; jiný doplněk s rybařením jednou klávesou (SKTools Easy Fishing) na stejné klávese se překrývá.
+- **Chybí tlačítko u minimapy:** `/wf minimap reset`, nebo použij seznam doplňků u tlačítka doplňků na minimapě či Možnosti > AddOns > Wayfarer.
+- **Něco nesedí:** `/wf selftest`, pak **Nahlásit problém** a obojí vlož do issue. Chyby: `/felog`, pokud je nainstalovaný ForeverErrorLog.
+
 <!-- screenshot: ukazatel Arcane Blast se 4 puntíky a odpočtem -->
 <!-- screenshot: značky skupiny na nameplatech -->

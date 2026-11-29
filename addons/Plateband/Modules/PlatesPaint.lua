@@ -1004,6 +1004,11 @@ do
       { filter = "HARMFUL", cf = { isFromPlayerOrPlayerPet = true }, label = "HARMFUL isFromPlayerOrPlayerPet" },
       { filter = "HARMFUL|PLAYER", label = "HARMFUL|PLAYER (own only)" },
     } }
+    if pr.myDebuffsFirst == true then
+      -- #79 "My debuffs first": the container shows only the debuffs this player cast (the client filters, also in combat);
+      -- the two attempts above stay as fallbacks if the client refuses the own-only filter.
+      table.insert(specs[1].tries, 1, { filter = "HARMFUL|PLAYER", label = "HARMFUL|PLAYER (My debuffs first)" })
+    end
     if pr.enemyBuffs ~= false then
       specs[#specs + 1] = { key = "pbEB", kind = "purge", tries = {
         { filter = "HELPFUL|DISPELLABLE", label = "HELPFUL|DISPELLABLE" },
@@ -1243,6 +1248,9 @@ do
   local function learn(tok)
     if inCombat() or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then
       return
+    end
+    if D.AurasSecret and D.AurasSecret() then
+      return -- #78: secret auras cannot be read; nothing to learn
     end
     local now = GetTime and GetTime() or 0
     if (now - (learnAt[tok] or -100)) < LEARN_EVERY_SEC then

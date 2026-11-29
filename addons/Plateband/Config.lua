@@ -12,7 +12,7 @@ local Config = Plateband.Config
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "0.9.1"
+Config.VERSION = "0.10.0"
 
 local function ProfileDefaults()
   return {
@@ -42,6 +42,8 @@ local function ProfileDefaults()
     useAuraContainer = true,
     -- 0.8.0: settings window. enemyBuffs off skips the dispellable-buff group.
     enemyBuffs = true,
+    -- 0.10.0 (#79): on enemy plates show only the debuffs the player cast (default off = unchanged behaviour).
+    myDebuffsFirst = false,
     minimap = { show = true, angle = 230 },
     -- 0.9.0 (#64): interface language, "auto" (Czech with a Czech client or CzechForever) | "en" | "cs".
     language = "auto",

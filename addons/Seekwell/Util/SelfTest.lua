@@ -297,6 +297,70 @@ function ST.Run()
     end
   end)
 
+  Try("language", function()
+    -- toggles the saved mode straight in the settings (no window re-translation) and puts it back
+    local Lg, CS = Seekwell.Lang, Seekwell.CS
+    local st = Config.Get()
+    local key
+    for _, k in ipairs({ "Remove", "Settings", "Alerts on", "Pin", "Test alert" }) do
+      if type(CS[k]) == "string" and CS[k] ~= "" and CS[k] ~= k then
+        key = k
+        break
+      end
+    end
+    if not (Lg and Lg.T and key) then
+      Add("WARN", "language", "no Czech strings loaded (Locale/csCZ*.lua)")
+      return
+    end
+    local before = st.language
+    st.language = "cs"
+    local cs = Lg.T(key)
+    local back = Lg.EN(cs)
+    st.language = "en"
+    local en = Lg.T(key)
+    st.language = before
+    local restored = st.language == before
+    Add((cs == CS[key] and en == key and back == key and restored) and "PASS" or "FAIL", "language",
+      string.format("cs: %s / en: %s (round trip %s, mode %s)", tostring(cs), tostring(en), back == key and "ok" or "BROKEN", tostring(Lg.Mode())))
+  end)
+
+  Try("chat links", function()
+    local R = Seekwell.Reminder
+    local ER = G("EventRegistry")
+    if not (R and R.ClicksHooked) then
+      Add("FAIL", "chat links", "UI/DungeonReminder.lua not loaded")
+    elseif not (type(ER) == "table" and ER.RegisterCallback) then
+      Add("WARN", "chat links", "EventRegistry missing: the dungeon reminder prints plain names")
+    else
+      Add(R.ClicksHooked() and "PASS" or "FAIL", "chat links", R.ClicksHooked() and "SetItemRef callback registered" or "SetItemRef callback NOT registered")
+    end
+  end)
+
+  Try("quest log", function()
+    local ql = G("C_QuestLog")
+    if type(ql) == "table" and ql.GetNumQuestLogEntries and ql.GetInfo and ql.GetQuestObjectives then
+      local n = Seekwell.QuestNeeds and #Seekwell.QuestNeeds.Compute().rows
+      Add("PASS", "quest log", "C_QuestLog" .. (n and string.format(", %d quest item(s) needed", n) or ""))
+    elseif G("GetNumQuestLogEntries") and G("GetQuestLogLeaderBoard") then
+      Add("WARN", "quest log", "no C_QuestLog: the classic quest log calls are used")
+    else
+      Add("FAIL", "quest log", "no quest log API: Quest items stays empty")
+    end
+  end)
+
+  Try("AddOns menu", function()
+    local fn = G("Seekwell_OnCompartmentClick")
+    local frame = G("AddonCompartmentFrame")
+    local S = G("Settings")
+    local cat = Seekwell.Compartment and Seekwell.Compartment.category
+    if type(fn) ~= "function" then
+      Add("FAIL", "AddOns menu", "Seekwell_OnCompartmentClick missing")
+    else
+      Add((frame and cat) and "PASS" or "WARN", "AddOns menu", string.format("click handler ok, compartment %s, Options > AddOns entry %s",
+        frame and "present" or "missing", cat and "registered" or (type(S) == "table" and "not registered" or "no Settings API")))
+    end
+  end)
+
   Try("error log", function()
     local fe = G("ForeverErrorLog")
     if not (fe and fe.GetErrors) then

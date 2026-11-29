@@ -353,12 +353,27 @@ local function Pickup(bag, slot)
   end
 end
 
+--- Give an unverified cursor item back (#68): ClearCursor returns it to the slot it was picked from; when it is still on
+--- the cursor and that slot is free, drop it there. Always returns false (nothing was destroyed).
+function Trash.PutBack(bag, slot)
+  pcall(ClearCursor)
+  if CursorItem() and bag ~= nil and slot ~= nil and not Slots.SlotOccupied(bag, slot) then
+    Pickup(bag, slot)
+  end
+  return false
+end
+
 --- Delete the stack at bag/slot (already on the cursor, or picked up here).
 --- Never touches a different item the player holds.
 local function DeleteStack(bag, slot, itemID)
   local held = CursorItem()
   if held then
-    if held ~= true and held ~= itemID then
+    if held == true then
+      -- The cursor holds an item whose id cannot be read (secret value): its identity is not verified, so it is never
+      -- deleted (#68). Put it back where it came from and say so.
+      return Trash.PutBack(bag, slot), "unreadable"
+    end
+    if held ~= itemID then
       return false, "busy"
     end
   else
@@ -370,7 +385,10 @@ local function DeleteStack(bag, slot, itemID)
     if not held then
       return false, "pickup"
     end
-    if held ~= true and held ~= itemID then
+    if held == true then
+      return Trash.PutBack(bag, slot), "unreadable"
+    end
+    if held ~= itemID then
       pcall(ClearCursor)
       return false, "mismatch"
     end

@@ -17,13 +17,13 @@ Problems or ideas: [Issues](https://github.com/sirTurbisCZ/wow-forever-addons/is
 
 ## What you see
 
-One row of small icons **directly above the name**, left-aligned with the health bar (or right after Blizzard's own debuff icons when they are visible). Each icon has a thin coloured border:
+One row of small icons **directly above the name**, left-aligned with the health bar (or right after Blizzard's own debuff icons when they are visible). Each icon has a coloured border, and the kind is also in the shape, so you can tell them apart without the colour (colour-blind safe):
 
-| Border | Meaning |
-|--------|---------|
-| Red | Debuff |
-| Green | Helpful effect on a friendly unit (HoT, shield, short buff) |
-| Gold | Enemy buff you can dispel or steal |
+| Colour | Shape | Meaning |
+|--------|-------|---------|
+| Red | Thin border (1 px) | Debuff |
+| Green | Thick border (2 px) | Helpful effect on a friendly unit (HoT, shield, short buff) |
+| Gold | Thick border and a small square in the top-right corner | Enemy buff you can dispel or steal |
 
 Icons disappear when the effect expires. Hover an icon for the tooltip of the effect. Clicks pass through, so clicking the plate still targets the unit.
 
@@ -33,6 +33,8 @@ Icons disappear when the effect expires. Hover an icon for the tooltip of the ef
 - debuffs you cast,
 - debuffs cast by other **players or player pets** (party, raid, or strangers fighting next to you),
 - buffs of the enemy that you can dispel or steal.
+
+With **My debuffs first** on, enemy plates show only the debuffs you cast; the debuffs of other players are hidden (see Limits below the settings table).
 
 Debuffs cast by NPCs/mobs are not shown.
 
@@ -58,11 +60,11 @@ Blizzard's own nameplate **buff** list, the **crowd-control** list beside the ba
 | `/pb size <n>` | Icon size hint (12–32); normally the size follows Blizzard's icons |
 | `/pb safe` | Turn the module off and restore Blizzard's lists |
 | `/pb reset` | Restore default settings (prints "settings reset") |
-| `/pb diagnose` | One-line status card of the target plate |
+| `/pb diagnose` (alias `/pb diag`) | One-line status card of the target plate |
 | `/pb tree` | Which frames of the target plate draw aura icons (for bug reports) |
 | `/pb dump` | Status, recent errors, last diagnose card |
 | `/pb watch on` / `off` | Print the card every ~2 s (off by default) |
-| `/pb selftest` | Quick check that the addon is wired correctly |
+| `/pb selftest` | Quick check that the addon is wired correctly, plus checks that need the live client (nameplate AuraContainer, `C_Secrets.ShouldAurasBeSecret`, the aura tooltip API, blocked-action count); each line says PASS, FAIL or SKIP |
 | `/pb dev on` / `off` | Developer telemetry (off by default) |
 | `/pb lang auto` / `en` / `cs` | Interface language (see Language below) |
 | `/pb ac on` / `off` / `status` | The row is drawn by Blizzard's AuraContainer (default **on**): works in combat on friendly units. `off` = the older Lua-drawn row; `status` says whether this client supports the container |
@@ -78,12 +80,17 @@ Type `/pb` or left-click the minimap button (drag it to move it; `/pb minimap` h
 | Enable Plateband | Same as `/pb on` / `/pb off` |
 | Friendly plates | Show the row on friendly and party plates |
 | Enemy buffs row | Show dispellable / stealable buffs of enemies (gold border) |
+| My debuffs first | Enemy plates show only the debuffs you cast; others are hidden. Default off |
 | Hover tooltips | Tooltip when you point at an icon |
 | Most icons per row | 1-16 |
 
-Under the options a small **preview** shows the three border colours with a line each (the same colours as the real icons), and every option has a tooltip. The footer shows the version and has two buttons: **Reset to defaults** (click twice within 3 seconds; same as `/pb reset`) and **Report a problem**, which opens a text box you can copy (Ctrl+C) into a GitHub issue: versions, client, locale and your settings as `key=value` lines, no personal data. After a new install Plateband prints `First time with Plateband? Settings: the minimap button or /pb.` once.
+Under the options a small **preview** shows the three border kinds with a line each (the same colours and shapes as the real icons: thin red, thick green, thick gold with a corner mark), and every option has a tooltip. The footer shows the version and has two buttons: **Reset to defaults** (click twice within 3 seconds; same as `/pb reset`) and **Report a problem**, which opens a text box you can copy (Ctrl+C) into a GitHub issue: versions, client, locale and your settings as `key=value` lines, no personal data. After a new install Plateband prints `First time with Plateband? Settings: the minimap button or /pb.` once.
 
-Enemy buffs row and Most icons per row are fixed when a plate's row is built, so the window shows "/reload needed" after you change them; these apply to plates created after a `/reload`, so a `/reload` is needed (nameplate frames are recycled, a row that is already built is not rebuilt). "Enemy buffs row" off also hides the dispellable enemy buffs of the older Lua-drawn row at once.
+Enemy buffs row, My debuffs first and Most icons per row are fixed when a plate's row is built, so the window shows "/reload needed" after you change them; these apply to plates created after a `/reload`, so a `/reload` is needed (nameplate frames are recycled, a row that is already built is not rebuilt). "Enemy buffs row" off also hides the dispellable enemy buffs of the older Lua-drawn row at once.
+
+**My debuffs first, limits:** it asks the AuraContainer for own debuffs only (`HARMFUL|PLAYER`), so the client filter decides, also in combat, and the row then holds only your debuffs (the "sort first" order of a mixed row is not possible with the container). Outside the container row (`/pb ac off`) it filters the icons Plateband paints itself; Blizzard's own debuff icons next to them are not touched. Debuffs whose caster is hidden by the client in combat are not added.
+
+**Settings entry in the game menus:** Plateband is also listed in the **AddOns menu** next to the minimap (click the entry to open the settings window; hover for a tooltip) and under **Options > AddOns > Plateband**, where one **Open settings** button does the same. Both only call Plateband's own window; Plateband never opens the Blizzard options category by code (that causes taint).
 
 ## Language
 
@@ -101,6 +108,7 @@ Stored in `PlatebandDB.profile`:
 | `auraWatchPlates` | true | Repaint any plate when its auras change (not only the target). Turn off to save CPU; needs `/reload` |
 | `gapTooltip` | true | Tooltip on icon hover. Off = icons ignore the mouse (needs `/reload`) |
 | `enemyBuffs` | true | Dispellable / stealable enemy buffs (needs `/reload`) |
+| `myDebuffsFirst` | false | Enemy plates show only your own debuffs (needs `/reload`) |
 | `minimap` | show, angle 230 | Minimap button state |
 | `language` | auto | Interface language: `auto`, `en` or `cs` (`/pb lang`) |
 | `welcomed` (in `PlatebandDB`, not the profile) | false until the first login | The one-time first-run line has been shown |

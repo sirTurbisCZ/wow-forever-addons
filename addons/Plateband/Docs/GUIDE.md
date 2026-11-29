@@ -11,7 +11,7 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 ## First five minutes
 
 1. Check the install: the folder must be exactly `World of Warcraft/_forever_/Interface/AddOns/Plateband/`, and Plateband must be enabled at character select. A NEW install needs a full game restart (`/reload` is not enough).
-2. At login you should see `[Plateband] v0.9.0 · /pb` in chat. A brand-new install also says "First time with Plateband? Settings: the minimap button or /pb."
+2. At login you should see `[Plateband] v0.10.0 · /pb` in chat. A brand-new install also says "First time with Plateband? Settings: the minimap button or /pb."
 3. Open the settings window with `/pb` or a left-click on the minimap button.
 4. Worth a look now: **Friendly plates** (do you want the row on party members?), **Enemy buffs row** and **Most icons per row**. The defaults suit most players.
 5. Check it works: enable nameplates, target an enemy, apply a debuff. A small icon with a red border appears above the name.
@@ -20,7 +20,7 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 
 ### I want to see what the row above the name shows
 1. Look at a nameplate with an effect on it: one row of small icons sits directly above the name, aligned with the health bar.
-2. Red border: debuff. Green border: helpful effect on a friendly unit (HoT, shield, short buff). Gold border: enemy buff you can dispel or steal.
+2. Red thin border: debuff. Green thick border: helpful effect on a friendly unit (HoT, shield, short buff). Gold thick border with a small square in the corner: enemy buff you can dispel or steal. The shape tells the kind apart without the colour.
 3. Enemies: your debuffs, debuffs of other players and their pets, and dispellable enemy buffs. Friendly units: any debuff of 5 minutes or less, and helpful effects of 60 seconds or less. Food, drink and long buffs are never added.
 
 ### I want to open the settings
@@ -40,6 +40,11 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 1. Tick or untick **Enemy buffs row (dispellable / stealable)**.
 2. The window shows "/reload needed". Type `/reload` for it to apply.
 
+### I want to see only my own debuffs on enemies
+1. Tick **My debuffs first** (default off). Enemy plates then show only the debuffs you cast; other players' debuffs are hidden.
+2. The window shows "/reload needed". Type `/reload` for it to apply.
+3. Limit: the AuraContainer filters own debuffs itself, also in combat, so the row holds only yours (no mixed "mine first" order). With `/pb ac off` it only filters the icons Plateband paints; Blizzard's own debuff icons stay. A debuff whose caster the client hides in combat is not added.
+
 ### I want hover tooltips on or off
 1. Tick or untick **Hover tooltips**. Off = icons ignore the mouse.
 2. Clicks always pass through to the plate, so you can still target the unit.
@@ -49,8 +54,18 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 1. Move the **Most icons per row** slider (1 to 16, default 12).
 2. Type `/reload`: rows that are already built are not rebuilt. Plates created after the reload use the new value.
 
-### I want to read the border colours
-1. Open `/pb`. Under the options the preview strip shows the three real colours with one line each: red = debuff on the unit, green = helpful effect on a friendly unit, gold = enemy buff you can dispel or steal.
+### I want to read the border colours and shapes
+1. Open `/pb`. Under the options the preview strip shows the three real borders with one line each: red thin = debuff on the unit, green thick = helpful effect on a friendly unit, gold thick with a corner mark = enemy buff you can dispel or steal.
+
+### I want to find the settings in the game menus
+1. Click the **AddOns** button next to the minimap and choose **Plateband**: the settings window opens.
+2. Or open **Options > AddOns > Plateband** and click **Open settings**.
+
+### I want to check that the addon works in my client
+1. Target an enemy with a visible nameplate, then type `/pb selftest`.
+2. Besides the wiring checks it has four checks on the live client, each PASS, FAIL or SKIP: the target plate holds an AuraContainer, the client answers whether auras are secret (`C_Secrets.ShouldAurasBeSecret`), the aura tooltip function exists, and the count of actions the game blocked in this session is 0. A FAIL names the broken fact (for example "target plate has no AuraContainer" or "ADDON_ACTION_BLOCKED count").
+3. SKIP means the check needs something first (for example a target with a nameplate).
+4. The last chat line is a summary, `selftest pass=N fail=N skip=N`; the lines are also in the session log. Paste a FAIL into an issue (with the output of `/pb diagnose` and `/pb tree`).
 
 ### I want to see party debuffs and Weakened Soul in combat
 1. Leave **Friendly plates** on. The row is drawn by Blizzard's AuraContainer, which works in combat on friendly units (default).
@@ -82,6 +97,7 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 | Enable Plateband | Aura row on or off (same as `/pb on`/`/pb off`) | on | no |
 | Friendly plates | Row on friendly and party plates too | on | no |
 | Enemy buffs row (dispellable / stealable) | Gold-border enemy buffs | on | yes |
+| My debuffs first | Enemy plates show only the debuffs you cast | off | yes |
 | Hover tooltips | Spell tooltip on hover; off = icons ignore the mouse | on | no (in combat: after it) |
 | Most icons per row | 1 to 16 | 12 | yes |
 | Language | Auto / English / Čeština | Auto | no |
@@ -121,5 +137,15 @@ The footer shows the version, **Reset to defaults** and **Report a problem**.
 
 - Combat: the AuraContainer row is verified in game on enemy and friendly plates in combat. The older row (`/pb ac off`) has combat limits on friendly units.
 - Conflicts with Plater, Platynator or SKTools are not tested; the advice to disable their aura display is general.
-- Enemy buffs and icon count need `/reload` because nameplate frames are recycled.
+- Enemy buffs, My debuffs first and icon count need `/reload` because nameplate frames are recycled.
+- When the client makes auras secret (in combat), Plateband does not poll them: icons already shown stay and disappear when their stored time is up.
 - Command words, `/pb tree`, `/pb dump` and the problem report stay in English even in Czech.
+
+## Troubleshooting
+
+- **No icons:** `/pb diagnose` should say `enabled=true`; if not, `/pb on`. Is Friendly plates on, are nameplates enabled in the game?
+- **A debuff is missing:** debuffs cast by NPCs are never shown; friendly units show debuffs of 5 minutes or less only; with **My debuffs first** on, other players' debuffs are hidden on enemies.
+- **My debuffs first, Enemy buffs row or the icon count did nothing:** they need `/reload`.
+- **No minimap button:** `/pb minimap`, or use the AddOns menu at the minimap or Options > AddOns > Plateband > **Open settings**.
+- **Doubled or foreign icons:** another nameplate addon is drawing auras; `/pb tree` shows who draws what, `/pb safe` switches Plateband off for a test.
+- **Something is off:** `/pb selftest`, then **Report a problem** and paste both into an issue. Errors: `/felog` if ForeverErrorLog is installed.

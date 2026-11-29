@@ -3,7 +3,8 @@
   A round pin: source ring (cyan = learned by you, thin dark = Classic data, violet = dungeon entrance),
   a disc in the drop-% colour band (grey < 1 %, white 1-10, green 10-30, gold > 30, light blue = unknown),
   and a glyph by kind (mob = skull, vendor = coin, quest = "!", entrance = portal). Clusters are bigger
-  and carry an outlined count. Textures are created in Lua and coloured with SetVertexColor only.
+  and carry an outlined count. Mob dots also grow with the band (green +2 px, gold +4 px and a thicker rim): a cue that
+  does not rely on colour. Textures are created in Lua and coloured with SetVertexColor only.
   Texture paths used here are the ones installed Classic-client addons use (see Docs/README.md).
 ]]
 
@@ -120,13 +121,17 @@ function PA.Build(f, size)
   return a
 end
 
+-- Non-colour cue (#83): green (10-30 %) and gold (> 30 %) look alike to a colour-blind player, so a mob dot also grows with
+-- its band (+2 px green, +4 px gold) and a gold dot gets a thicker rim. Grey, white and unknown stay the small dot.
+PA.BAND_GROW = { green = 2, gold = 4 }
+
 local function Layout(a, s)
   local cl = a.cluster and 3 or 0
   if a.kind == "mob" then
-    s = math.max(7, math.floor(s * 0.5 + 0.5)) -- small dot, like a gathering node
+    s = math.max(7, math.floor(s * 0.5 + 0.5)) + (PA.BAND_GROW[a.band] or 0) -- small dot, like a gathering node
   end
   s = s + cl
-  local ringPad = (a.kind == "mob" and 2) or (a.thinRing and 2 or 4)
+  local ringPad = (a.kind == "mob" and (a.band == "gold" and 4 or 2)) or (a.thinRing and 2 or 4)
   a.ring:SetSize(s, s)
   a.disc:SetSize(s - ringPad, s - ringPad)
   local g = math.floor((s - ringPad) * 0.72 + 0.5)

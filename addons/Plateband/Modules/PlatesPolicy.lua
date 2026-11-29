@@ -223,6 +223,7 @@ function D.ApplyGapPolicy(rows, tok, friendPlate, quiet)
     end
   end
   local j, dropped = 1, 0
+  local MyDebuffsOnly = not friendPlate and D.Profile and D.Profile().myDebuffsFirst == true
   -- Counters for /pb diagnose (pol=kept/noData/unknownType/buffRule/source/err).
   local st = { kept = 0, noData = 0, unknown = 0, buff = 0, source = 0, err = 0 }
   for i = 1, #rows do
@@ -266,6 +267,9 @@ function D.ApplyGapPolicy(rows, tok, friendPlate, quiet)
         why = "noData"
       elseif D.AuraIsOurPersonalOnly(data) then
         keep = true
+      elseif MyDebuffsOnly then
+        keep = false -- #79 "My debuffs first": other casters' debuffs are not added to the row
+        why = "source"
       elseif pub(data.isFromPlayerOrPlayerPet) == true then
         -- Cast by ANY player or player pet (the client flag does not mean "mine"): strangers fighting
         -- next to you count too. NPC / mob debuffs are the ones that stay hidden.
@@ -397,17 +401,26 @@ end
 
 --- Thin coloured border so buffs and debuffs in the one row can be told apart:
 --- green = helpful (HoT, shield, short buff), red = debuff, gold = enemy buff you can dispel / steal.
+--- #83: the kind is also in the SHAPE (readable without colour): debuff = 1 px border, helpful = 2 px border,
+--- purge = 2 px border plus a small square in the top-right corner of the icon.
+local BORDER_PX = { debuff = 1, helpful = 2, purge = 2 }
+local CORNER_PX = 5
+
 function D.ApplyGapBorder(button, row)
   if not button or type(row) ~= "table" then
     return
   end
   local helpful = row.isHelpful == true or row._pbHelpful == true
+  local kind = "debuff"
   local r, g, b = 0.85, 0.15, 0.15
   if row._pbKind == "purge" then
+    kind = "purge"
     r, g, b = 0.95, 0.75, 0.10
   elseif helpful then
+    kind = "helpful"
     r, g, b = 0.20, 0.80, 0.25
   end
+  local th = BORDER_PX[kind]
   local edges = button._pbEdges
   if not edges then
     edges = {}
@@ -415,25 +428,39 @@ function D.ApplyGapBorder(button, row)
       local t = button:CreateTexture(nil, "OVERLAY", nil, 7)
       edges[i] = t
     end
-    local th = 1
     edges[1]:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
     edges[1]:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
-    edges[1]:SetHeight(th)
     edges[2]:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
     edges[2]:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
-    edges[2]:SetHeight(th)
     edges[3]:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
     edges[3]:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-    edges[3]:SetWidth(th)
     edges[4]:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
     edges[4]:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
-    edges[4]:SetWidth(th)
     button._pbEdges = edges
   end
+  -- A reused button may change kind: thickness and corner follow the row.
+  edges[1]:SetHeight(th)
+  edges[2]:SetHeight(th)
+  edges[3]:SetWidth(th)
+  edges[4]:SetWidth(th)
   for i = 1, 4 do
     edges[i]:SetColorTexture(r, g, b, 1)
     edges[i]:Show()
   end
+  local corner = button._pbCorner
+  if kind == "purge" then
+    if not corner then
+      corner = button:CreateTexture(nil, "OVERLAY", nil, 7)
+      corner:SetSize(CORNER_PX, CORNER_PX)
+      corner:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+      button._pbCorner = corner
+    end
+    corner:SetColorTexture(r, g, b, 1)
+    corner:Show()
+  elseif corner then
+    corner:Hide()
+  end
+  button._pbBorderKind = kind
 end
 
 -- ---------------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 --[[
   Forever Error Log — lean capture of Lua errors into SavedVariables.
-  /felog [window]|help|list|dump|session|archive|clear|reset|minimap|blink  (+ on|off, ui|dev|taint|blink on|off)
+  /felog [window]|help|list|dump|session|archive|clear|reset|minimap|blink|selftest  (+ on|off, ui|dev|taint|blink on|off)
   Dev telemetry (diagnostic feed and session export) runs only after /felog dev on.
 ]]
 
@@ -708,6 +708,113 @@ ForeverErrorLog.GetErrors = function()
   return EnsureDB().errors
 end
 
+--- /felog selftest (#84): a diagnostic, English only. One PASS / FAIL / SKIP line per check and a summary.
+--- The deliberate error goes through the real handler (a probe stands in for the handler that was active before us, so no
+--- popup can appear); the stored entry is removed again afterwards.
+local SELFTEST_COLOR = { PASS = "|cff33ff33", FAIL = "|cffff4444", SKIP = "|cff999999" }
+
+local function RunSelfTest()
+  local out = {}
+  local function Add(status, name, detail)
+    out[#out + 1] = { status, name, detail or "" }
+  end
+  local db = EnsureDB()
+
+  -- 1 + 2: the handler chain
+  if not ourHandler then
+    Add("SKIP", "error handler", "not installed by us (BugGrabber mode or no seterrorhandler)")
+  elseif not db.enabled then
+    Add("SKIP", "error handler", "capture is off (/felog on)")
+  else
+    local list = db.errors
+    local msg = string.format("Interface\\AddOns\\ForeverErrorLog\\selftest.lua:1: selftest %s", tostring(GetTime and GetTime() or 0))
+    local evicted = #list >= Config.MAX_ERRORS and list[1] or nil
+    local savedPrintAt, savedSuppressed = lastPrintAt, suppressedPrints
+    local savedOriginal = originalHandler
+    local got
+    originalHandler = function(m)
+      got = m
+    end
+    lastPrintAt = GetTime and GetTime() or 0 -- keeps the chat line of the test error out of the chat
+    local ok, err = pcall(ourHandler, msg)
+    originalHandler = savedOriginal
+    lastPrintAt, suppressedPrints = savedPrintAt, savedSuppressed
+    local entry, at
+    for i = #list, 1, -1 do
+      if list[i].msg == msg then
+        entry, at = list[i], i
+        break
+      end
+    end
+    if not ok then
+      Add("FAIL", "error handler", "the handler threw: " .. SafeStr(err):sub(1, 120))
+    elseif entry and entry.addon == "ForeverErrorLog" and (entry.count or 1) == 1 then
+      Add("PASS", "error stored", "a deliberate error was stored with addon ForeverErrorLog")
+    elseif entry then
+      Add("FAIL", "error stored", string.format("stored with addon '%s' (want ForeverErrorLog), count %s", tostring(entry.addon), tostring(entry.count)))
+    else
+      Add("FAIL", "error stored", "the deliberate error was not stored")
+    end
+    if ok then
+      Add(got == msg and "PASS" or "FAIL", "original handler", got == msg and "the previous handler still receives the error" or "the previous handler did not receive the error")
+    end
+    if at then
+      table.remove(list, at)
+    end
+    if evicted and list[1] ~= evicted then
+      table.insert(list, 1, evicted) -- the test error pushed the oldest one out of a full log: put it back
+    end
+    lastRawMsg, lastRawAt, lastRawEntry = nil, 0, nil
+  end
+
+  -- 3: taint events
+  local reg = frame.IsEventRegistered
+  if type(reg) ~= "function" then
+    Add("SKIP", "taint events", "IsEventRegistered missing")
+  else
+    local a, b = frame:IsEventRegistered("ADDON_ACTION_BLOCKED"), frame:IsEventRegistered("ADDON_ACTION_FORBIDDEN")
+    Add(a and b and "PASS" or "FAIL", "taint events", string.format("ADDON_ACTION_BLOCKED=%s ADDON_ACTION_FORBIDDEN=%s", tostring(a and true or false), tostring(b and true or false)))
+  end
+
+  -- 4: stacks
+  if type(debugstack) ~= "function" then
+    Add("FAIL", "debugstack", "missing: errors are stored without a stack")
+  else
+    local ok, st = pcall(debugstack, 1)
+    Add(ok and type(st) == "string" and st ~= "" and "PASS" or "FAIL", "debugstack", ok and string.format("returns %d characters", type(st) == "string" and #st or 0) or "raised an error")
+  end
+
+  -- 5: the issue text stays under the limit even for a huge error
+  local W = ForeverErrorLog.Window
+  if not (W and W.IssueText) then
+    Add("SKIP", "issue text", "window module not loaded")
+  else
+    local big = { msg = string.rep("m", 100000), stack = string.rep("s", 100000), addon = "ForeverErrorLog", count = 1, first = 0, last = 0 }
+    local ok, text = pcall(W.IssueText, big, 1)
+    if ok and type(text) == "string" and #text <= 60000 then
+      Add("PASS", "issue text", string.format("%d characters for a 200000-character error (limit 60000)", #text))
+    else
+      Add("FAIL", "issue text", ok and string.format("%s characters (limit 60000)", type(text) == "string" and #text or "no text") or ("error: " .. SafeStr(text):sub(1, 120)))
+    end
+  end
+
+  local sum = { PASS = 0, FAIL = 0, SKIP = 0 }
+  for _, r in ipairs(out) do
+    sum[r[1]] = sum[r[1]] + 1
+  end
+  return out, sum
+end
+ForeverErrorLog.RunSelfTest = RunSelfTest
+
+local function PrintSelfTest()
+  local out, sum = RunSelfTest()
+  Print("selftest v" .. tostring(Config.VERSION) .. ":")
+  for _, r in ipairs(out) do
+    Print(string.format("  %s%s|r %s \226\128\148 %s", SELFTEST_COLOR[r[1]], r[1], r[2], r[3]))
+  end
+  Print(string.format("selftest: %s%d PASS|r, %s%d FAIL|r, %s%d SKIP|r", SELFTEST_COLOR.PASS, sum.PASS, SELFTEST_COLOR.FAIL, sum.FAIL, SELFTEST_COLOR.SKIP, sum.SKIP))
+end
+
 SLASH_FOREVERERRORLOG1 = "/felog"
 SLASH_FOREVERERRORLOG2 = "/ferrors"
 SLASH_FOREVERERRORLOG3 = "/forevererrors"
@@ -744,6 +851,11 @@ SlashCmdList.FOREVERERRORLOG = function(msg)
       end
     end
     Print(string.format(T(L.BLINK_STATUS or "minimap blink: %s — /felog blink on/off"), db.blink ~= false and T("on") or T("off")))
+    return
+  end
+
+  if cmd == "selftest" then
+    PrintSelfTest()
     return
   end
 

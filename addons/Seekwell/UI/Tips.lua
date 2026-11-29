@@ -13,6 +13,7 @@ Seekwell.Tips = {
   ["Show \"Seekwell: wishlist 3/20\" on tooltips of wishlist items"] = "Adds a gold line to tooltips of items on your wishlist: how many you have of how many you want.",
   ["Wishlist: leave items I already own out of alerts and hunts"] = "Items you already own enough of are ticked and no longer trigger alerts, hunts or the zone summary.",
   ["Alerts on"] = "Turns every alert toast off or on (wanted mobs, wanted drops, wanted items up for roll).",
+  ["Remind me of wishlist items when I enter a dungeon"] = "Prints one chat line with the wishlist items that drop in the dungeon you enter (needs ForeverDungeonJournal); click an item in it to open it.",
   -- Settings > Advanced
   ["Skip ours when the tooltip already has a \"Drops from\" list"] = "Does not add Seekwell lines to an item tooltip that already shows a \"Drops from\" list from another addon.",
   ["Include Classic estimates (Tinny's Classic data)"] = "Also shows estimated drop rates from the original Classic data (marked as estimates, grey) next to measured Forever ones.",

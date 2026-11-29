@@ -1948,6 +1948,13 @@ local function Layout(s, w, h)
 end
 B.Layout = Layout
 
+--- Button rows of the detail pane and the width they must fit (the test measures them in both languages):
+--- { { name, {buttons} } ... }, width of the pane.
+function B.ButtonRows()
+  local rw = math.max(200, sizeW - LEFT_W - GAP)
+  return { { "map row", { bMap, bClear, bWorld, bWp } }, { "wishlist row", { hWish, hQtyLabel, hQty, hLink } } }, rw - 28
+end
+
 local function OnEvent(_, event)
   if event ~= "GET_ITEM_INFO_RECEIVED" or not (sec and sec:IsShown()) or infoQueued then
     return

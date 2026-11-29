@@ -265,6 +265,37 @@ function T.FindItems(lower, limit)
   return out
 end
 
+--- Item id by exact name (Starter item table): `names` = candidate spellings, compared case-exact first and then
+--- case-insensitively, without keeping an index (the miss is cached by the caller). Lowest id wins; nil when absent.
+function T.ItemByName(names)
+  local it = Sub(Starter(), "item")
+  if not it or type(names) ~= "table" then
+    return nil
+  end
+  local want, lowerWant = {}, {}
+  for _, n in ipairs(names) do
+    want[n] = true
+    lowerWant[n:lower()] = true
+  end
+  local best
+  for id, e in pairs(it) do
+    local n = type(id) == "number" and type(e) == "table" and e[2]
+    if n and want[n] and (not best or id < best) then
+      best = id
+    end
+  end
+  if best then
+    return best
+  end
+  for id, e in pairs(it) do
+    local n = type(id) == "number" and type(e) == "table" and e[2]
+    if type(n) == "string" and lowerWant[n:lower()] and (not best or id < best) then
+      best = id
+    end
+  end
+  return best
+end
+
 --- Forget parsed entries (e.g. after Tinny data appeared later).
 T.generation = 0
 

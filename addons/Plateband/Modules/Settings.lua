@@ -15,7 +15,7 @@ Plateband.Settings = Mod
 local frame, button, dragging
 local widgets = {} -- refreshers
 local baseline -- values the containers were built with (captured at ADDON_LOADED)
-local PANEL_W, PANEL_H = 360, 430
+local PANEL_W, PANEL_H = 360, 466
 local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
 local RESET_CONFIRM_SECS = 3
 local MONOREPO = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog" }
@@ -29,7 +29,7 @@ local BORDER = { debuff = { 0.85, 0.15, 0.15 }, helpful = { 0.20, 0.80, 0.25 }, 
 local resetBtn, resetArmed, report, reportEdit
 local labels = {} -- relabelers: re-run on a language change (Mod.Relabel)
 
-local RELOAD_KEYS = { "enemyBuffs", "maxIcons" }
+local RELOAD_KEYS = { "enemyBuffs", "myDebuffsFirst", "maxIcons" }
 
 local function Profile()
   return Plateband.Config.GetProfile()
@@ -502,6 +502,16 @@ local function Build()
   end, tips.enemyBuffs)
   y = y - 28
   Check(f, function()
+    return T("My debuffs first")
+  end, y, function()
+    return Profile().myDebuffsFirst == true
+  end, function(on)
+    Profile().myDebuffsFirst = on
+    Refresh()
+    ReloadCheck()
+  end, tips.myDebuffs)
+  y = y - 28
+  Check(f, function()
     return T("Hover tooltips")
   end, y, function()
     return Profile().gapTooltip ~= false
@@ -531,7 +541,7 @@ local function Build()
   note:SetJustifyH("LEFT")
   note:SetTextColor(1, 0.6, 0.2)
   SetLabel(note, function()
-    return T(L().RELOAD_NOTE or "/reload needed: enemy buffs and icon count apply to plates created after /reload.")
+    return T(L().RELOAD_NOTE or "/reload needed: enemy buffs, My debuffs first and icon count apply to plates created after /reload.")
   end)
   note:Hide()
   f.reloadNote = note
@@ -571,7 +581,7 @@ local function Build()
 
   local lang = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   lang:SetSize(220, 22)
-  lang:SetPoint("TOPLEFT", 16, -298)
+  lang:SetPoint("TOPLEFT", 16, -326)
   local function langText()
     lang:SetText(string.format(T("Language: %s"), Plateband.Lang.ModeName(Plateband.Lang.Mode())))
   end
