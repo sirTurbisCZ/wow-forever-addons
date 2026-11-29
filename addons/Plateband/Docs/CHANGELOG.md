@@ -1,5 +1,11 @@
 # Plateband changelog
 
+## Release 0.10.1 — login error fix and shared code (#88 #89 #91)
+
+- **Fix (#89):** errors recorded while the addon loads are no longer wiped at login; only leftovers from earlier sessions are cleared.
+- **Internal (#88 #91):** language, first-run flag, reset and tooltip code unified with the other addons; `/pb lang` accepts upper case; the report heading 'Profile:' is now 'Settings:'; much larger test coverage of the aura policy and the plate flow.
+- **Known (#92):** with 'My debuffs first', a debuff flagged as cast by a player whose caster is hidden in combat is still shown (the client cannot tell whose it is); the container filter decides in combat.
+
 ## Release 0.10.0 — My debuffs first, shape cues, menu entries, selftest (#77 #78 #79 #80 #83 #84)
 
 - **#79 My debuffs first:** new checkbox (default off, profile key `myDebuffsFirst`). On enemy plates the AuraContainer row then asks the client for own debuffs only (`HARMFUL|PLAYER`, the old filters stay as fallbacks), and the icons Plateband paints itself drop other casters' debuffs. The client filter decides in combat; the mixed "mine first" order is not possible with the container, so other players' debuffs are hidden instead of sorted behind yours. Needs `/reload` like Enemy buffs row (the window says so).

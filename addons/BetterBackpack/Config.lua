@@ -9,10 +9,38 @@ local MAX_MSG = 2000
 BetterBackpack.Config = BetterBackpack.Config or {}
 local Config = BetterBackpack.Config
 
+-- BEGIN SHARED:Welcome v1
+-- The first-run line (issue #88). Shared by all five addons; tools/shared_check.lua compares the copies.
+-- db.welcomed is false only in a brand-new database (Defaults() carries welcomed = false). A database saved before the flag existed
+-- has none: it belongs to an upgrading user and counts as welcomed, so the line is never shown to someone who already uses the addon.
+--- Call once the saved database is known (EnsureDB): an old database without the flag is marked welcomed.
+function Config.WelcomeMigrate(db)
+  if type(db) == "table" and db.welcomed == nil then
+    db.welcomed = true
+  end
+end
+
+--- True exactly once, for a brand-new database (and sets the flag); the caller prints the line.
+function Config.TakeWelcome(db)
+  if type(db) == "table" and db.welcomed == false then
+    db.welcomed = true
+    return true
+  end
+  return false
+end
+
+--- A reset builds a fresh database: the flag of the old one survives, so the line never comes back.
+function Config.KeepWelcome(old, new)
+  if type(old) == "table" and type(new) == "table" and old.welcomed ~= nil then
+    new.welcomed = old.welcomed
+  end
+end
+-- END SHARED:Welcome
+
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "1.7.0"
+Config.VERSION = "1.7.1"
 
 local function CharVendorDefaults()
   return {
@@ -77,6 +105,7 @@ local function Defaults()
   return {
     schemaVersion = CURRENT_SCHEMA,
     profile = ProfileDefaults(),
+    welcomed = false, -- true once the first-run line was shown; an older database without it counts as welcomed
     errors = {},
     lastSelftest = nil,
     lastBlocked = nil,
@@ -141,6 +170,8 @@ function Config.EnsureDB()
   then
     return db
   end
+
+  Config.WelcomeMigrate(db) -- a database from before the flag belongs to an upgrading user: not a first run
 
   if from < 1 then
     EnsureProfile(db)
@@ -421,11 +452,11 @@ end
 --- character only; other characters keep their lanes, rules and vendor settings.
 function Config.Reset(scope)
   if scope == "all" or type(BetterBackpackDB) ~= "table" then
-    local welcomed = type(BetterBackpackDB) == "table" and BetterBackpackDB.welcomed or nil
+    local old = BetterBackpackDB
     local lang = type(BetterBackpackDB) == "table" and type(BetterBackpackDB.profile) == "table"
       and BetterBackpackDB.profile.language or nil
     BetterBackpackDB = Defaults()
-    BetterBackpackDB.welcomed = welcomed -- the first-run line is shown once, also after a full reset
+    Config.KeepWelcome(old, BetterBackpackDB) -- the first-run line is shown once, also after a full reset
     BetterBackpackDB.profile.language = lang or BetterBackpackDB.profile.language -- the language choice survives a reset (#64)
     return BetterBackpackDB
   end

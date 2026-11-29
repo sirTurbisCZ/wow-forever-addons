@@ -1,5 +1,9 @@
 # Seekwell changelog
 
+## Release 0.8.1 — shared code (#88)
+
+- **Internal (#88):** language, first-run flag, reset and tooltip code unified with the other addons; the language lookup no longer fails when the Czech table is missing; the first-run line is no longer shown again to users who upgrade.
+
 ## Release 0.8.0 — quest items, dungeon reminder, AddOns menu, colour-independent pins (#77 #81 #82 #83 #84)
 
 - **#81 Quest items.** A new **Quest items** page in the browser (nav entry, also `/sw needs`) lists the items your active quests still need and you do not have yet: item, have/need, the quest, and the top three drop sources from Seekwell's data. Click a row to open the item (the map pins follow it when "Pin the selection" is on), **Pin** puts the hunt on the map. The quest log is read with `C_QuestLog` (classic `GetQuestLogTitle` / `GetQuestLogLeaderBoard` as fallback); an objective names its item only as text, so the id comes from an exact item name match (an unknown name is listed without sources). No polling: the page reads the log when it opens and after `QUEST_LOG_UPDATE`, debounced to 1 s and only while shown. New: `Seekwell.QuestNeeds`, `UI/QuestNeeds.lua`.

@@ -12,6 +12,48 @@ local T = Seekwell.Lang.T
 
 local RESET_LABEL, CONFIRM_LABEL, CONFIRM_SECONDS = "Reset to defaults", "Really reset?", 3
 P.RESET_LABEL, P.CONFIRM_LABEL, P.CONFIRM_SECONDS = RESET_LABEL, CONFIRM_LABEL, CONFIRM_SECONDS
+-- BEGIN SHARED:TwoStep v1
+-- Shared by all five addons (issue #88); tools/shared_check.lua compares the copies.
+--- Two-step confirmation of a destructive button. Click() arms it on the first click (calls onArm) and returns true on a second
+--- click within `seconds` (it disarms first); every other click returns false. Disarm() puts the idle state back (calls onDisarm):
+--- the 3 s timer, OnHide and a refresh use it. A generation counter makes an older timer harmless; GetTime only bounds the
+--- confirming click, so a stub whose clock does not move still works.
+local function TwoStep(seconds, onArm, onDisarm)
+  local armed, gen, untilTime = false, 0, 0
+  local step = {}
+  function step.IsArmed()
+    return armed
+  end
+  function step.Disarm()
+    armed, gen = false, gen + 1
+    if onDisarm then
+      onDisarm()
+    end
+  end
+  function step.Click()
+    local now = GetTime and GetTime() or 0
+    if armed and now <= untilTime then
+      step.Disarm()
+      return true
+    end
+    armed, gen, untilTime = true, gen + 1, now + seconds
+    local mine = gen
+    if onArm then
+      onArm()
+    end
+    if C_Timer and C_Timer.After then
+      C_Timer.After(seconds, function()
+        if armed and gen == mine then
+          step.Disarm()
+        end
+      end)
+    end
+    return false
+  end
+  return step
+end
+-- END SHARED:TwoStep
+
 local TEX_OPEN, TEX_CLOSED = "Interface\\Buttons\\UI-MinusButton-Up", "Interface\\Buttons\\UI-PlusButton-Up"
 
 local function Settings()
@@ -331,26 +373,15 @@ function P.Build(sec, H)
   end))
 
   -- two-step reset: the first click arms the button for CONFIRM_SECONDS, the second performs the reset
-  local armed, gen = false, 0
-  local function Disarm()
-    armed, gen = false, gen + 1
+  local step = TwoStep(CONFIRM_SECONDS, function()
+    resetBtn:SetText(T("Really reset?"))
+  end, function()
     resetBtn:SetText(T("Reset to defaults"))
-  end
+  end)
   resetBtn:SetScript("OnClick", Seekwell.Safe("settings.reset", function()
-    if not armed then
-      armed, gen = true, gen + 1
-      local mine = gen
-      resetBtn:SetText(T("Really reset?"))
-      if C_Timer and C_Timer.After then
-        C_Timer.After(CONFIRM_SECONDS, function()
-          if armed and gen == mine then
-            Disarm()
-          end
-        end)
-      end
+    if not step.Click() then
       return
     end
-    Disarm()
     P.ResetNow()
     Layout()
     if Seekwell.Window and Seekwell.Window.Refresh then

@@ -22,6 +22,8 @@ local MAX_LINE = 600
 local PAINT_EXPORT_DEBOUNCE = 1.0
 
 local sessionBegun = false
+-- Identifies this load; error entries carry it so RecordChatLoaded can drop only the ones from earlier sessions.
+local SESSION_ID = string.format("%s-%s", tostring(time and time() or 0), tostring(math.random and math.random(1, 2147483646) or 0))
 local paintExportDirty = false
 local paintExportAt = 0
 
@@ -93,6 +95,10 @@ local function RebuildPaintExport(pt)
 end
 
 --- Runtime version = the loaded Config.VERSION (there is no io to compare against disk).
+function Mod.SessionId()
+  return SESSION_ID
+end
+
 function Mod.SyncRuntimeVersionFromInterface()
   return tostring((ns.Config and ns.Config.VERSION) or "?")
 end
@@ -156,9 +162,20 @@ function Mod.RecordChatLoaded(src)
   local ver = Mod.SyncRuntimeVersionFromInterface()
   local db = DB()
   db.runtimeVer = { ver = ver, at = Now(), src = "chat", load = src }
-  -- Fresh error ring per load (FELog archives its own ring itself; its reset is idempotent per load).
-  if type(db.errors) == "table" and wipe then
-    wipe(db.errors)
+  -- Drop only errors left over from earlier sessions (no or other session id); errors recorded earlier in this
+  -- load (e.g. at ADDON_LOADED) stay. FELog archives its own ring itself.
+  if type(db.errors) == "table" then
+    local list, keep = db.errors, 0
+    for i = 1, #list do
+      local e = list[i]
+      if type(e) == "table" and e.session == SESSION_ID then
+        keep = keep + 1
+        list[keep] = e
+      end
+    end
+    for i = #list, keep + 1, -1 do
+      list[i] = nil
+    end
   end
   if DevOn() then
     db.chatTruthLine = string.format("CHAT_LOADED ver=%s src=%s t=%s", ver, src, tostring(Now()))

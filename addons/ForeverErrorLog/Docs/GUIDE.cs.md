@@ -9,7 +9,7 @@ Forever Error Log (FElog) zachytává Lua chyby všech tvých addonů a ukládá
 ## Prvních pět minut
 
 1. Na výběru postavy otevři seznam addonů a zkontroluj, že je **ForeverErrorLog** zapnutý. Čerstvě nainstalovaný addon vyžaduje plný restart hry, `/reload` nestačí.
-2. Přihlas se. V chatu čekej řádek `[ForeverErrorLog] v0.5.0 · /felog`. Pokud končí `zachytávání VYPNUTO (/felog on)`, zachytávání je vypnuté: napiš `/felog on`.
+2. Přihlas se. V chatu čekej řádek `[ForeverErrorLog] v0.5.1 · /felog`. Pokud končí `zachytávání VYPNUTO (/felog on)`, zachytávání je vypnuté: napiš `/felog on`.
 3. Po úplně nové instalaci se jednou objeví i `Poprvé s ForeverErrorLog? /felog otevře okno s chybami.`
 4. Napiš `/felog`. Otevře se okno s chybami (prázdné je dobře: `Žádné uložené chyby.`). Samostatné okno nastavení neexistuje; volby jsou příkazy (viz Nastavení vysvětleno).
 5. Výchozí hodnoty nech: okno chyb od Blizzardu je vypnuté, chyby se sbírají potichu a tlačítko na minimapě bliká při nové chybě.

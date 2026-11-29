@@ -898,7 +898,7 @@ local function PaintLanguage(y)
   if not btn then
     btn = SmallButton(Content(), "", 190)
     btn:SetScript("OnClick", function()
-      Lang.Apply(Lang.NextMode(Lang.Mode()))
+      Lang.Cycle()
     end)
     btn:SetScript("OnEnter", function(self)
       if GameTooltip then

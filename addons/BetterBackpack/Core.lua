@@ -475,8 +475,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     end
     Print(string.format(L.LOADED or "v%s · /bb", tostring(Config.VERSION)))
     local db = EnsureDB()
-    if not db.welcomed then
-      db.welcomed = true
+    if Config.TakeWelcome(db) then
       Print(L.WELCOME)
     end
     return
@@ -1071,7 +1070,7 @@ function BetterBackpack.LangCommand(arg)
   local Lang = BetterBackpack.Lang
   arg = arg and arg:lower() or nil
   if arg and arg ~= "" then
-    if not Lang.Apply(arg) then
+    if not Lang.Set(arg) then
       Print(T("usage: /bb lang auto/en/cs"))
       return
     end

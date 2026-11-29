@@ -12,7 +12,7 @@ Nemá tlačítko u minimapy, zatím nepodporuje prodej v aukci a nenahrazuje okn
 
 ## Prvních pět minut
 
-1. Kontrola instalace: při výběru postavy otevři AddOns a zkontroluj, že je **BetterBackpack** zapnutý. NOVĚ nainstalovaný addon vyžaduje úplný restart hry; u pozdějších aktualizací stačí `/reload`. Po přihlášení uvidíš `[BetterBackpack] v1.7.0 · /bb`.
+1. Kontrola instalace: při výběru postavy otevři AddOns a zkontroluj, že je **BetterBackpack** zapnutý. NOVĚ nainstalovaný addon vyžaduje úplný restart hry; u pozdějších aktualizací stačí `/reload`. Po přihlášení uvidíš `[BetterBackpack] v1.7.1 · /bb`.
 2. Stiskni **B** (nebo napiš `/bb`). Tašky se otevřou jako jedno okno se sekcemi. Kliknutím na záhlaví sekci sbalíš nebo rozbalíš.
 3. Nastavení otevřeš příkazem `/bb settings` nebo tlačítkem ozubeného kola na tašce (také v seznamu doplňků u tlačítka doplňků na minimapě a tlačítkem **Otevřít nastavení** v Možnosti > AddOns > BetterBackpack). Vlevo: Lanes (Sekce), Custom lanes (Vlastní sekce), Trash (Koš), Lane rules (Pravidla sekcí), Features (Funkce). Žádné nastavení nevyžaduje `/reload`.
 4. Stojí za změnu hned: ve **Features** zapni **Auto-sell grey items at vendor** (Auto-prodej šedých předmětů), pokud chceš šedé předměty prodávat automaticky (ve výchozím stavu vypnuto), a v **Lanes** odškrtni sekce, které nechceš (jejich předměty půjdou do Ostatních).

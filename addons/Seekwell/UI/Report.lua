@@ -8,42 +8,91 @@ Seekwell = Seekwell or {}
 local R = {}
 Seekwell.Report = R
 
-R.URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
-R.ADDONS = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog" }
-local SKIP = { pos = true, panel = true } -- window / panel positions: noise, not settings
+-- BEGIN SHARED:Report v1
+-- The parts of the "Report a problem" text that are the same in all five addons (issue #88); tools/shared_check.lua compares the
+-- copies. Each addon still decides which sections its report has and how it lays the addon list out.
+local ReportKit = {}
+ReportKit.URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+ReportKit.ADDONS = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog", "Seekwell_Locations" }
 
-local function G(n)
-  return rawget(_G, n)
-end
-
-local function Meta(name, field)
-  local api = G("C_AddOns")
-  local f = (api and api.GetAddOnMetadata) or G("GetAddOnMetadata")
-  if not f then
+--- The Version metadata of an addon as a non-empty string, else nil (never errors).
+function ReportKit.Meta(name, field)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  if type(fn) ~= "function" then
     return nil
   end
-  local ok, v = pcall(f, name, field)
+  local ok, v = pcall(fn, name, field)
   if ok and type(v) == "string" and v ~= "" then
     return v
   end
   return nil
 end
 
---- "Name version" lines of the monorepo addons ("not installed" / "installed" when no version is known).
-function R.AddonLines()
+--- true / false, or nil when the client has no way to tell.
+function ReportKit.Loaded(name)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(fn, name)
+  if not ok then
+    return nil
+  end
+  return v and true or false
+end
+
+--- "1.2.3", "1.2.3 (not loaded)", "?" (loaded, no version) or "not installed". The addon that builds the report passes its own
+--- name and version (they win over the metadata).
+function ReportKit.AddonVersion(name, ownName, ownVersion)
+  if name == ownName then
+    return tostring(ownVersion or ReportKit.Meta(name, "Version") or "?")
+  end
+  local v = ReportKit.Meta(name, "Version")
+  local loaded = ReportKit.Loaded(name)
+  if not v then
+    return loaded and "?" or "not installed"
+  end
+  return loaded == false and (v .. " (not loaded)") or v
+end
+
+--- { "BetterBackpack 1.7.0", "Wayfarer 2.0.0 (not loaded)", "Seekwell not installed", ... }; the optional data addon only when installed.
+function ReportKit.AddonLines(ownName, ownVersion)
   local out = {}
-  for _, name in ipairs(R.ADDONS) do
-    local v = name == "Seekwell" and Seekwell.Config and Seekwell.Config.VERSION or Meta(name, "Version")
-    if not v then
-      local inst = Seekwell.DataSources and Seekwell.DataSources.Installed and Seekwell.DataSources.Installed(name)
-      v = inst and "installed (no version)" or "not installed"
+  for _, name in ipairs(ReportKit.ADDONS) do
+    local v = ReportKit.AddonVersion(name, ownName, ownVersion)
+    if v ~= "not installed" or name ~= "Seekwell_Locations" then
+      out[#out + 1] = name .. " " .. v
     end
-    out[#out + 1] = name .. " " .. tostring(v)
   end
   return out
 end
 
-local function Plain(v)
+--- The first lines of every report: issues link, `second` (addon name and version), client, locale.
+function ReportKit.Header(second)
+  local ver, build, toc = "?", "?", "?"
+  if type(GetBuildInfo) == "function" then
+    local ok, v, b, _, t = pcall(GetBuildInfo)
+    if ok then
+      ver, build, toc = tostring(v or "?"), tostring(b or "?"), tostring(t or "?")
+    end
+  end
+  local locale = "?"
+  if type(GetLocale) == "function" then
+    local ok, l = pcall(GetLocale)
+    if ok and l then
+      locale = tostring(l)
+    end
+  end
+  return {
+    "Report issues: " .. ReportKit.URL,
+    second,
+    string.format("Client: %s (build %s, interface %s)", ver, build, toc),
+    "Locale: " .. locale,
+  }
+end
+
+--- A value that is safe to paste into a public issue: a boolean, a number or a short word (never free text), else nil.
+function ReportKit.Plain(v)
   local t = type(v)
   if t == "boolean" or t == "number" then
     return tostring(v)
@@ -54,23 +103,63 @@ local function Plain(v)
   return nil
 end
 
-local function Flatten(prefix, tpl, cur, out)
+--- The numeric ids of an id list (values) or id set (keys), sorted, at most 100: "11,22" or "(empty)".
+local function IdList(cur)
+  local ids, seen = {}, {}
+  if type(cur) == "table" then
+    for k, v in pairs(cur) do
+      local id = type(v) == "number" and v or k
+      if type(id) == "number" and id == id and id > -1e9 and id < 1e9 and not seen[id] and #ids < 100 then
+        seen[id] = true
+        ids[#ids + 1] = id
+      end
+    end
+  end
+  table.sort(ids)
+  return #ids > 0 and table.concat(ids, ",") or "(empty)"
+end
+
+--- Appends "prefix.key=value" lines to `out`. The defaults template `tpl` is the ONLY source of key names (so nothing the player
+--- typed ever leaks in) and values go through Plain. opts.skip = { name = true } leaves keys out at every level; opts.idLists
+--- = true prints an empty template table as the numeric ids of the saved table (Wayfarer procHUD.learnedIds / userIds).
+function ReportKit.Flatten(out, prefix, tpl, cur, opts)
+  local skip = opts and opts.skip
   local keys = {}
   for k in pairs(tpl) do
-    if type(k) == "string" and not SKIP[k] then
+    if type(k) == "string" and not (skip and skip[k]) then
       keys[#keys + 1] = k
     end
   end
   table.sort(keys)
   for _, k in ipairs(keys) do
-    local d, v = tpl[k], cur and cur[k]
-    if type(d) == "table" then
-      Flatten(prefix .. k .. ".", d, type(v) == "table" and v or nil, out)
+    local d, v = tpl[k], nil
+    if type(cur) == "table" then
+      v = cur[k] -- (not `cur and cur[k] or nil`: that turns false into nil, i.e. "default")
+    end
+    if type(d) ~= "table" then
+      out[#out + 1] = prefix .. k .. "=" .. (ReportKit.Plain(v) or (v == nil and "default" or "?"))
+    elseif opts and opts.idLists and next(d) == nil then
+      out[#out + 1] = prefix .. k .. "=" .. IdList(v)
     else
-      local s = Plain(v)
-      out[#out + 1] = prefix .. k .. "=" .. (s or (v == nil and "default" or "?"))
+      ReportKit.Flatten(out, prefix .. k .. ".", d, v, opts)
     end
   end
+end
+-- END SHARED:Report
+
+local SKIP = { pos = true, panel = true } -- window / panel positions: noise, not settings
+
+--- "Name version" lines of the monorepo addons ("not installed" when there is no version metadata).
+function R.AddonLines()
+  local out = ReportKit.AddonLines("Seekwell", Seekwell.Config and Seekwell.Config.VERSION)
+  local DS = Seekwell.DataSources
+  for i = 1, #out do
+    local name = out[i]:match("^(%S+) not installed$")
+    if name and DS and DS.Installed and DS.Installed(name) then
+      out[i] = name .. " installed (no version)" -- there, but without Version metadata
+    end
+  end
+  return out
 end
 
 --- "key=value" lines of the settings. Only keys of the defaults are listed (so nothing else ever leaks in).
@@ -80,26 +169,16 @@ function R.SettingsLines()
   local okC, cur = pcall(C.Get)
   local okD, tpl = pcall(C.SettingsDefaults)
   if okD and type(tpl) == "table" then
-    Flatten("", tpl, okC and cur or nil, out)
+    ReportKit.Flatten(out, "", tpl, okC and cur or nil, { skip = SKIP })
   end
   return out
 end
 
 function R.Text()
-  local lines = {}
+  local lines = ReportKit.Header("Seekwell v" .. tostring(Seekwell.Config and Seekwell.Config.VERSION or "?"))
   local function Add(s)
     lines[#lines + 1] = s
   end
-  Add("Report issues: " .. R.URL)
-  Add("Seekwell " .. tostring(Seekwell.Config and Seekwell.Config.VERSION or "?"))
-  local okB, ver, build, date, toc = pcall(G("GetBuildInfo") or function() end)
-  if okB and ver then
-    Add(string.format("Client: %s (build %s, %s, interface %s)", tostring(ver), tostring(build), tostring(date), tostring(toc)))
-  else
-    Add("Client: unknown")
-  end
-  local okL, loc = pcall(G("GetLocale") or function() end)
-  Add("Locale: " .. tostring(okL and loc or "unknown"))
   Add("")
   Add("Addons:")
   for _, l in ipairs(R.AddonLines()) do

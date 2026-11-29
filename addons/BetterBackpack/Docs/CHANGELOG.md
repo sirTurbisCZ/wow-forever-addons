@@ -1,5 +1,11 @@
 # BetterBackpack changelog
 
+## Release 1.7.1 — two small fixes and shared code (#88 #91 #92)
+
+- **Fix (#92):** the Trash 'don't ask again' checkbox now really turns the confirmation off (it always stayed on).
+- **Fix (#92):** a scheduled sale no longer runs after the vendor window was closed.
+- **Internal (#88):** language, first-run flag, two-step reset and tooltip code unified with the other addons; the problem report lists settings from the defaults template only; much larger test coverage of Trash, VendorJunk, Context and OpenClose (#91).
+
 ## Release 1.7.0 — combat diagnostics and safety fixes (#68 #69 #70 #71 #72 #77 #84)
 
 - **New (#70):** `/bb combat` prints a timeline of the last 40 combat events (combat start / end, the 0.3 s checks after them, bag opened / closed / ESC in combat, the after-combat re-sync, blocked actions). Each line carries the state at that moment: in combat, bag visible, bag parked, slot buttons mouse-enabled / placed and shown, pending deferred work, blocked-action count and the state of the secure driver. `/bb combat copy` shows the text in a window you can copy from, `/bb combat clear` empties it. The text is also part of **Report a problem** (no item, lane or character names). New module `Modules/CombatLog.lua`: a ring of 40 reused entries, nothing runs per frame, nothing is allocated per event; `ADDON_ACTION_FORBIDDEN` is now listened to as well as `ADDON_ACTION_BLOCKED`. `/bb slots` additionally prints `esc=` (state of our Esc handler: `ok`, `replaced` by another addon or `none`) and `blocked=`.

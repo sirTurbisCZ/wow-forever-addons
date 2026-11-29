@@ -11,7 +11,7 @@ Neobléká nameplaty, nebarví lišty zdraví, nehýbe jménem, nemá okno taše
 ## Prvních pět minut
 
 1. Zkontroluj instalaci: složka musí být přesně `World of Warcraft/_forever_/Interface/AddOns/Plateband/` a Plateband musí být zapnutý při výběru postavy. NOVÁ instalace chce úplný restart hry (`/reload` nestačí).
-2. Po přihlášení uvidíš v chatu `[Plateband] v0.10.0 · /pb`. Zcela nová instalace napíše i „First time with Plateband? Settings: the minimap button or /pb." (v češtině „Poprvé s Plateband? Nastavení: tlačítko u minimapy nebo /pb.").
+2. Po přihlášení uvidíš v chatu `[Plateband] v0.10.1 · /pb`. Zcela nová instalace napíše i „First time with Plateband? Settings: the minimap button or /pb." (v češtině „Poprvé s Plateband? Nastavení: tlačítko u minimapy nebo /pb.").
 3. Okno nastavení otevřeš příkazem `/pb` nebo levým klikem na tlačítko u minimapy.
 4. Hned stojí za pohled: **Přátelské nameplaty**, **Řada buffů nepřátel** a **Max. ikon v řadě**. Výchozí hodnoty vyhovují většině hráčů.
 5. Ověření ve hře: zapni nameplaty, označ nepřítele a nasaď debuff. Nad jménem se objeví malá ikona s červeným okrajem.

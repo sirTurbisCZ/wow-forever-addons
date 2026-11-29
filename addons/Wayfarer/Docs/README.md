@@ -82,6 +82,7 @@ A small HUD of its own (it never attaches to Blizzard frames):
 | `/wf proc container on` / `off` / `refresh` | Combat icon container (Blizzard's aura container) or only the old icons; `refresh` rebuilds it; without an argument it shows the state |
 | `/wf proc diag` | Diagnostic, run in combat with a proc up: what the client lets the addon read |
 | `/wf proc auras` | Diagnostic: your buffs and debuffs with their ids (check or report a proc id) |
+| `/wf probe cdm` | Diagnostic (read-only): what the client lets the addon see of Blizzard's Cooldown Manager and the cooldown / aura APIs, printed as PASS / INFO lines. Run it out of combat. `/wf probe cdm arm` samples again 2 s into the next combat and when it ends, and prints both after combat; `/wf probe cdm cancel` stops the wait |
 | `/wf proc debug` | Diagnostic toggle: every cast of yours prints its spell id and name |
 | `/wf proc add <spellId>` / `ids` | Show one more buff as a proc (same as ticking it in Settings > Procs) / list the followed ids |
 | `/wf status` | What is enabled |
@@ -94,7 +95,7 @@ Also `/wayfarer`.
 
 ## Language
 
-The interface (settings window, tooltips, chat lines) is available in English and Czech. Debug and status output (`/wf status`, `/wf selftest`, `/wf proc diag`, `/wf proc status`) and the text of **Report a problem** stay in English so issues can be read on GitHub.
+The interface (settings window, tooltips, chat lines) is available in English and Czech. Debug and status output (`/wf status`, `/wf selftest`, `/wf proc diag`, `/wf proc status`, `/wf probe cdm`) and the text of **Report a problem** stay in English so issues can be read on GitHub.
 
 - `auto` (default): Czech when the game client is `csCZ` or the **CzechForever** addon is loaded (it ships fonts with Czech letters), otherwise English. The default game fonts may lack Czech letters, so a non-Czech client without CzechForever stays in English.
 - `/wf lang auto`, `/wf lang en` or `/wf lang cs`, or the **Language** button in Settings > General (cycles Auto, English, Čeština). Open windows are updated at once; no `/reload` is needed.

@@ -8,7 +8,7 @@
 ## AddonCompartmentFunc: Seekwell_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: Seekwell_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: Seekwell_OnCompartmentLeave
-## Version: 0.8.0
+## Version: 0.8.1
 ## SavedVariables: SeekwellDB
 ## SavedVariablesPerCharacter: SeekwellCharDB
 ## OptionalDeps: ForeverErrorLog, TnnysMobLoot, ForeverDungeonJournal, ForeverDBData

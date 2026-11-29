@@ -62,10 +62,11 @@ function Plateband.RecordError(context, err)
     end
   end
 
+  local sid = SessionLog and SessionLog.SessionId and SessionLog.SessionId() or nil
   local list = db.errors
   for i = 1, #list do
     local e = list[i]
-    if e.msg == msg and e.context == ctx then
+    if e.msg == msg and e.context == ctx and e.session == sid then
       e.count = (e.count or 1) + 1
       e.last = Now()
       if stack ~= "" then
@@ -85,6 +86,7 @@ function Plateband.RecordError(context, err)
     first = Now(),
     last = Now(),
     count = 1,
+    session = sid,
   }
   while #list > Config.MAX_ERRORS do
     table.remove(list, 1)

@@ -196,8 +196,7 @@ local function PrintLoadedLine()
   else
     Print(string.format(T(L.LOADED or "v%s · /felog"), ver))
   end
-  if db.welcomed == false then
-    db.welcomed = true
+  if Config.TakeWelcome(db) then
     Print(T(L.WELCOME or "First time with ForeverErrorLog? /felog opens the error window."))
   end
 end

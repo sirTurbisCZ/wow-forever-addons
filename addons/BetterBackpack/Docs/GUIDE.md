@@ -10,7 +10,7 @@ It has no minimap button, does not support selling at the auction house yet and 
 
 ## First five minutes
 
-1. Install check: at character select, open AddOns and make sure **BetterBackpack** is enabled. A NEWLY installed addon needs a full game restart; for later updates `/reload` is enough. At login you should see `[BetterBackpack] v1.7.0 · /bb`.
+1. Install check: at character select, open AddOns and make sure **BetterBackpack** is enabled. A NEWLY installed addon needs a full game restart; for later updates `/reload` is enough. At login you should see `[BetterBackpack] v1.7.1 · /bb`.
 2. Press **B** (or type `/bb`). Your bags open as one window with lanes. Click a lane header to collapse or expand it.
 3. Open the settings with `/bb settings` or the gear button on the bag (also in the addon list of the minimap's addon button, and as the **Open settings** button under Options > AddOns > BetterBackpack). Left side: Lanes, Custom lanes, Trash, Lane rules, Features. No setting needs a `/reload`.
 4. Worth changing now: in **Features** switch on **Auto-sell grey items at vendor** if you want grey items sold automatically (off by default), and in **Lanes** untick lanes you do not want (their items go to Other).
