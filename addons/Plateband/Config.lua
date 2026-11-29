@@ -9,10 +9,38 @@ local MAX_MSG = 2000
 Plateband.Config = Plateband.Config or {}
 local Config = Plateband.Config
 
+-- BEGIN SHARED:Welcome v1
+-- The first-run line (issue #88). Shared by all five addons; tools/shared_check.lua compares the copies.
+-- db.welcomed is false only in a brand-new database (Defaults() carries welcomed = false). A database saved before the flag existed
+-- has none: it belongs to an upgrading user and counts as welcomed, so the line is never shown to someone who already uses the addon.
+--- Call once the saved database is known (EnsureDB): an old database without the flag is marked welcomed.
+function Config.WelcomeMigrate(db)
+  if type(db) == "table" and db.welcomed == nil then
+    db.welcomed = true
+  end
+end
+
+--- True exactly once, for a brand-new database (and sets the flag); the caller prints the line.
+function Config.TakeWelcome(db)
+  if type(db) == "table" and db.welcomed == false then
+    db.welcomed = true
+    return true
+  end
+  return false
+end
+
+--- A reset builds a fresh database: the flag of the old one survives, so the line never comes back.
+function Config.KeepWelcome(old, new)
+  if type(old) == "table" and type(new) == "table" and old.welcomed ~= nil then
+    new.welcomed = old.welcomed
+  end
+end
+-- END SHARED:Welcome
+
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "0.10.0"
+Config.VERSION = "0.10.1"
 
 local function ProfileDefaults()
   return {
@@ -42,7 +70,7 @@ local function ProfileDefaults()
     useAuraContainer = true,
     -- 0.8.0: settings window. enemyBuffs off skips the dispellable-buff group.
     enemyBuffs = true,
-    -- 0.10.0 (#79): on enemy plates show only the debuffs the player cast (default off = unchanged behaviour).
+    -- 0.10.1 (#79): on enemy plates show only the debuffs the player cast (default off = unchanged behaviour).
     myDebuffsFirst = false,
     minimap = { show = true, angle = 230 },
     -- 0.9.0 (#64): interface language, "auto" (Czech with a Czech client or CzechForever) | "en" | "cs".
@@ -117,9 +145,7 @@ function Config.EnsureDB()
 
   local db = PlatebandDB
   local from = tonumber(db.schemaVersion) or 0
-  if db.welcomed == nil then
-    db.welcomed = true -- a database from before 0.9.0: not a first run
-  end
+  Config.WelcomeMigrate(db) -- a database from before 0.9.0: not a first run
 
   if from < 1 then
     EnsureProfile(db)
@@ -347,11 +373,9 @@ function Config.EnsureDB()
 end
 
 function Config.Reset()
-  local welcomed = type(PlatebandDB) == "table" and PlatebandDB.welcomed
+  local old = PlatebandDB
   PlatebandDB = Defaults()
-  if welcomed ~= nil then
-    PlatebandDB.welcomed = welcomed -- a reset does not bring the first-run line back
-  end
+  Config.KeepWelcome(old, PlatebandDB) -- a reset does not bring the first-run line back
   return PlatebandDB
 end
 

@@ -15,13 +15,10 @@ FE.Window = W
 
 local PAGE_SIZE = 20
 local MAX_TEXT = 60000
-local MONOREPO = { "ForeverErrorLog", "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "Seekwell_Locations" }
 
-local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
 local CLEAR_CONFIRM_SECS = 3
 
 local frame, edit, scroll, pageLabel, titleLabel, clearBtn, filterBtn
-local clearArmedUntil = 0
 local view, page = "session", 1
 local filter -- addon name the list is limited to; nil = all addons
 local spans = {} -- character ranges of the entries on the current page: { from, to, e, i }
@@ -33,40 +30,148 @@ local function DB()
   return Config.EnsureDB()
 end
 
-local function Meta(name, field)
-  local fn = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  if not fn then
+-- BEGIN SHARED:Report v1
+-- The parts of the "Report a problem" text that are the same in all five addons (issue #88); tools/shared_check.lua compares the
+-- copies. Each addon still decides which sections its report has and how it lays the addon list out.
+local ReportKit = {}
+ReportKit.URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+ReportKit.ADDONS = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog", "Seekwell_Locations" }
+
+--- The Version metadata of an addon as a non-empty string, else nil (never errors).
+function ReportKit.Meta(name, field)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  if type(fn) ~= "function" then
     return nil
   end
   local ok, v = pcall(fn, name, field)
-  return ok and v or nil
+  if ok and type(v) == "string" and v ~= "" then
+    return v
+  end
+  return nil
 end
 
-local function IsLoaded(name)
-  local fn = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  if not fn then
-    return false
+--- true / false, or nil when the client has no way to tell.
+function ReportKit.Loaded(name)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if type(fn) ~= "function" then
+    return nil
   end
   local ok, v = pcall(fn, name)
-  return ok and v and true or false
+  if not ok then
+    return nil
+  end
+  return v and true or false
 end
 
-local function Header()
-  local lines = { "Report issues: " .. ISSUES_URL, "Forever Error Log v" .. tostring(Config.VERSION or "?") .. " - error report" }
-  local ver, build, _, toc
-  if GetBuildInfo then
-    ver, build, _, toc = GetBuildInfo()
+--- "1.2.3", "1.2.3 (not loaded)", "?" (loaded, no version) or "not installed". The addon that builds the report passes its own
+--- name and version (they win over the metadata).
+function ReportKit.AddonVersion(name, ownName, ownVersion)
+  if name == ownName then
+    return tostring(ownVersion or ReportKit.Meta(name, "Version") or "?")
   end
-  lines[#lines + 1] = string.format("Client: %s (build %s, interface %s)", tostring(ver), tostring(build), tostring(toc))
-  lines[#lines + 1] = "Locale: " .. tostring(GetLocale and GetLocale() or "?")
-  local mods = {}
-  for i = 1, #MONOREPO do
-    local n = MONOREPO[i]
-    if n == "ForeverErrorLog" or IsLoaded(n) then
-      mods[#mods + 1] = n .. " " .. tostring(Meta(n, "Version") or "?")
+  local v = ReportKit.Meta(name, "Version")
+  local loaded = ReportKit.Loaded(name)
+  if not v then
+    return loaded and "?" or "not installed"
+  end
+  return loaded == false and (v .. " (not loaded)") or v
+end
+
+--- { "BetterBackpack 1.7.0", "Wayfarer 2.0.0 (not loaded)", "Seekwell not installed", ... }; the optional data addon only when installed.
+function ReportKit.AddonLines(ownName, ownVersion)
+  local out = {}
+  for _, name in ipairs(ReportKit.ADDONS) do
+    local v = ReportKit.AddonVersion(name, ownName, ownVersion)
+    if v ~= "not installed" or name ~= "Seekwell_Locations" then
+      out[#out + 1] = name .. " " .. v
     end
   end
-  lines[#lines + 1] = "Addons: " .. table.concat(mods, ", ")
+  return out
+end
+
+--- The first lines of every report: issues link, `second` (addon name and version), client, locale.
+function ReportKit.Header(second)
+  local ver, build, toc = "?", "?", "?"
+  if type(GetBuildInfo) == "function" then
+    local ok, v, b, _, t = pcall(GetBuildInfo)
+    if ok then
+      ver, build, toc = tostring(v or "?"), tostring(b or "?"), tostring(t or "?")
+    end
+  end
+  local locale = "?"
+  if type(GetLocale) == "function" then
+    local ok, l = pcall(GetLocale)
+    if ok and l then
+      locale = tostring(l)
+    end
+  end
+  return {
+    "Report issues: " .. ReportKit.URL,
+    second,
+    string.format("Client: %s (build %s, interface %s)", ver, build, toc),
+    "Locale: " .. locale,
+  }
+end
+
+--- A value that is safe to paste into a public issue: a boolean, a number or a short word (never free text), else nil.
+function ReportKit.Plain(v)
+  local t = type(v)
+  if t == "boolean" or t == "number" then
+    return tostring(v)
+  end
+  if t == "string" and #v <= 32 and v:match("^[%w_%-%.]*$") then
+    return v
+  end
+  return nil
+end
+
+--- The numeric ids of an id list (values) or id set (keys), sorted, at most 100: "11,22" or "(empty)".
+local function IdList(cur)
+  local ids, seen = {}, {}
+  if type(cur) == "table" then
+    for k, v in pairs(cur) do
+      local id = type(v) == "number" and v or k
+      if type(id) == "number" and id == id and id > -1e9 and id < 1e9 and not seen[id] and #ids < 100 then
+        seen[id] = true
+        ids[#ids + 1] = id
+      end
+    end
+  end
+  table.sort(ids)
+  return #ids > 0 and table.concat(ids, ",") or "(empty)"
+end
+
+--- Appends "prefix.key=value" lines to `out`. The defaults template `tpl` is the ONLY source of key names (so nothing the player
+--- typed ever leaks in) and values go through Plain. opts.skip = { name = true } leaves keys out at every level; opts.idLists
+--- = true prints an empty template table as the numeric ids of the saved table (Wayfarer procHUD.learnedIds / userIds).
+function ReportKit.Flatten(out, prefix, tpl, cur, opts)
+  local skip = opts and opts.skip
+  local keys = {}
+  for k in pairs(tpl) do
+    if type(k) == "string" and not (skip and skip[k]) then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    local d, v = tpl[k], nil
+    if type(cur) == "table" then
+      v = cur[k] -- (not `cur and cur[k] or nil`: that turns false into nil, i.e. "default")
+    end
+    if type(d) ~= "table" then
+      out[#out + 1] = prefix .. k .. "=" .. (ReportKit.Plain(v) or (v == nil and "default" or "?"))
+    elseif opts and opts.idLists and next(d) == nil then
+      out[#out + 1] = prefix .. k .. "=" .. IdList(v)
+    else
+      ReportKit.Flatten(out, prefix .. k .. ".", d, v, opts)
+    end
+  end
+end
+-- END SHARED:Report
+
+local function Header()
+  local lines = ReportKit.Header("Forever Error Log v" .. tostring(Config.VERSION or "?") .. " - error report")
+  lines[#lines + 1] = "Addons: " .. table.concat(ReportKit.AddonLines("ForeverErrorLog", Config.VERSION), ", ")
   return table.concat(lines, "\n")
 end
 
@@ -248,18 +353,63 @@ function W.BuildText()
   return text, page, pages
 end
 
-local function DisarmClear()
-  clearArmedUntil = 0
+-- BEGIN SHARED:TwoStep v1
+-- Shared by all five addons (issue #88); tools/shared_check.lua compares the copies.
+--- Two-step confirmation of a destructive button. Click() arms it on the first click (calls onArm) and returns true on a second
+--- click within `seconds` (it disarms first); every other click returns false. Disarm() puts the idle state back (calls onDisarm):
+--- the 3 s timer, OnHide and a refresh use it. A generation counter makes an older timer harmless; GetTime only bounds the
+--- confirming click, so a stub whose clock does not move still works.
+local function TwoStep(seconds, onArm, onDisarm)
+  local armed, gen, untilTime = false, 0, 0
+  local step = {}
+  function step.IsArmed()
+    return armed
+  end
+  function step.Disarm()
+    armed, gen = false, gen + 1
+    if onDisarm then
+      onDisarm()
+    end
+  end
+  function step.Click()
+    local now = GetTime and GetTime() or 0
+    if armed and now <= untilTime then
+      step.Disarm()
+      return true
+    end
+    armed, gen, untilTime = true, gen + 1, now + seconds
+    local mine = gen
+    if onArm then
+      onArm()
+    end
+    if C_Timer and C_Timer.After then
+      C_Timer.After(seconds, function()
+        if armed and gen == mine then
+          step.Disarm()
+        end
+      end)
+    end
+    return false
+  end
+  return step
+end
+-- END SHARED:TwoStep
+
+local clearStep = TwoStep(CLEAR_CONFIRM_SECS, function()
+  if clearBtn then
+    clearBtn:SetText(T("Really clear?"))
+  end
+end, function()
   if clearBtn then
     clearBtn:SetText(T("Clear"))
   end
-end
+end)
 
 function W.Refresh()
   if not frame then
     return
   end
-  DisarmClear()
+  clearStep.Disarm()
   local text, p, pages = W.BuildText()
   edit.fullText = text
   edit:SetText(text)
@@ -479,9 +629,9 @@ local function ApplyTexts()
   bClose:SetText(T("Close"))
   local mode = Lang.Mode()
   langBtn:SetText(string.format(T("Language: %s"), mode == "en" and "English" or (mode == "cs" and "Čeština" or T("Auto"))))
-  footer:SetText(string.format(T("Forever Error Log v%s - Report issues: %s"), tostring(Config.VERSION or "?"), ISSUES_URL))
+  footer:SetText(string.format(T("Forever Error Log v%s - Report issues: %s"), tostring(Config.VERSION or "?"), ReportKit.URL))
   filterBtn:SetText(string.format(T("Filter: %s"), filter and filter:sub(1, 18) or T("All addons")))
-  DisarmClear()
+  clearStep.Disarm()
 end
 
 --- The language setting changed: re-set the texts of the built widgets and refresh an open window.
@@ -593,8 +743,7 @@ local function Build()
   frame.issueButton = bIssue
 
   langBtn = Button(frame, "", 150, function()
-    local m = Lang.Mode()
-    Lang.Set(m == "auto" and "en" or (m == "en" and "cs" or "auto"))
+    Lang.Cycle()
     W.ApplyLanguage()
   end)
   langBtn:SetPoint("LEFT", bIssue, "RIGHT", 4, 0)
@@ -620,20 +769,8 @@ function W.ClearClicked()
   if view ~= "previous" then
     return W.Clear()
   end
-  local t = GetTime and GetTime() or 0
-  if clearArmedUntil > 0 and t <= clearArmedUntil then
-    DisarmClear()
+  if clearStep.Click() then
     return W.Clear()
-  end
-  clearArmedUntil = t + CLEAR_CONFIRM_SECS
-  clearBtn:SetText(T("Really clear?"))
-  if C_Timer and C_Timer.After then
-    local armed = clearArmedUntil
-    C_Timer.After(CLEAR_CONFIRM_SECS, function()
-      if clearArmedUntil == armed then
-        DisarmClear()
-      end
-    end)
   end
 end
 

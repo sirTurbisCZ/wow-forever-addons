@@ -4,9 +4,37 @@ Wayfarer = Wayfarer or {}
 Wayfarer.Config = Wayfarer.Config or {}
 local Config = Wayfarer.Config
 
+-- BEGIN SHARED:Welcome v1
+-- The first-run line (issue #88). Shared by all five addons; tools/shared_check.lua compares the copies.
+-- db.welcomed is false only in a brand-new database (Defaults() carries welcomed = false). A database saved before the flag existed
+-- has none: it belongs to an upgrading user and counts as welcomed, so the line is never shown to someone who already uses the addon.
+--- Call once the saved database is known (EnsureDB): an old database without the flag is marked welcomed.
+function Config.WelcomeMigrate(db)
+  if type(db) == "table" and db.welcomed == nil then
+    db.welcomed = true
+  end
+end
+
+--- True exactly once, for a brand-new database (and sets the flag); the caller prints the line.
+function Config.TakeWelcome(db)
+  if type(db) == "table" and db.welcomed == false then
+    db.welcomed = true
+    return true
+  end
+  return false
+end
+
+--- A reset builds a fresh database: the flag of the old one survives, so the line never comes back.
+function Config.KeepWelcome(old, new)
+  if type(old) == "table" and type(new) == "table" and old.welcomed ~= nil then
+    new.welcomed = old.welcomed
+  end
+end
+-- END SHARED:Welcome
+
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.5.0"
+Config.VERSION = "0.5.1"
 
 local function ProfileDefaults()
   return {
@@ -75,7 +103,7 @@ local function Fill(t, d)
 end
 
 local function Defaults()
-  return { schemaVersion = CURRENT_SCHEMA, profile = ProfileDefaults() }
+  return { schemaVersion = CURRENT_SCHEMA, welcomed = false, profile = ProfileDefaults() }
 end
 
 --- Ensure WayfarerDB exists, migrate, return it.
@@ -85,6 +113,7 @@ function Config.EnsureDB()
     return WayfarerDB
   end
   local db = WayfarerDB
+  Config.WelcomeMigrate(db) -- a database from before the flag belongs to an upgrading user: not a first run
   if type(db.profile) ~= "table" then
     db.profile = ProfileDefaults()
   end
@@ -111,10 +140,10 @@ function Config.GetProfile()
 end
 
 function Config.Reset()
-  local welcomed = type(WayfarerDB) == "table" and WayfarerDB.welcomed or nil
+  local old = WayfarerDB
   local language = type(WayfarerDB) == "table" and type(WayfarerDB.profile) == "table" and WayfarerDB.profile.language or nil
   WayfarerDB = Defaults()
-  WayfarerDB.welcomed = welcomed -- the one-time first-run line is never shown again, not even after a reset
+  Config.KeepWelcome(old, WayfarerDB) -- the one-time first-run line is never shown again, not even after a reset
   if language == "en" or language == "cs" then
     WayfarerDB.profile.language = language -- the chosen interface language is not a setting to reset
   end

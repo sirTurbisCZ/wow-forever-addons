@@ -1,5 +1,11 @@
 # Wayfarer changelog
 
+## Release 0.5.1 — Cooldown Manager probe and shared code (#88 #90)
+
+- **New (#90):** read-only `/wf probe cdm` (and `/wf probe cdm arm` to sample in combat) reports what the client lets the addon see of the Cooldown Manager. Diagnostics moved to `Modules/ProcDiag.lua`.
+- **New (#93):** every `/wf probe cdm` sample is also kept in the saved variables (`WayfarerDB.probeRuns`, the last 6 runs), so the full output can be read from the file after `/reload` or logout instead of copying it from chat.
+- **Internal (#88):** language, first-run flag, reset and tooltip code unified with the other addons; `/wf lang` accepts upper case; the first-run line is no longer shown again to users who upgrade.
+
 ## Release 0.5.0 — procs for every class, safer report, downgrade-safe settings, fishing recovery, addon compartment, selftest (#72 #73 #74 #75 #77 #78 #84)
 
 - **Procs for all classes (#75):** warrior (Enrage, Flurry), hunter (Quick Shots, Rapid Killing), rogue (Remorseless) and paladin (Infusion of Light, Redoubt) get proc icons; the module now works for every class (only an unknown class stays off, `/wf proc status` says why). Added to the existing classes: mage Heating Up and Fingers of Frost, shaman Maelstrom Weapon (and Elemental Focus now also follows aura 12536), druid Eclipse, warlock Decimation, priest Holy Purpose (Searing Light). Presence of Mind got its Czech name. Low-confidence procs (Wake of Fire, Revelation, Vengeance) are left out, and so are abilities that become usable (Overpower, Revenge, Riposte, Mongoose Bite) and cooldown buffs. **Ids unverified:** the new ids come from a public source; check each with `/wf proc auras` while the buff is up. Settings > Procs, the proc list, the HUD, the combat container and the Czech texts follow the class tables; README and both guides list the procs per class.

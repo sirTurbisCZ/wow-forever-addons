@@ -16,9 +16,7 @@ local frame, button, dragging
 local widgets = {} -- refreshers
 local baseline -- values the containers were built with (captured at ADDON_LOADED)
 local PANEL_W, PANEL_H = 360, 466
-local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
 local RESET_CONFIRM_SECS = 3
-local MONOREPO = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog" }
 -- Preview strip: kinds are the ones ApplyGapBorder (PlatesPolicy.lua) knows; BORDER is the fallback if that is missing.
 local PREVIEW = {
   { kind = "debuff", icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", legend = "LEGEND_DEBUFF" },
@@ -26,7 +24,7 @@ local PREVIEW = {
   { kind = "purge", icon = "Interface\\Icons\\Spell_Holy_PowerWordShield", legend = "LEGEND_PURGE" },
 }
 local BORDER = { debuff = { 0.85, 0.15, 0.15 }, helpful = { 0.20, 0.80, 0.25 }, purge = { 0.95, 0.75, 0.10 } }
-local resetBtn, resetArmed, report, reportEdit
+local resetBtn, report, reportEdit
 local labels = {} -- relabelers: re-run on a language change (Mod.Relabel)
 
 local RELOAD_KEYS = { "enemyBuffs", "myDebuffsFirst", "maxIcons" }
@@ -103,14 +101,35 @@ local function ReloadCheck()
   end
 end
 
-local function Tip(w, text)
-  if not text then
+-- BEGIN SHARED:Tip v1
+-- Shared by BetterBackpack (footer), Plateband and Wayfarer (issue #88); tools/shared_check.lua compares the copies.
+--- One-sentence tooltip on a widget. `text` is a string (English or already translated: it is translated again when the tooltip
+--- is shown, so it follows a language change) or a function returning the text. `anchor` defaults to "ANCHOR_RIGHT".
+--- The OnEnter / OnLeave scripts are set once per widget; a second call only replaces the text (kept in widget.tip).
+local function Tip(w, text, anchor)
+  if text == nil or text == "" then
     return
   end
+  w.tip = text
+  w.tipSrc = type(text) == "string" and Plateband.Lang.EN(text) or nil
+  w.tipAnchor = anchor or "ANCHOR_RIGHT"
+  if w.tipHooked then
+    return
+  end
+  w.tipHooked = true
   w:SetScript("OnEnter", function(self)
-    if GameTooltip then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(T(text), 1, 1, 1, 1, true)
+    if not (GameTooltip and GameTooltip.SetOwner) then
+      return
+    end
+    local t = self.tip
+    if type(t) == "function" then
+      t = t()
+    else
+      t = Plateband.Lang.T(self.tipSrc)
+    end
+    if type(t) == "string" and t ~= "" then
+      GameTooltip:SetOwner(self, self.tipAnchor)
+      GameTooltip:SetText(t, 1, 1, 1, 1, true)
       GameTooltip:Show()
     end
   end)
@@ -120,6 +139,49 @@ local function Tip(w, text)
     end
   end)
 end
+-- END SHARED:Tip
+
+-- BEGIN SHARED:TwoStep v1
+-- Shared by all five addons (issue #88); tools/shared_check.lua compares the copies.
+--- Two-step confirmation of a destructive button. Click() arms it on the first click (calls onArm) and returns true on a second
+--- click within `seconds` (it disarms first); every other click returns false. Disarm() puts the idle state back (calls onDisarm):
+--- the 3 s timer, OnHide and a refresh use it. A generation counter makes an older timer harmless; GetTime only bounds the
+--- confirming click, so a stub whose clock does not move still works.
+local function TwoStep(seconds, onArm, onDisarm)
+  local armed, gen, untilTime = false, 0, 0
+  local step = {}
+  function step.IsArmed()
+    return armed
+  end
+  function step.Disarm()
+    armed, gen = false, gen + 1
+    if onDisarm then
+      onDisarm()
+    end
+  end
+  function step.Click()
+    local now = GetTime and GetTime() or 0
+    if armed and now <= untilTime then
+      step.Disarm()
+      return true
+    end
+    armed, gen, untilTime = true, gen + 1, now + seconds
+    local mine = gen
+    if onArm then
+      onArm()
+    end
+    if C_Timer and C_Timer.After then
+      C_Timer.After(seconds, function()
+        if armed and gen == mine then
+          step.Disarm()
+        end
+      end)
+    end
+    return false
+  end
+  return step
+end
+-- END SHARED:TwoStep
 
 local function Check(parent, label, y, get, set, tip)
   local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -302,105 +364,170 @@ end
 
 -- ---- Footer: two-step reset ---------------------------------------------------------------------------
 
-local function DisarmReset()
-  resetArmed = nil
-  if resetBtn then
-    resetBtn:SetText(T(L().RESET_LABEL or "Reset to defaults"))
-  end
-end
-
---- First click arms the button ("Really reset?" for 3 s), the second click inside that time resets.
-function Mod.ResetClicked()
-  local t = GetTime and GetTime() or 0
-  if resetArmed and t <= resetArmed then
-    DisarmReset()
-    if Plateband.ResetToDefaults then
-      Plateband.ResetToDefaults() -- the /pb reset logic; it also refreshes this window and the minimap button
-    end
-    return
-  end
-  resetArmed = t + RESET_CONFIRM_SECS
+local resetStep = TwoStep(RESET_CONFIRM_SECS, function()
   if resetBtn then
     resetBtn:SetText(T(L().RESET_CONFIRM or "Really reset?"))
   end
-  if C_Timer and C_Timer.After then
-    local armed = resetArmed
-    C_Timer.After(RESET_CONFIRM_SECS, function()
-      if resetArmed == armed then
-        DisarmReset()
-      end
-    end)
+end, function()
+  if resetBtn then
+    resetBtn:SetText(T(L().RESET_LABEL or "Reset to defaults"))
+  end
+end)
+
+--- First click arms the button ("Really reset?" for 3 s), the second click inside that time resets.
+function Mod.ResetClicked()
+  if resetStep.Click() and Plateband.ResetToDefaults then
+    Plateband.ResetToDefaults() -- the /pb reset logic; it also refreshes this window and the minimap button
   end
 end
 
 -- ---- Footer: problem report -----------------------------------------------------------------------------
 
-local function Meta(name)
-  local fn = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  if not fn then
+-- BEGIN SHARED:Report v1
+-- The parts of the "Report a problem" text that are the same in all five addons (issue #88); tools/shared_check.lua compares the
+-- copies. Each addon still decides which sections its report has and how it lays the addon list out.
+local ReportKit = {}
+ReportKit.URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+ReportKit.ADDONS = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog", "Seekwell_Locations" }
+
+--- The Version metadata of an addon as a non-empty string, else nil (never errors).
+function ReportKit.Meta(name, field)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  if type(fn) ~= "function" then
     return nil
   end
-  local ok, v = pcall(fn, name, "Version")
-  return ok and v or nil
+  local ok, v = pcall(fn, name, field)
+  if ok and type(v) == "string" and v ~= "" then
+    return v
+  end
+  return nil
 end
 
-local function IsLoaded(name)
-  local fn = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  if not fn then
-    return false
+--- true / false, or nil when the client has no way to tell.
+function ReportKit.Loaded(name)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if type(fn) ~= "function" then
+    return nil
   end
   local ok, v = pcall(fn, name)
-  return ok and v and true or false
+  if not ok then
+    return nil
+  end
+  return v and true or false
 end
 
-local function AddonLine(name)
-  if name == "Plateband" then
-    return "Plateband " .. tostring(Plateband.Config.VERSION)
+--- "1.2.3", "1.2.3 (not loaded)", "?" (loaded, no version) or "not installed". The addon that builds the report passes its own
+--- name and version (they win over the metadata).
+function ReportKit.AddonVersion(name, ownName, ownVersion)
+  if name == ownName then
+    return tostring(ownVersion or ReportKit.Meta(name, "Version") or "?")
   end
-  local v = Meta(name)
+  local v = ReportKit.Meta(name, "Version")
+  local loaded = ReportKit.Loaded(name)
   if not v then
-    return name .. " (not installed)"
+    return loaded and "?" or "not installed"
   end
-  return name .. " " .. v .. (IsLoaded(name) and "" or " (not loaded)")
+  return loaded == false and (v .. " (not loaded)") or v
 end
 
---- Settings as sorted key=value lines: only booleans and numbers (one table level, e.g. minimap.angle), no text.
-local function ProfileLines()
+--- { "BetterBackpack 1.7.0", "Wayfarer 2.0.0 (not loaded)", "Seekwell not installed", ... }; the optional data addon only when installed.
+function ReportKit.AddonLines(ownName, ownVersion)
   local out = {}
-  local function add(prefix, t, depth)
-    for k, v in pairs(t) do
-      local tv = type(v)
-      if tv == "boolean" or tv == "number" then
-        out[#out + 1] = prefix .. tostring(k) .. "=" .. tostring(v)
-      elseif tv == "table" and depth == 0 then
-        add(prefix .. tostring(k) .. ".", v, 1)
-      end
+  for _, name in ipairs(ReportKit.ADDONS) do
+    local v = ReportKit.AddonVersion(name, ownName, ownVersion)
+    if v ~= "not installed" or name ~= "Seekwell_Locations" then
+      out[#out + 1] = name .. " " .. v
     end
   end
-  add("", Profile(), 0)
-  table.sort(out)
   return out
 end
 
+--- The first lines of every report: issues link, `second` (addon name and version), client, locale.
+function ReportKit.Header(second)
+  local ver, build, toc = "?", "?", "?"
+  if type(GetBuildInfo) == "function" then
+    local ok, v, b, _, t = pcall(GetBuildInfo)
+    if ok then
+      ver, build, toc = tostring(v or "?"), tostring(b or "?"), tostring(t or "?")
+    end
+  end
+  local locale = "?"
+  if type(GetLocale) == "function" then
+    local ok, l = pcall(GetLocale)
+    if ok and l then
+      locale = tostring(l)
+    end
+  end
+  return {
+    "Report issues: " .. ReportKit.URL,
+    second,
+    string.format("Client: %s (build %s, interface %s)", ver, build, toc),
+    "Locale: " .. locale,
+  }
+end
+
+--- A value that is safe to paste into a public issue: a boolean, a number or a short word (never free text), else nil.
+function ReportKit.Plain(v)
+  local t = type(v)
+  if t == "boolean" or t == "number" then
+    return tostring(v)
+  end
+  if t == "string" and #v <= 32 and v:match("^[%w_%-%.]*$") then
+    return v
+  end
+  return nil
+end
+
+--- The numeric ids of an id list (values) or id set (keys), sorted, at most 100: "11,22" or "(empty)".
+local function IdList(cur)
+  local ids, seen = {}, {}
+  if type(cur) == "table" then
+    for k, v in pairs(cur) do
+      local id = type(v) == "number" and v or k
+      if type(id) == "number" and id == id and id > -1e9 and id < 1e9 and not seen[id] and #ids < 100 then
+        seen[id] = true
+        ids[#ids + 1] = id
+      end
+    end
+  end
+  table.sort(ids)
+  return #ids > 0 and table.concat(ids, ",") or "(empty)"
+end
+
+--- Appends "prefix.key=value" lines to `out`. The defaults template `tpl` is the ONLY source of key names (so nothing the player
+--- typed ever leaks in) and values go through Plain. opts.skip = { name = true } leaves keys out at every level; opts.idLists
+--- = true prints an empty template table as the numeric ids of the saved table (Wayfarer procHUD.learnedIds / userIds).
+function ReportKit.Flatten(out, prefix, tpl, cur, opts)
+  local skip = opts and opts.skip
+  local keys = {}
+  for k in pairs(tpl) do
+    if type(k) == "string" and not (skip and skip[k]) then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    local d, v = tpl[k], nil
+    if type(cur) == "table" then
+      v = cur[k] -- (not `cur and cur[k] or nil`: that turns false into nil, i.e. "default")
+    end
+    if type(d) ~= "table" then
+      out[#out + 1] = prefix .. k .. "=" .. (ReportKit.Plain(v) or (v == nil and "default" or "?"))
+    elseif opts and opts.idLists and next(d) == nil then
+      out[#out + 1] = prefix .. k .. "=" .. IdList(v)
+    else
+      ReportKit.Flatten(out, prefix .. k .. ".", d, v, opts)
+    end
+  end
+end
+-- END SHARED:Report
+
 function Mod.ReportText()
-  local lines = { "Report issues: " .. ISSUES_URL, "Plateband v" .. tostring(Plateband.Config.VERSION) }
-  local ver, build, _, toc
-  if GetBuildInfo then
-    ver, build, _, toc = GetBuildInfo()
-  end
-  lines[#lines + 1] = string.format("Client: %s (build %s, interface %s)", tostring(ver), tostring(build), tostring(toc))
-  lines[#lines + 1] = "Locale: " .. tostring(GetLocale and GetLocale() or "?")
+  local lines = ReportKit.Header("Plateband v" .. tostring(Plateband.Config.VERSION))
   lines[#lines + 1] = "Language: " .. Plateband.Lang.Mode() .. " (shown: " .. Plateband.Lang.Active() .. ")"
-  local mods = {}
-  for i = 1, #MONOREPO do
-    mods[#mods + 1] = AddonLine(MONOREPO[i])
-  end
-  lines[#lines + 1] = "Addons: " .. table.concat(mods, ", ")
-  lines[#lines + 1] = "Profile:"
-  local p = ProfileLines()
-  for i = 1, #p do
-    lines[#lines + 1] = p[i]
-  end
+  lines[#lines + 1] = "Addons: " .. table.concat(ReportKit.AddonLines("Plateband", Plateband.Config.VERSION), ", ")
+  lines[#lines + 1] = "Settings:"
+  ReportKit.Flatten(lines, "", Plateband.Config.ProfileDefaults(), Profile())
   return table.concat(lines, "\n")
 end
 
@@ -566,7 +693,7 @@ local function Build()
   resetBtn:SetPoint("BOTTOMLEFT", 16, 14)
   resetBtn:SetText(T(L().RESET_LABEL or "Reset to defaults"))
   labels[#labels + 1] = function()
-    resetBtn:SetText(T(resetArmed and (L().RESET_CONFIRM or "Really reset?") or (L().RESET_LABEL or "Reset to defaults")))
+    resetBtn:SetText(T(resetStep.IsArmed() and (L().RESET_CONFIRM or "Really reset?") or (L().RESET_LABEL or "Reset to defaults")))
   end
   resetBtn:SetScript("OnClick", Mod.ResetClicked)
   f.resetButton = resetBtn
@@ -583,14 +710,14 @@ local function Build()
   lang:SetSize(220, 22)
   lang:SetPoint("TOPLEFT", 16, -326)
   local function langText()
-    lang:SetText(string.format(T("Language: %s"), Plateband.Lang.ModeName(Plateband.Lang.Mode())))
+    lang:SetText(string.format(T("Language: %s"), Plateband.Lang.ModeLabel(Plateband.Lang.Mode())))
   end
   langText()
   labels[#labels + 1] = langText
   lang:SetScript("OnClick", Mod.CycleLanguage)
   f.languageButton = lang
 
-  f:SetScript("OnHide", DisarmReset)
+  f:SetScript("OnHide", resetStep.Disarm)
   frame = f
   f:Hide()
   return f
@@ -607,8 +734,7 @@ end
 --- Language button: Auto -> English -> Czech -> Auto.
 function Mod.CycleLanguage()
   local Lang = Plateband.Lang
-  local nextMode = { auto = "en", en = "cs", cs = "auto" }
-  Lang.Set(nextMode[Lang.Mode()] or "auto")
+  Lang.Cycle()
   Mod.Relabel()
 end
 

@@ -10,7 +10,7 @@ Nehraje za tebe: nikdy za tebe neseká rybu, neseslá rotaci a nemění zdravotn
 
 ## Prvních pět minut
 
-1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.5.0 · /wf` a malé kulaté tlačítko u minimapy.
+1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.5.1 · /wf` a malé kulaté tlačítko u minimapy.
 2. Otevři nastavení: levý klik na tlačítko u minimapy nebo `/wf`. Vlevo jsou sekce Obecné (General), Značky skupiny (Party marks), Procs a Rybaření (Fishing). Po najetí myší na volbu se zobrazí vysvětlení.
 3. Co stojí za změnu hned: v Značky skupiny vyber barvy, v Rybaření klávesu, v Procs zaškrtni buffy, které chceš jako ikony.
 4. Ověř, že to funguje: vstup do skupiny a podívej se na nameplaty spoluhráčů; procs vyzkoušíš příkazem `/wf proc test` (mimo boj).
@@ -103,7 +103,7 @@ Když ikona chybí: spusť `/wf proc auras`, dokud buff trvá, a nahlas id a jm�
 Když to nefunguje: SKTools Easy Fishing a jiné doplňky s rybařením jednou klávesou se překrývají. Na jedné klávese používej jen jeden; nastavení i `/wf fish status` upozorní, že je aktivní jiný.
 
 ### Chci zjistit, co se děje
-`/wf status` ukáže, co je zapnuto. `/wf proc status` řekne, proč procs HUD běží či ne. `/wf proc diag` (v boji s aktivním procem) ukáže, co klient doplňku dovolí číst. `/wf fish status` ukáže klávesu a konflikty. `/wf selftest` zkontroluje části v běžící hře (id spellů procs, kontejner ikon v boji, nastavení a zrušení klávesy rybaření, překryv se SKTools Easy Fishing, blokované akce) a vypíše řádek PASS / FAIL / SKIP na každou; při potížích ho vlož do issue.
+`/wf status` ukáže, co je zapnuto. `/wf proc status` řekne, proč procs HUD běží či ne. `/wf proc diag` (v boji s aktivním procem) ukáže, co klient doplňku dovolí číst. `/wf probe cdm` (jen čte) vypíše řádky PASS / INFO o tom, co klient doplňku dovolí vidět z Cooldown Manageru; `/wf probe cdm arm` udělá stejný odběr 2 s po začátku příštího boje a na jeho konci a oba výpisy zobrazí až po boji. `/wf fish status` ukáže klávesu a konflikty. `/wf selftest` zkontroluje části v běžící hře (id spellů procs, kontejner ikon v boji, nastavení a zrušení klávesy rybaření, překryv se SKTools Easy Fishing, blokované akce) a vypíše řádek PASS / FAIL / SKIP na každou; při potížích ho vlož do issue.
 
 ### Chci zkontrolovat, že Wayfarer v mé hře funguje (selftest)
 1. Mimo boj napiš `/wf selftest`.
@@ -186,7 +186,7 @@ Také `/wayfarer`.
 | `/wf lang auto` / `en` / `cs` | Jazyk |
 | `/wf reset` | Výchozí nastavení |
 | `/wf help` | Seznam příkazů |
-| Diagnostika: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status`, `/wf selftest` | viz postup "Chci zjistit, co se děje" |
+| Diagnostika: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf probe cdm`, `/wf fish status`, `/wf selftest` | viz postup "Chci zjistit, co se děje" |
 
 ## Když něco nefunguje
 

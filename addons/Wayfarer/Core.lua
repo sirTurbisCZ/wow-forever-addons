@@ -61,9 +61,7 @@ local function Boot()
   end
   Print(string.format(T(L.LOADED or "v%s · /wf"), tostring(Config.VERSION)))
   -- one-time hint, only on the very first login (the flag survives /wf reset)
-  local db = WayfarerDB
-  if type(db) == "table" and not db.welcomed then
-    db.welcomed = true
+  if Config.TakeWelcome(Config.EnsureDB()) then
     Print(T(L.WELCOME or "First time with Wayfarer? Settings: the minimap button or /wf."))
   end
 end
@@ -151,7 +149,7 @@ SlashCmdList.WAYFARER = function(msg)
     return
   end
   -- Module slash commands: Mod.Slash(rest) prints its own output.
-  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish", selftest = "SelfTest" }
+  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish", selftest = "SelfTest", probe = "ProcDiag" }
   if slashMods[cmd] then
     local mod = M[slashMods[cmd]]
     if mod and mod.Slash then
@@ -180,8 +178,9 @@ SlashCmdList.WAYFARER = function(msg)
     return
   end
   if cmd == "lang" then
-    if Wayfarer.Lang.Set(rest) then
-      Print(string.format(T("language: %s"), Wayfarer.Lang.Name(rest)))
+    local mode = Wayfarer.Lang.Set(rest)
+    if mode then
+      Print(string.format(T("language: %s"), Wayfarer.Lang.ModeLabel(mode)))
     else
       Print(T("usage: /wf lang auto/en/cs"))
     end

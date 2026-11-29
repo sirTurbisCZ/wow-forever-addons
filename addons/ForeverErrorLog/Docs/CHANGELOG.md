@@ -1,5 +1,9 @@
 # ForeverErrorLog changelog
 
+## Release 0.5.1 — shared code (#88)
+
+- **Internal (#88):** language, first-run flag, reset and tooltip code unified with the other addons; the problem report lists every addon of this repository.
+
 ## Release 0.5.0 — privacy hint and combat-restriction note (#73, #76, #77, #84)
 
 - **Privacy hint (#73):** the hint line of the "Copy for GitHub issue" box and the generated issue text now say "Check for character, guild and realm names before posting publicly" (Czech in the window).

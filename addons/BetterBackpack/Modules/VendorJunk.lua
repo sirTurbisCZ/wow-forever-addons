@@ -300,6 +300,11 @@ local function RunSell(list)
   if not OOC() or #list == 0 then
     return
   end
+  -- the 0.12 s timer can outlive the vendor window: never sell (and never fall back to the merchant context) once it is closed
+  local mf = _G.MerchantFrame
+  if not (mf and mf.IsShown and mf:IsShown()) then
+    return
+  end
   list = CollectSellList()
   if #list == 0 then
     return

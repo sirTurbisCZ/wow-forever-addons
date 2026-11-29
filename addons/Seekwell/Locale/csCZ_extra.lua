@@ -1,4 +1,4 @@
---[[ Seekwell — Czech strings of 0.8.0: Quest items page, dungeon entry reminder, Options > AddOns stub ]]
+--[[ Seekwell — Czech strings of 0.8.1: Quest items page, dungeon entry reminder, Options > AddOns stub ]]
 
 Seekwell.Lang.Add({
   ["Quest items"] = "Questy",

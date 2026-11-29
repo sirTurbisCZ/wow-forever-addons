@@ -9,7 +9,7 @@ Forever Error Log (FElog) catches the Lua errors of all your addons and keeps th
 ## First five minutes
 
 1. At character select, open the AddOns list and check that **ForeverErrorLog** is enabled. A newly installed addon needs a full game restart, `/reload` is not enough.
-2. Log in. Expect this line in chat: `[ForeverErrorLog] v0.5.0 · /felog`. If it ends with `capture OFF (/felog on)`, capture is disabled: type `/felog on`.
+2. Log in. Expect this line in chat: `[ForeverErrorLog] v0.5.1 · /felog`. If it ends with `capture OFF (/felog on)`, capture is disabled: type `/felog on`.
 3. On a brand-new install you also see `First time with ForeverErrorLog? /felog opens the error window.` once.
 4. Type `/felog`. The error window opens (empty is good: `No errors stored.`). There is no separate settings window; options are slash commands (see Settings explained).
 5. Leave the defaults: the Blizzard popup is off, errors are collected quietly, and the minimap button blinks when a new one arrives.

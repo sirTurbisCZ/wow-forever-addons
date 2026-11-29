@@ -14,8 +14,6 @@ local frame
 local widgets = {} -- refreshers
 local PANEL_W, PANEL_H = 580, 460 -- same layout as the BetterBackpack settings
 local NAV_W, PAD, TOP, FOOT = 132, 10, 36, 46
-local ISSUES_URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
-local MONOREPO = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog" }
 local WIDTH = PANEL_W - NAV_W - PAD * 3 - 26
 local sections, navBtns, current = {}, {}, "general"
 local reportFrame
@@ -42,7 +40,7 @@ end
 
 --- Show text through setter(text) now and again, translated, after the language changes. text is already T(...)-translated.
 local function Bind(setter, text)
-  local src = Lang.Back(text)
+  local src = Lang.EN(text)
   relabels[#relabels + 1] = function()
     setter(T(src))
   end
@@ -89,18 +87,35 @@ local function Note(parent, text, y)
   return fs
 end
 
---- One-sentence tooltip on a widget (kept in widget.tip).
-local function Tip(w, text)
+-- BEGIN SHARED:Tip v1
+-- Shared by BetterBackpack (footer), Plateband and Wayfarer (issue #88); tools/shared_check.lua compares the copies.
+--- One-sentence tooltip on a widget. `text` is a string (English or already translated: it is translated again when the tooltip
+--- is shown, so it follows a language change) or a function returning the text. `anchor` defaults to "ANCHOR_RIGHT".
+--- The OnEnter / OnLeave scripts are set once per widget; a second call only replaces the text (kept in widget.tip).
+local function Tip(w, text, anchor)
+  if text == nil or text == "" then
+    return
+  end
   w.tip = text
-  w.tipSrc = Lang.Back(text) -- translated again when the tooltip is shown
+  w.tipSrc = type(text) == "string" and Wayfarer.Lang.EN(text) or nil
+  w.tipAnchor = anchor or "ANCHOR_RIGHT"
   if w.tipHooked then
     return
   end
   w.tipHooked = true
   w:SetScript("OnEnter", function(self)
-    if GameTooltip and GameTooltip.SetOwner then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(T(self.tipSrc), 1, 1, 1, 1, true)
+    if not (GameTooltip and GameTooltip.SetOwner) then
+      return
+    end
+    local t = self.tip
+    if type(t) == "function" then
+      t = t()
+    else
+      t = Wayfarer.Lang.T(self.tipSrc)
+    end
+    if type(t) == "string" and t ~= "" then
+      GameTooltip:SetOwner(self, self.tipAnchor)
+      GameTooltip:SetText(t, 1, 1, 1, 1, true)
       GameTooltip:Show()
     end
   end)
@@ -110,6 +125,49 @@ local function Tip(w, text)
     end
   end)
 end
+-- END SHARED:Tip
+
+-- BEGIN SHARED:TwoStep v1
+-- Shared by all five addons (issue #88); tools/shared_check.lua compares the copies.
+--- Two-step confirmation of a destructive button. Click() arms it on the first click (calls onArm) and returns true on a second
+--- click within `seconds` (it disarms first); every other click returns false. Disarm() puts the idle state back (calls onDisarm):
+--- the 3 s timer, OnHide and a refresh use it. A generation counter makes an older timer harmless; GetTime only bounds the
+--- confirming click, so a stub whose clock does not move still works.
+local function TwoStep(seconds, onArm, onDisarm)
+  local armed, gen, untilTime = false, 0, 0
+  local step = {}
+  function step.IsArmed()
+    return armed
+  end
+  function step.Disarm()
+    armed, gen = false, gen + 1
+    if onDisarm then
+      onDisarm()
+    end
+  end
+  function step.Click()
+    local now = GetTime and GetTime() or 0
+    if armed and now <= untilTime then
+      step.Disarm()
+      return true
+    end
+    armed, gen, untilTime = true, gen + 1, now + seconds
+    local mine = gen
+    if onArm then
+      onArm()
+    end
+    if C_Timer and C_Timer.After then
+      C_Timer.After(seconds, function()
+        if armed and gen == mine then
+          step.Disarm()
+        end
+      end)
+    end
+    return false
+  end
+  return step
+end
+-- END SHARED:TwoStep
 
 local function Check(parent, label, y, get, set, tip)
   local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -327,9 +385,91 @@ end
 -- Report a problem: one selectable text with everything an issue needs (no personal data)
 -- ---------------------------------------------------------------------------
 
---- A value that is safe to print: booleans, numbers and short plain strings. Anything else (free text a player could have typed
---- into a profile) is shown as "?".
-local function Plain(v)
+-- BEGIN SHARED:Report v1
+-- The parts of the "Report a problem" text that are the same in all five addons (issue #88); tools/shared_check.lua compares the
+-- copies. Each addon still decides which sections its report has and how it lays the addon list out.
+local ReportKit = {}
+ReportKit.URL = "https://github.com/sirTurbisCZ/wow-forever-addons/issues"
+ReportKit.ADDONS = { "BetterBackpack", "Plateband", "Wayfarer", "Seekwell", "ForeverErrorLog", "Seekwell_Locations" }
+
+--- The Version metadata of an addon as a non-empty string, else nil (never errors).
+function ReportKit.Meta(name, field)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(fn, name, field)
+  if ok and type(v) == "string" and v ~= "" then
+    return v
+  end
+  return nil
+end
+
+--- true / false, or nil when the client has no way to tell.
+function ReportKit.Loaded(name)
+  local fn = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(fn, name)
+  if not ok then
+    return nil
+  end
+  return v and true or false
+end
+
+--- "1.2.3", "1.2.3 (not loaded)", "?" (loaded, no version) or "not installed". The addon that builds the report passes its own
+--- name and version (they win over the metadata).
+function ReportKit.AddonVersion(name, ownName, ownVersion)
+  if name == ownName then
+    return tostring(ownVersion or ReportKit.Meta(name, "Version") or "?")
+  end
+  local v = ReportKit.Meta(name, "Version")
+  local loaded = ReportKit.Loaded(name)
+  if not v then
+    return loaded and "?" or "not installed"
+  end
+  return loaded == false and (v .. " (not loaded)") or v
+end
+
+--- { "BetterBackpack 1.7.0", "Wayfarer 2.0.0 (not loaded)", "Seekwell not installed", ... }; the optional data addon only when installed.
+function ReportKit.AddonLines(ownName, ownVersion)
+  local out = {}
+  for _, name in ipairs(ReportKit.ADDONS) do
+    local v = ReportKit.AddonVersion(name, ownName, ownVersion)
+    if v ~= "not installed" or name ~= "Seekwell_Locations" then
+      out[#out + 1] = name .. " " .. v
+    end
+  end
+  return out
+end
+
+--- The first lines of every report: issues link, `second` (addon name and version), client, locale.
+function ReportKit.Header(second)
+  local ver, build, toc = "?", "?", "?"
+  if type(GetBuildInfo) == "function" then
+    local ok, v, b, _, t = pcall(GetBuildInfo)
+    if ok then
+      ver, build, toc = tostring(v or "?"), tostring(b or "?"), tostring(t or "?")
+    end
+  end
+  local locale = "?"
+  if type(GetLocale) == "function" then
+    local ok, l = pcall(GetLocale)
+    if ok and l then
+      locale = tostring(l)
+    end
+  end
+  return {
+    "Report issues: " .. ReportKit.URL,
+    second,
+    string.format("Client: %s (build %s, interface %s)", ver, build, toc),
+    "Locale: " .. locale,
+  }
+end
+
+--- A value that is safe to paste into a public issue: a boolean, a number or a short word (never free text), else nil.
+function ReportKit.Plain(v)
   local t = type(v)
   if t == "boolean" or t == "number" then
     return tostring(v)
@@ -356,69 +496,44 @@ local function IdList(cur)
   return #ids > 0 and table.concat(ids, ",") or "(empty)"
 end
 
---- Walk the defaults template (the only source of key names, so nothing else ever leaks in) and print the current values.
---- Empty template tables are id lists (procHUD.learnedIds / userIds): only their numeric ids are printed.
-local function Flatten(out, prefix, tpl, cur)
+--- Appends "prefix.key=value" lines to `out`. The defaults template `tpl` is the ONLY source of key names (so nothing the player
+--- typed ever leaks in) and values go through Plain. opts.skip = { name = true } leaves keys out at every level; opts.idLists
+--- = true prints an empty template table as the numeric ids of the saved table (Wayfarer procHUD.learnedIds / userIds).
+function ReportKit.Flatten(out, prefix, tpl, cur, opts)
+  local skip = opts and opts.skip
   local keys = {}
   for k in pairs(tpl) do
-    if type(k) == "string" then
+    if type(k) == "string" and not (skip and skip[k]) then
       keys[#keys + 1] = k
     end
   end
   table.sort(keys)
   for _, k in ipairs(keys) do
-    local d, v = tpl[k], type(cur) == "table" and cur[k] or nil
-    if type(d) == "table" then
-      if next(d) == nil then
-        out[#out + 1] = prefix .. k .. "=" .. IdList(v)
-      else
-        Flatten(out, prefix .. k .. ".", d, v)
-      end
+    local d, v = tpl[k], nil
+    if type(cur) == "table" then
+      v = cur[k] -- (not `cur and cur[k] or nil`: that turns false into nil, i.e. "default")
+    end
+    if type(d) ~= "table" then
+      out[#out + 1] = prefix .. k .. "=" .. (ReportKit.Plain(v) or (v == nil and "default" or "?"))
+    elseif opts and opts.idLists and next(d) == nil then
+      out[#out + 1] = prefix .. k .. "=" .. IdList(v)
     else
-      out[#out + 1] = prefix .. k .. "=" .. (Plain(v) or (v == nil and "default" or "?"))
+      ReportKit.Flatten(out, prefix .. k .. ".", d, v, opts)
     end
   end
 end
+-- END SHARED:Report
 
-local function AddonInfo(name)
-  local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  local okL, loaded = pcall(isLoaded or error, name)
-  if not (okL and loaded) then
-    return nil
-  end
-  if name == "Wayfarer" then
-    return tostring(Wayfarer.Config.VERSION)
-  end
-  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  local okV, v = pcall(meta or error, name, "Version")
-  return okV and type(v) == "string" and v ~= "" and v or "?"
-end
-
---- The text of the report frame: issues link, addon, client, locale, class, loaded monorepo addons, profile as key=value.
+--- The text of the report frame: issues link, addon, client, locale, class, monorepo addons, profile as key=value.
+--- Flatten walks the defaults template (the only source of key names, #73); empty template tables are id lists
+--- (procHUD.learnedIds / userIds): only their numeric ids are printed.
 function Mod.ReportText()
-  local lines = {}
-  lines[#lines + 1] = "Report issues: " .. ISSUES_URL
-  lines[#lines + 1] = "Addon: Wayfarer v" .. tostring(Wayfarer.Config.VERSION)
-  local okB, version, build = pcall(GetBuildInfo)
-  lines[#lines + 1] = "Client: " .. (okB and tostring(version) or "?") .. " (build " .. (okB and tostring(build) or "?") .. ")"
-  local okLoc, locale = pcall(GetLocale)
-  lines[#lines + 1] = "Locale: " .. (okLoc and tostring(locale) or "?")
+  local lines = ReportKit.Header("Wayfarer v" .. tostring(Wayfarer.Config.VERSION))
   local okC, _, classFile = pcall(UnitClass, "player")
   lines[#lines + 1] = "Class: " .. (okC and classFile and tostring(classFile) or "?")
-  local versions = {}
-  for _, name in ipairs(MONOREPO) do
-    local v = AddonInfo(name)
-    if v then
-      versions[#versions + 1] = name .. " " .. v
-    end
-  end
-  lines[#lines + 1] = "Addons: " .. table.concat(versions, ", ")
+  lines[#lines + 1] = "Addons: " .. table.concat(ReportKit.AddonLines("Wayfarer", Wayfarer.Config.VERSION), ", ")
   lines[#lines + 1] = "Settings:"
-  local prof = {}
-  Flatten(prof, "", Wayfarer.Config.ProfileDefaults(), Profile())
-  for i = 1, #prof do
-    lines[#lines + 1] = prof[i]
-  end
+  ReportKit.Flatten(lines, "", Wayfarer.Config.ProfileDefaults(), Profile(), { idLists = true })
   return table.concat(lines, "\n")
 end
 
@@ -512,42 +627,24 @@ local function BuildFooter(f)
   reset:SetPoint("BOTTOMRIGHT", -PAD - 6, 28)
   reset:SetText(T("Reset to defaults"))
   Tip(reset, T("Put every Wayfarer setting back to its default; click twice to confirm."))
-  relabels[#relabels + 1] = function()
-    reset:SetText(reset.armed and T("Really reset?") or T("Reset to defaults"))
-  end
-  local armed = 0
-  local function Disarm()
-    armed = armed + 1 -- an older 3 s timer then does nothing
+  local step = TwoStep(3, function()
+    reset:SetText(T("Really reset?"))
+  end, function()
     reset:SetText(T("Reset to defaults"))
+  end)
+  relabels[#relabels + 1] = function()
+    reset:SetText(step.IsArmed() and T("Really reset?") or T("Reset to defaults"))
   end
   reset:SetScript("OnClick", function()
-    if reset.armed then
-      reset.armed = false
-      Disarm()
+    if step.Click() then
       local ok, err = pcall(Wayfarer.ResetAll)
       if not ok and Wayfarer.RecordError then
         Wayfarer.RecordError("Settings.reset", err)
       end
       Mod.Refresh()
-      return
-    end
-    reset.armed = true
-    armed = armed + 1
-    local mine = armed
-    reset:SetText(T("Really reset?"))
-    if C_Timer and C_Timer.After then
-      C_Timer.After(3, function()
-        if reset.armed and armed == mine then
-          reset.armed = false
-          Disarm()
-        end
-      end)
     end
   end)
-  reset:SetScript("OnHide", function()
-    reset.armed = false
-    Disarm()
-  end)
+  reset:SetScript("OnHide", step.Disarm)
   f.reset = reset
 
   local report = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -673,7 +770,7 @@ local function Build()
     Lang.Cycle()
   end)
   widgets[#widgets + 1] = function()
-    langBtn:SetText(string.format(T("Language: %s"), Lang.Name(Lang.Mode())))
+    langBtn:SetText(string.format(T("Language: %s"), Lang.ModeLabel(Lang.Mode())))
   end
   y = y - 34
   Note(g, T("Left-click the minimap button for this window, right-click to switch the marks on or off, drag it to move it. Chat commands: /wf help."), y)

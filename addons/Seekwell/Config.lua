@@ -4,9 +4,37 @@ Seekwell = Seekwell or {}
 Seekwell.Config = Seekwell.Config or {}
 local Config = Seekwell.Config
 
+-- BEGIN SHARED:Welcome v1
+-- The first-run line (issue #88). Shared by all five addons; tools/shared_check.lua compares the copies.
+-- db.welcomed is false only in a brand-new database (Defaults() carries welcomed = false). A database saved before the flag existed
+-- has none: it belongs to an upgrading user and counts as welcomed, so the line is never shown to someone who already uses the addon.
+--- Call once the saved database is known (EnsureDB): an old database without the flag is marked welcomed.
+function Config.WelcomeMigrate(db)
+  if type(db) == "table" and db.welcomed == nil then
+    db.welcomed = true
+  end
+end
+
+--- True exactly once, for a brand-new database (and sets the flag); the caller prints the line.
+function Config.TakeWelcome(db)
+  if type(db) == "table" and db.welcomed == false then
+    db.welcomed = true
+    return true
+  end
+  return false
+end
+
+--- A reset builds a fresh database: the flag of the old one survives, so the line never comes back.
+function Config.KeepWelcome(old, new)
+  if type(old) == "table" and type(new) == "table" and old.welcomed ~= nil then
+    new.welcomed = old.welcomed
+  end
+end
+-- END SHARED:Welcome
+
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.8.0"
+Config.VERSION = "0.8.1"
 
 local function SettingsDefaults()
   return {
@@ -102,6 +130,7 @@ function Config.EnsureDB()
   if ensuredDB == db and type(db.settings) == "table" and type(db.learned) == "table" and type(db.learned.npc) == "table" then
     return db
   end
+  Config.WelcomeMigrate(db) -- a database from before the flag belongs to an upgrading user: not a first run
   Migrate(db)
   if type(db.settings) ~= "table" then
     db.settings = SettingsDefaults()

@@ -24,7 +24,7 @@ Current version: see the `## Version` line in `Seekwell.toc`.
 - **Browser** (left-click the minimap button or `/sw`): search items, mobs and dungeons on the left, details and a zone map with pins on the right. Tabs Search, Wishlist, Zone and Quest items. Right-click the button for settings, Shift+left-click for the target panel.
 - **Map pins** on the world map, minimap and the browser preview: silver dots for mob spots, a cyan rim for spots you learned yourself, violet pins for dungeon entrances.
 - **Wishlist** with quantities and automatic tick when you own enough, **alerts** for wanted mobs and drops, **zone view**, **learning** from your own loot, positions, vendors and quests.
-- **Quest items** (0.8.0): the items your active quests still need, with where they drop (`/sw needs`). **Dungeon reminder**: one chat line with the wishlist items that drop in the dungeon you enter.
+- **Quest items** (0.8.1): the items your active quests still need, with where they drop (`/sw needs`). **Dungeon reminder**: one chat line with the wishlist items that drop in the dungeon you enter.
 - **Forever content**: dungeons from ForeverDungeonJournal, optional forever-db data, Forever-only items marked with an F.
 - `/sw selftest` checks every part, `/sw perf` shows memory and CPU per addon.
 
@@ -137,11 +137,11 @@ Window section **Alerts** (`/sw alert ...`, settings `settings.alerts`; the old 
 - **Wanted item up for roll**: "Wanted: <item> is up for roll" when a roll starts for a wishlist item you do not own yet. Seekwell never rolls for you. The event is registered only while alerts and "wanted drop" are on.
 - Commands: `/sw alert on|off|test|status|nameplates on|off|sound on|off|remove on|off|mob add|del <npcID|target>|mob list`.
 
-## Quest items (0.8.0)
+## Quest items (0.8.1)
 
 The **Quest items** page of the browser (also `/sw needs`) lists every item that an active quest still asks for and you do not have yet: the item, how many you have of how many, the quest, and the top three drop sources from Seekwell's data. Click a row to open the item (with "Pin the selection" on, the map pins follow it); **Pin** puts the hunt on the map. It reads the quest log when the page opens and after a quest log change (at most once a second, only while the page is shown); nothing is polled. A quest objective names its item only as text, so the item is found by its name (the client's own answer first, then Tinny's and the ForeverDB item names; case, apostrophe style and a plural "s" are forgiven, a partial name is not): an item Seekwell does not recognise is still listed ("item not recognised"), without sources or click; one it recognises but cannot place says "no known source". Quests under a collapsed zone heading in the quest log are not read.
 
-## Dungeon reminder (0.8.0)
+## Dungeon reminder (0.8.1)
 
 When you enter a dungeon or raid, Seekwell prints one chat line, once per entry: `Wishlist items that drop in <dungeon>: [item] [item] ...` (at most 6, then `+N more`). It needs the **ForeverDungeonJournal** data to know which items drop where; without it, or for an instance the journal does not list, it stays silent. Click an item in the line to open it in the browser (the link is a Seekwell link, handled through the game's `EventRegistry`; if that is missing the names are printed without links). Turn it off with **Settings > Basic > Remind me of wishlist items when I enter a dungeon** (`alerts.dungeonReminder`).
 

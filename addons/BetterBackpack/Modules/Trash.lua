@@ -165,7 +165,7 @@ function Trash.SetConfirm(on)
 end
 
 function Trash.SetDontAskAgain(dontAsk)
-  TrashDB().confirm = dontAsk and false or true
+  TrashDB().confirm = not dontAsk
 end
 
 function Trash.DontAskAgain()

@@ -10,7 +10,7 @@ It does not play for you: it never hooks a fish, never casts your rotation and n
 
 ## First five minutes
 
-1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.5.0 · /wf` in chat and a small round button at the minimap.
+1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.5.1 · /wf` in chat and a small round button at the minimap.
 2. Open the settings: left-click the minimap button or type `/wf`. Sections on the left: General, Party marks, Procs, Fishing. Hover any option for a one-line explanation.
 3. Worth changing now: in Party marks pick the colour mode; in Fishing choose your key; in Procs tick the buffs you want as icons.
 4. Check it works: join a group and look at the nameplates of your party; for procs use `/wf proc test` (out of combat).
@@ -103,7 +103,7 @@ If an icon is missing: run `/wf proc auras` while the buff is up and report the 
 If it does not work: SKTools Easy Fishing and other one-key fishing addons overlap with this. Use only one of them on the same key; the settings and `/wf fish status` warn when another is active.
 
 ### I want to check what is going on
-`/wf status` shows what is enabled. `/wf proc status` says why the procs HUD runs or not. `/wf proc diag` (in combat with a proc up) shows what the client lets the addon read. `/wf fish status` shows the key and conflicts. `/wf selftest` checks the pieces in the running game (proc spell ids, the combat icon container, the fishing key binding round trip, an overlapping SKTools Easy Fishing, blocked actions) and prints one PASS / FAIL / SKIP line each; paste it into an issue if something is off.
+`/wf status` shows what is enabled. `/wf proc status` says why the procs HUD runs or not. `/wf proc diag` (in combat with a proc up) shows what the client lets the addon read. `/wf probe cdm` (read-only) lists as PASS / INFO lines what the client lets the addon see of the Cooldown Manager; `/wf probe cdm arm` takes the same sample 2 s into the next combat and when it ends, and prints both after combat. `/wf fish status` shows the key and conflicts. `/wf selftest` checks the pieces in the running game (proc spell ids, the combat icon container, the fishing key binding round trip, an overlapping SKTools Easy Fishing, blocked actions) and prints one PASS / FAIL / SKIP line each; paste it into an issue if something is off.
 
 ### I want to check that Wayfarer works in my game (selftest)
 1. Out of combat type `/wf selftest`.
@@ -186,7 +186,7 @@ Also `/wayfarer`.
 | `/wf lang auto` / `en` / `cs` | Language |
 | `/wf reset` | Default settings |
 | `/wf help` | Command list |
-| Diagnostics: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf fish status`, `/wf selftest` | see the recipe "I want to check what is going on" |
+| Diagnostics: `/wf status`, `/wf proc status`, `/wf proc diag`, `/wf proc auras`, `/wf proc debug`, `/wf probe cdm`, `/wf fish status`, `/wf selftest` | see the recipe "I want to check what is going on" |
 
 ## When something does not work
 

@@ -103,8 +103,7 @@ local function Boot()
   local tinny = Seekwell.Tinny and Seekwell.Tinny.Available()
   Print(string.format(L.LOADED or "v%s · /sw", tostring(Config.VERSION)) .. " · " .. T(tinny and (L.TINNY_YES or "Tinny data: yes") or (L.TINNY_NO or "no Tinny data")))
   -- one extra line, once per account (SeekwellDB.welcomed; /sw reset keeps it)
-  if type(SeekwellDB) == "table" and not SeekwellDB.welcomed then
-    SeekwellDB.welcomed = true
+  if Config.TakeWelcome(Config.EnsureDB()) then
     Print(T(L.WELCOME or "First time with Seekwell? Settings: the minimap button or /sw."))
   end
 end

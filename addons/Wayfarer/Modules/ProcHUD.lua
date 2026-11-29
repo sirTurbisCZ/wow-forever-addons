@@ -1721,23 +1721,13 @@ RefreshSettings = function()
   end
 end
 
-local AURA_FILTERS = { "HELPFUL", "HARMFUL" } -- /wf proc auras (was an undefined global)
-
-local function HelpLines()
-  return {
-    T("/wf proc on/off — procs and timers module"),
-    T("/wf proc test — fake 0-4 stacks to place the HUD (again to stop)"),
-    T("/wf proc unlock/lock — drag the HUD / fix it"),
-    T("/wf proc reset — default position and scale"),
-    T("/wf proc status — what is running and why"),
-    T("/wf proc debug — print id and name of each cast (to find the right spell ids)"),
-    T("/wf proc auras — list your current auras with ids"),
-    T("/wf proc diag — run in combat with a proc up: shows what the client lets the addon read"),
-    T("/wf proc add <spellId> — let the combat proc icons (container) follow one more aura id"),
-    T("/wf proc ids — the aura ids the container follows"),
-    T("/wf proc container on/off/refresh — container proc icons (works in combat) or own icons only"),
-  }
-end
+--- What Modules/ProcDiag.lua (diag, auras, probe) reads of this module; read-only helpers and getters.
+Mod.DiagApi = {
+  Cfg = Cfg, InCombat = InCombat, Num = Num, Str = Str, PCm = PCm, ReadAura = ReadAura, OverlayUp = OverlayUp,
+  Dbg = function() return dbg end,
+  Entries = function() return entries end,
+  StacksEntry = function() return stacksEntry end,
+}
 
 function Mod.Slash(rest)
   rest = (rest or ""):match("^%s*(.-)%s*$") or ""
@@ -1746,7 +1736,8 @@ function Mod.Slash(rest)
   local addId = rest:match("^add%s+(%d+)$")
   local cmode = rest:match("^container%s*(%a*)$")
   if rest == "" or rest == "help" then
-    for _, l in ipairs(HelpLines()) do
+    local D = Wayfarer.ProcDiag
+    for _, l in ipairs(D and D.HelpLines() or {}) do
       P(l)
     end
   elseif rest == "on" or rest == "off" then
@@ -1773,91 +1764,9 @@ function Mod.Slash(rest)
     debugOn = not debugOn
     P("procs: debug " .. (debugOn and "on — every cast of yours prints id and name (/wf proc debug to stop)" or "off"))
   elseif rest == "diag" then
-    -- Run this IN COMBAT with the proc up: what the client lets the addon read right now.
-    local function flagv(fn)
-      local f = C_Secrets and C_Secrets[fn]
-      if not f then
-        return "n/a"
-      end
-      local ok, v = pcall(f)
-      return ok and tostring(v) or "error"
-    end
-    P(string.format("diag: combat=%s ShouldAurasBeSecret=%s ShouldCooldownsBeSecret=%s",
-      tostring(InCombat()), flagv("ShouldAurasBeSecret"), flagv("ShouldCooldownsBeSecret")))
-    P(string.format("diag: GetPlayerAuraBySpellID=%s GetAuraDataByIndex=%s IsSpellOverlayed=%s glow events readable=%d (all=%d)",
-      tostring(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID ~= nil), tostring(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex ~= nil),
-      tostring(C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed ~= nil), dbg.overlayEvents or 0, dbg.overlayRaw or 0))
-    local pcm = PCm()
-    if pcm then
-      P("diag: " .. pcm.Status() .. (cfg.container == false and " (switched off)" or ""))
-      local list, parts = pcm.GetIds(), {}
-      for _, id in ipairs(list) do
-        parts[#parts + 1] = tostring(id)
-        if #parts == 14 or id == list[#list] then
-          P("diag: container ids " .. table.concat(parts, ","))
-          parts = {}
-        end
-      end
-      for _, l in ipairs(pcm.Details()) do
-        P("diag: " .. l)
-      end
-    end
-    for _, e in ipairs(entries) do
-      if e.kind == "proc" then
-        local byId, byIdErr = "-", ""
-        for _, id in ipairs(e.auras) do
-          local ok, d = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
-          byId = ok and (type(d) == "table" and "table" or tostring(d)) or "error"
-          if not ok then
-            byIdErr = tostring(d):sub(1, 60)
-          end
-          if ok and type(d) == "table" then
-            break
-          end
-        end
-        local data = ReadAura(e.auras, e.names)
-        P(string.format("diag: %s aura-by-id=%s%s found=%s glow=%s", e.key, byId, byIdErr ~= "" and (" (" .. byIdErr .. ")") or "",
-          tostring(data ~= nil), tostring(OverlayUp(e))))
-      end
-    end
-    -- Blizzard's Cooldown Manager (tracked buffs) shows procs in combat: can the addon see its icons?
-    local V = rawget(_G, "BuffIconCooldownViewer")
-    P(string.format("diag: C_CooldownViewer=%s BuffIconCooldownViewer=%s", tostring(C_CooldownViewer ~= nil), tostring(V ~= nil)))
-    if V then
-      local frames = {}
-      local okF, list = pcall(function()
-        if V.GetItemFrames then
-          return V:GetItemFrames()
-        end
-        return { V:GetChildren() }
-      end)
-      if okF and type(list) == "table" then
-        frames = list
-      end
-      local shown, lines = 0, 0
-      for _, f in ipairs(frames) do
-        local okS, vis = pcall(function()
-          return f:IsShown()
-        end)
-        if okS and vis then
-          shown = shown + 1
-          if lines < 6 then
-            lines = lines + 1
-            local okI, sid = pcall(function()
-              if f.GetSpellID then
-                return f:GetSpellID()
-              end
-              return f.cooldownInfo and f.cooldownInfo.spellID
-            end)
-            P(string.format("diag: viewer icon shown spell=%s", okI and (Num(sid) and tostring(Num(sid)) or "unreadable") or "error"))
-          end
-        end
-      end
-      P(string.format("diag: viewer frames=%d shown=%d (turn the Cooldown Manager on in the game options and track the buff)", #frames, shown))
-    end
-    local listed, secretN = 0, 0
-    local ok0, d0 = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL")
-    P("diag: GetAuraDataByIndex(player,1,HELPFUL) -> " .. (ok0 and (type(d0) == "table" and ("table id=" .. tostring(Num(d0.spellId)) .. " name=" .. tostring(Str(d0.name))) or tostring(d0)) or ("ERROR " .. tostring(d0):sub(1, 80))))
+    Wayfarer.ProcDiag.Diag(P)
+  elseif rest == "probe" or rest:match("^probe%s") then
+    Wayfarer.ProcDiag.Slash((rest:gsub("^probe%s*", "")))
   elseif addId then
     local r = Mod.SetUserId(tonumber(addId), true, (SpellInfo(tonumber(addId))))
     local pcm = PCm()
@@ -1896,18 +1805,7 @@ function Mod.Slash(rest)
       P("procs: " .. pcm.Status() .. (cfg.container == false and " (switched off)" or ""))
     end
   elseif rest == "auras" then
-    local n = 0
-    for _, filter in ipairs(AURA_FILTERS) do
-      for i = 1, 40 do
-        local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, filter)
-        if not ok or type(d) ~= "table" then
-          break
-        end
-        n = n + 1
-        P(string.format("aura %s id=%s name=%s stacks=%s", filter, tostring(Num(d.spellId)), tostring(Str(d.name)), tostring(Num(d.applications))))
-      end
-    end
-    P(string.format("procs: %d auras listed; stacks entry: %s", n, stacksEntry and (stacksEntry.localName or "?") or "none"))
+    Wayfarer.ProcDiag.Auras(P)
   else
     P(T("usage: /wf proc on/off/test/unlock/lock/reset/status/diag/add <id>/ids/container"))
   end
