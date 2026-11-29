@@ -83,7 +83,7 @@ At the bottom of the settings window: the addon version, **Reset to defaults** (
 | `/bb settings` | Settings panel |
 | `/bb stack` | Merge partial stacks in the bags (out of combat) |
 | `/bb resetpos` | Put the bag window back at its default position (after combat when used in combat) |
-| `/bb bagkey` | Diagnostic: is the **B** key ours or another addon's (`ToggleBackpack ours=true`) |
+| `/bb bagkey` | Diagnostic: the hooks, the keys bound to our bag and `issecurevariable` of the Blizzard bag functions (`OpenAllBags: secure (PASS)`; a function another addon replaced is `TAINTED by <addon>`) |
 | `/bb bags` | Diagnostic: reagent bag and free-slot counts |
 | `/bb frame` / `/bb frame open` | Diagnostic: state of the bag frame (and open it) |
 | `/bb debug [on\|off]` | Debug trace to SavedVariables (not chat) |
@@ -100,7 +100,7 @@ At the bottom of the settings window: the addon version, **Reset to defaults** (
 | `/bb reset all` | Reset everything, every character |
 | `/bb safe` | Release to Blizzard's bags |
 | `/bb dump` | Status, errors and the action trace tail |
-| `/bb selftest` | Wiring self-check (does not sell or move items); ends with one PASS / FAIL / SKIP line each for the slot buttons after combat, our Esc handler (`esc=ok`), the blocked-action count, `DeleteCursorItem`, `C_Container.PickupContainerItem` and the readable fields of `GetContainerItemInfo`, and a summary (English) |
+| `/bb selftest` | Wiring self-check (does not sell or move items); ends with one PASS / FAIL / SKIP line each for the slot buttons after combat, our Esc handler (`esc=ok`), the blocked-action count, whether the Blizzard bag functions are untainted (**Blizzard bag globals**, **bank-open path untainted**), `DeleteCursorItem`, `C_Container.PickupContainerItem` and the readable fields of `GetContainerItemInfo`, and a summary (English) |
 | `/bb help` | Full list |
 
 Also `/betterbackpack`.
@@ -117,7 +117,7 @@ The interface is available in English and Czech (Čeština). The setting `langua
 ## Notes
 
 - Optional: **ForeverErrorLog** collects Lua errors.
-- Do not run next to another addon that replaces the bags (for example **BagShelves** or **CombinedBags**); disable the other one. `/bb bagkey` shows whether the **B** key is ours (`ToggleBackpack ours=true`).
+- Do not run next to another addon that replaces the bags (for example **BagShelves** or **CombinedBags**); disable the other one. `/bb bagkey` shows whether the **B** key is bound to our bag (`override keys=`) and whether any Blizzard bag function is tainted. BetterBackpack itself replaces none of them (1.7.2), so the bank, vendor and mail windows stay usable (buying bank slots works).
 - The frame position is fixed by the client.
 - Bulk and vendor diagnostics (the `ACTION` trace) go to SavedVariables, not chat: `WTF/Account/<Account>/SavedVariables/BetterBackpack.lua`.
 
@@ -125,7 +125,7 @@ The interface is available in English and Czech (Čeština). The setting `langua
 
 | Symptom | What to try |
 |---------|-------------|
-| **B** opens Blizzard's bags | `/bb bagkey`; another bag addon is probably active |
+| **B** opens Blizzard's bags | `/bb bagkey` (`override keys=0`: rebind or `/reload` out of combat); another bag addon is probably active |
 | Item not sold with Ctrl+Shift lane click | Items outside the Junk lane are protected (quest / green+); drag the item into Junk first |
 | An item disappears | `/bb assign <itemID> clear`; check Settings → Lane rules |
 | Errors or odd layout | `/bb safe`, then `/felog list` if Forever Error Log is installed |

@@ -358,6 +358,7 @@ bootFrame:RegisterEvent("BANKFRAME_OPENED")
 bootFrame:RegisterEvent("BANKFRAME_CLOSED")
 bootFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 bootFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+bootFrame:RegisterEvent("UPDATE_BINDINGS")
 bootFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 pcall(bootFrame.RegisterEvent, bootFrame, "ADDON_ACTION_FORBIDDEN")
 
@@ -477,6 +478,15 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     local db = EnsureDB()
     if Config.TakeWelcome(db) then
       Print(L.WELCOME)
+    end
+    return
+  end
+
+  if event == "UPDATE_BINDINGS" then
+    -- B is an override binding on our button (#95): re-read OPENALLBAGS / TOGGLEBACKPACK when the player rebinds keys.
+    OpenClose = OC() or OpenClose
+    if ModuleWanted() and OpenClose and OpenClose.ApplyBindings then
+      SafeCall("bindings", OpenClose.ApplyBindings)
     end
     return
   end
@@ -618,6 +628,9 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     OpenClose = OC() or OpenClose
     if OpenClose and OpenClose.ClearReplaceSuppress then
       OpenClose.ClearReplaceSuppress()
+    end
+    if OpenClose and OpenClose.OnRegenEnabled then
+      SafeCall("regen:native", OpenClose.OnRegenEnabled)
     end
     ResyncAfterCombat(0)
     return

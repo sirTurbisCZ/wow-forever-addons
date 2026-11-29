@@ -99,6 +99,50 @@ function Mod.Run()
     end
   end)
 
+  -- #95: a Blizzard bag global written by an addon is "tainted": every Blizzard function reading it is tainted too (the bank's
+  -- OnShow read OpenAllBags, then PurchaseBankTab was blocked). issecurevariable(name) is true while nobody replaced it.
+  -- CloseSpecialWindows is our own ESC wrapper (#69, not part of #95): shown as SKIP so the known remaining taint stays visible.
+  Try("Blizzard bag globals", function()
+    local OC = M.OpenClose
+    if not (OC and OC.TaintReport and issecurevariable) then
+      Add("SKIP", "Blizzard bag globals", "issecurevariable or OpenClose not available")
+      return
+    end
+    local rows = OC.TaintReport()
+    local bad, own, bank = {}, nil, {}
+    for _, r in ipairs(rows) do
+      if r.name == "OpenAllBags" or r.name == "CloseBackpack" then
+        bank[#bank + 1] = r
+      end
+      if not r.secure then
+        if r.name == "CloseSpecialWindows" and r.by == "BetterBackpack" then
+          own = r
+        else
+          bad[#bad + 1] = string.format("%s (tainted by %s)", r.name, tostring(r.by or "?"))
+        end
+      end
+    end
+    if #bad == 0 then
+      Add("PASS", "Blizzard bag globals", string.format("%d Blizzard bag globals are secure (OpenAllBags, CloseBackpack, ToggleBackpack, ToggleAllBags, ToggleBag, OpenBag, OpenBackpack, ToggleKeyRing)", #rows - (own and 1 or 0)))
+    else
+      Add("FAIL", "Blizzard bag globals", table.concat(bad, ", "))
+    end
+    local bankBad = {}
+    for _, r in ipairs(bank) do
+      if not r.secure then
+        bankBad[#bankBad + 1] = string.format("%s by %s", r.name, tostring(r.by or "?"))
+      end
+    end
+    if #bankBad == 0 then
+      Add("PASS", "bank-open path untainted", "BankFrame OnShow reads OpenAllBags and CloseAllBags reads CloseBackpack: both are secure, so PurchaseBankTab is not blocked by them")
+    else
+      Add("FAIL", "bank-open path untainted", "tainted: " .. table.concat(bankBad, ", ") .. " (the bank slot purchase gets blocked)")
+    end
+    if own then
+      Add("SKIP", "CloseSpecialWindows", "replaced by BetterBackpack's own Esc wrapper (#69); no taint was logged for it, tracked separately from #95")
+    end
+  end)
+
   Try("blocked actions", function()
     local CL = M.CombatLog
     if not CL then

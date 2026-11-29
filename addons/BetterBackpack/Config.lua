@@ -40,7 +40,7 @@ end
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "1.7.1"
+Config.VERSION = "1.7.2"
 
 local function CharVendorDefaults()
   return {

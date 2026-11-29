@@ -1075,14 +1075,9 @@ local function UpdateMoney()
     end
   end
   if main and main.moneyFrame and MoneyFrame_Update then
-    local name
-    pcall(function()
-      name = main.moneyFrame:GetName()
-    end)
-    if name then
-      pcall(MoneyFrame_Update, name, copper)
-      return
-    end
+    -- The frame table, not its global name: MoneyFrame_Update(name) makes Blizzard read the global (taint, #95).
+    pcall(MoneyFrame_Update, main.moneyFrame, copper)
+    return
   end
   if moneyFs then
     moneyFs:SetText(string.format(
