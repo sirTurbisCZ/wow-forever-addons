@@ -1,0 +1,77 @@
+name: Game data (proc, item, source)
+description: A proc icon that does not show, a wrong spell id, a wrong or missing drop source. Confirmations that something works are welcome too.
+title: "<Addon>: <proc, item or place>"
+labels: ["game-data", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Many Wayfarer proc ids come from public sources and are **not verified in WoW Forever**. A short "this one works" or "the id is different" is a real help.
+        English or Czech are both fine. This page is public: remove character, guild and realm names.
+  - type: dropdown
+    id: addon
+    attributes:
+      label: Addon
+      options:
+        - Wayfarer
+        - Seekwell
+        - Seekwell_Locations
+        - Plateband
+        - BetterBackpack
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - It works (confirmation)
+        - Wrong (shows something else, wrong id or source)
+        - Missing (nothing shows)
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: Proc, item, creature or place
+      description: The name as the game shows it. For Czech names add the English one if you know it.
+      placeholder: "Heating Up"
+    validations:
+      required: true
+  - type: input
+    id: ids
+    attributes:
+      label: Ids you saw
+      description: Spell, item or creature id, if you know it.
+      placeholder: "spell 400625"
+  - type: input
+    id: context
+    attributes:
+      label: Class and level, or zone
+      placeholder: "Mage 38 / Stonetalon Mountains"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output from the game
+      description: "Wayfarer: run `/wf proc auras` WHILE the buff is up and paste the lines (or a screenshot below). Seekwell: what the addon shows, and what really happened."
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Addon version and, if you know it, the game build (`/run print(GetBuildInfo())`).
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, links, notes
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I saw this in WoW Forever myself (it is not only copied from a Classic database).
+          required: true

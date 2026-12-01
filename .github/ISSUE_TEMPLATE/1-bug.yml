@@ -1,0 +1,124 @@
+name: Bug report
+description: Something is broken, blocked by the game, slow, or looks wrong
+title: "<Addon>: <what goes wrong, in a few words>"
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **One problem per issue.** English or Czech are both fine.
+        This page is public: remove character, guild and realm names from texts and screenshots.
+  - type: dropdown
+    id: addon
+    attributes:
+      label: Addon
+      options:
+        - BetterBackpack
+        - Plateband
+        - Wayfarer
+        - Seekwell
+        - Seekwell_Locations
+        - ForeverErrorLog
+        - More than one / not sure
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The "Addons:" line at the top of the `/felog` window, or the version each addon prints in chat at login.
+      placeholder: "Addons: BetterBackpack 1.7.2, ForeverErrorLog 0.5.1, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+      description: What you see. Quote a red error or an "action blocked" message exactly.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from where you are standing in the game. Number the steps.
+      placeholder: |
+        1. Open the bank
+        2. Click "Purchase"
+        3. Nothing is bought
+    validations:
+      required: true
+  - type: dropdown
+    id: combat
+    attributes:
+      label: Combat
+      options:
+        - Only in combat
+        - Only out of combat
+        - Both
+        - After combat ends
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Happened once
+    validations:
+      required: true
+  - type: dropdown
+    id: isolated
+    attributes:
+      label: With the other addons switched off
+      description: Switch off everything except this addon (character screen, AddOns), then try again. For Seekwell keep Seekwell_Locations and your data addons.
+      options:
+        - I did not try
+        - It still happens
+        - It stops happening (list the other addon below)
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report a problem text
+      description: "BetterBackpack, Plateband, Wayfarer, Seekwell: settings window > Report a problem > Ctrl+C. ForeverErrorLog: use the errors field below."
+      render: text
+  - type: textarea
+    id: errors
+    attributes:
+      label: Lua errors and blocked actions
+      description: "`/felog`, click the error, Copy for GitHub issue. Check it for names before pasting."
+      render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Whatever applies: `/bb selftest`, `/wf selftest`, `/pb selftest`, `/sw selftest`, `/felog selftest`.
+        Bag in combat: `/bb combat copy` after the fight.
+        "Action blocked" that keeps coming back: type `/console taintLog 2`, reproduce it, type `/reload`, then paste the lines of `Logs/taint.log` (in the game folder) that name the addon, and set `/console taintLog 0`.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots and anything else
+      description: Drag images here. Game build (`/run print(GetBuildInfo())`), UI language, CzechForever, other addons that matter, last version that worked.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues for this problem.
+          required: true
+        - label: I removed character, guild and realm names.
+          required: true
