@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the guides first
+    url: https://github.com/sirTurbisCZ/wow-forever-addons/blob/main/GETTING-STARTED.md
+    about: Install, settings, "if something is wrong" and known limits (Czech version next to it).

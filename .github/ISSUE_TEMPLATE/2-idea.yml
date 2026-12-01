@@ -1,0 +1,73 @@
+name: Idea or improvement
+description: A new feature, or something that could be easier to use
+title: "<Addon>: <what you would like, in a few words>"
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **One idea per issue.** English or Czech are both fine. This page is public.
+
+        The addons stay deliberately simple: few options, one minimap button and one settings window each, nothing heavy at login or per frame.
+        They show information and never play for you. We will not build: actions without your key press or click (auto-buy, auto-post, auto-loot), rotation or "press this now" advice, interrupt or cooldown logic, automatic raid marking or targeting.
+  - type: dropdown
+    id: addon
+    attributes:
+      label: Addon
+      options:
+        - BetterBackpack
+        - Plateband
+        - Wayfarer
+        - Seekwell
+        - Seekwell_Locations
+        - ForeverErrorLog
+        - New addon
+        - More than one / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The situation in game
+      description: What are you doing, and what is annoying, slow or missing? Describe the problem before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What should happen
+      description: What you would see and click. A sketch or screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How we know it works
+      description: One or a few checks someone can do in game.
+      placeholder: "When I enter a dungeon with a wishlist item, one chat line names it, once."
+    validations:
+      required: true
+  - type: dropdown
+    id: combat
+    attributes:
+      label: Does it have to work in combat?
+      description: The game hides much information from addons in combat, so this decides what is possible.
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: prior
+    attributes:
+      label: Where you have seen it
+      description: Another addon or game version that does something similar, and what you would do differently. Do not paste other people's code.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues for this idea.
+          required: true
+        - label: I can try a test version in game. (optional)
