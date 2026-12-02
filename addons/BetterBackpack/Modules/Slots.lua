@@ -22,6 +22,13 @@ end
 
 Slots.IsSecret = IsSecret
 
+--- #107: true when the slots are the game's own unprotected item buttons (profile.nativeButtons, latched at load).
+--- Every difference of that mode is gated by this one predicate.
+function Slots.Native()
+  local N = BetterBackpack.Modules.NativeSlots
+  return N ~= nil and N.Active()
+end
+
 -- Constant key lists hoisted out of per-slot functions (no per-call table).
 Slots.K = {
   count = { "stackCount", "Count", "quantity", "stack", "num" },
@@ -572,7 +579,9 @@ local function EnsureCooldown(btn)
   end
   local cd = btn.cooldown or btn.Cooldown
   if cd then
-    btn.cooldown = cd
+    if not btn._bbNative then
+      btn.cooldown = cd
+    end
     return cd
   end
   pcall(function()
@@ -1194,7 +1203,7 @@ local function EnsureQuestBang(btn)
   if btn._bbQuestBang then
     return btn._bbQuestBang
   end
-  if InCombatLockdown and InCombatLockdown() then
+  if not btn._bbNative and InCombatLockdown and InCombatLockdown() then
     return nil
   end
   local tex
@@ -1231,15 +1240,9 @@ local function SyncQuestBang(btn, bag, slot)
     return
   end
   pcall(function()
-    local path = QuestBangTexturePath()
-    local set = false
-    if tex.SetAtlas then
-      local ok = pcall(tex.SetAtlas, tex, "QuestBang")
-      set = ok
-    end
-    if not set then
-      tex:SetTexture(path)
-    end
+    -- The texture file the game's own bags use. Not SetAtlas: it does not raise for a missing atlas and then draws
+    -- nothing (#104).
+    tex:SetTexture(QuestBangTexturePath())
     if tex.ClearAllPoints then
       tex:ClearAllPoints()
       tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
@@ -1257,6 +1260,9 @@ Slots.SyncQuestBang = SyncQuestBang
 function Slots.SyncVisual(btn, bag, slot, noNormalize)
   if not btn then
     return
+  end
+  if btn._bbNative then
+    BetterBackpack.Modules.NativeSlots.Prepare(btn, bag, slot)
   end
   pcall(function()
     local info = Slots.Info(bag, slot)
@@ -1422,6 +1428,7 @@ function Slots.SyncAttrs(btn, bag, slot)
     return
   end
   local itemStr = b .. " " .. s
+  local useMacro = "/use " .. itemStr
   local special = Context and Context.SpecialRmbContext and Context.SpecialRmbContext()
   -- Attribute signature (#56): the same item string and special mode as the last apply = nothing to write. Every other
   -- writer of these attributes (ClearRmbUse, Arm/ClearLmbUse) drops it, and so do parking and a forced re-sync.
@@ -1439,23 +1446,25 @@ function Slots.SyncAttrs(btn, bag, slot)
     btn:SetAttribute("bag", b)
     btn:SetAttribute("slot", s)
     btn:SetAttribute("item", itemStr)
-    btn:SetAttribute("macrotext2", nil)
-    btn:SetAttribute("*macrotext2", nil)
+    btn:SetAttribute("item2", nil)
     btn:SetAttribute("type1", nil)
     btn:SetAttribute("macrotext1", nil)
     btn:SetAttribute("*type1", nil)
     btn:SetAttribute("*macrotext1", nil)
-    -- Merchant/mail/auction: clear type2 (Pickup RMB). Bank + normal: keep type2=item
-    -- so secure UseContainerItem deposits at bank (native CombinedBags path).
-    local insecure = special == "merchant" or special == "mail" or special == "auction"
+    -- Merchant/mail/auction windows: clear type2 (insecure Pickup RMB). Bank + normal: "/use <bag> <slot>", which is
+    -- the game's own bag click. Never type="item": it equips a wearable even at a bank or vendor (#101) and raises on
+    -- an empty slot (#99, e.g. the last clam of a stack).
+    local insecure = special == "merchant" or special == "mail" or special == "auction" or special == "ahmodern"
     if insecure then
       btn:SetAttribute("type2", nil)
       btn:SetAttribute("*type2", nil)
-      btn:SetAttribute("item2", nil)
+      btn:SetAttribute("macrotext2", nil)
+      btn:SetAttribute("*macrotext2", nil)
     else
-      btn:SetAttribute("type2", "item")
-      btn:SetAttribute("*type2", "item")
-      btn:SetAttribute("item2", itemStr)
+      btn:SetAttribute("type2", "macro")
+      btn:SetAttribute("*type2", "macro")
+      btn:SetAttribute("macrotext2", useMacro)
+      btn:SetAttribute("*macrotext2", useMacro)
     end
     btn._bbAttrSig = sig
   end)
@@ -1474,6 +1483,14 @@ function Slots.ClearRmbUse(btn)
     btn:SetAttribute("item2", nil)
   end)
 end
+
+--- true when the button's right-click is armed with the secure bag use
+local function HasSecureUse(btn)
+  local t2 = btn.GetAttribute and btn:GetAttribute("type2")
+  local m2 = btn.GetAttribute and btn:GetAttribute("macrotext2")
+  return t2 == "macro" and type(m2) == "string" and m2:find("^/use %-?%d") ~= nil
+end
+Slots.HasSecureUse = HasSecureUse
 
 function Slots.SyncAllAttrs()
   if InCombatLockdown and InCombatLockdown() then
@@ -1575,6 +1592,10 @@ function Slots.ClearDragSource()
   dragSrc = nil
 end
 
+function Slots.SetDragSource(src)
+  dragSrc = src
+end
+
 function Slots.ItemLink(bag, slot)
   local link
   if C_Container and C_Container.GetContainerItemLink then
@@ -1640,14 +1661,32 @@ local function Modified(kind, fallback)
   return fallback and fallback() or false
 end
 
-local function SplitStack(self, b, s)
+--- unlocked stack count of a slot, or nil
+local function SplittableCount(b, s)
   local info
   if C_Container and C_Container.GetContainerItemInfo then
     local ok, res = pcall(C_Container.GetContainerItemInfo, b, s)
     info = ok and type(res) == "table" and res or nil
   end
-  local count = SafeNum(info and info.stackCount)
-  if not count or count < 2 or (info and info.isLocked) then
+  if not info or info.isLocked then
+    return nil
+  end
+  return SafeNum(info.stackCount)
+end
+
+local function SplitStack(self, b, s)
+  local count = SplittableCount(b, s)
+  -- A merged icon stands for several stacks: split the largest one, not only the one behind the icon (#103).
+  local SM = BetterBackpack.Modules.StackMerge
+  if type(self._bbMergedStacks) == "number" and self._bbMergedStacks > 1 and SM and SM.CollectMergeGroup then
+    for _, e in ipairs(SM.CollectMergeGroup(b, s, self._bbMergedFrom) or {}) do
+      local c = SplittableCount(e.bag, e.slot)
+      if c and c > (count or 0) then
+        b, s, count = e.bag, e.slot, c
+      end
+    end
+  end
+  if not count or count < 2 then
     return false
   end
   self.SplitStack = function(_, split)
@@ -1715,6 +1754,12 @@ local function WireScripts(btn)
     if IsSpellTargetingItem() then
       return
     end
+    -- A bag closed in combat is only transparent (its protected buttons cannot be hidden): never pick up or drop
+    -- through it (#106).
+    local shell = BetterBackpack.Modules.Layout
+    if shell and shell.IsBagFrameVisible and not shell.IsBagFrameVisible() then
+      return
+    end
     local b, s = self._bbBag, self._bbSlot
     if not b or not s then
       return
@@ -1765,8 +1810,9 @@ local function WireScripts(btn)
         end
       end
       local Context = BetterBackpack.Modules.Context
-      -- Merchant/mail/auction clear type2. Bank keeps secure UseContainerItem.
-      if button == "RightButton" and Context and Context.NeedsInsecureSpecialRmb and Context.NeedsInsecureSpecialRmb() then
+      -- Merchant/mail/auction clear type2. Bank keeps the secure /use.
+      if button == "RightButton" and Context and Context.NeedsInsecureSpecialRmb
+          and (Context.NeedsInsecureSpecialRmb() or Context.NeedsGroupDeposit(self)) then
         Slots.ClearRmbUse(self)
         self._bbSpecialRmb = true
         self._bbShiftDown = (IsShiftKeyDown and IsShiftKeyDown()) or false
@@ -1781,10 +1827,19 @@ local function WireScripts(btn)
         ArmLmbUse(self)
       end
     end)
+    -- PreClick always runs before the secure action: a window opened since the last sync never gets the secure use.
+    btn:HookScript("PreClick", function(self, button)
+      local Context = BetterBackpack.Modules.Context
+      if button == "RightButton" and Context and Context.NeedsInsecureSpecialRmb
+          and (Context.NeedsInsecureSpecialRmb() or Context.NeedsGroupDeposit(self)) then
+        Slots.ClearRmbUse(self)
+      end
+    end)
     btn:HookScript("OnMouseUp", function(self, button)
       local Context = BetterBackpack.Modules.Context
       if button == "RightButton" then
-        if self._bbSpecialRmb or (Context and Context.NeedsInsecureSpecialRmb and Context.NeedsInsecureSpecialRmb()) then
+        if self._bbSpecialRmb or (Context and Context.NeedsInsecureSpecialRmb
+            and (Context.NeedsInsecureSpecialRmb() or Context.NeedsGroupDeposit(self))) then
           if Context and Context.TrySpecialRmb then
             Context.TrySpecialRmb(self)
           end
@@ -1801,7 +1856,9 @@ local function WireScripts(btn)
         end
         return
       end
-      if button == "LeftButton" and self._bbLmbDown and not self._bbDragging then
+      local shell = BetterBackpack.Modules.Layout
+      local closed = shell and shell.IsBagFrameVisible and not shell.IsBagFrameVisible()
+      if button == "LeftButton" and self._bbLmbDown and not self._bbDragging and not closed then
         if self._bbSpellTarget then
           if C_Timer and C_Timer.After then
             C_Timer.After(0, function()
@@ -1858,8 +1915,11 @@ local function WireScripts(btn)
       GameTooltip:AddLine(T("RMB = attach to mail"), 0.2, 1, 0.4, true)
     elseif ctx == "auction" then
       GameTooltip:AddLine(T("RMB = put in auction"), 0.2, 1, 0.4, true)
+    elseif ctx == "ahmodern" then
+      GameTooltip:AddLine(T("RMB = pick up for the auction house"), 0.2, 1, 0.4, true)
     elseif ctx == "bank" then
-      GameTooltip:AddLine(T("RMB = deposit to bank"), 0.2, 1, 0.4, true)
+      local many = self._bbMergedStacks and self._bbMergedStacks > 1
+      GameTooltip:AddLine(T(many and "RMB = deposit all merged stacks" or "RMB = deposit to bank"), 0.2, 1, 0.4, true)
     else
       GameTooltip:AddLine(T("RMB = use / learn"), 0.6, 0.8, 1, true)
     end
@@ -1924,6 +1984,14 @@ end
 function Slots.Acquire(bag, slot)
   local key = Slots.BagSlotKey(bag, slot)
   local btn = buttons[key]
+  if Slots.Native() then
+    btn = btn or BetterBackpack.Modules.NativeSlots.Create(bag, slot, key)
+    if btn then
+      btn._bbBag, btn._bbSlot = bag, slot
+      buttons[key] = btn
+    end
+    return btn
+  end
   local inCombat = InCombatLockdown and InCombatLockdown()
   if btn and not btn._bbSecure and not inCombat then
     pcall(function()
@@ -2013,6 +2081,9 @@ end
 --- Protected buttons: out of combat only (the regen sync calls it again). Returns false in combat.
 function Slots.SetAllMouse(on)
   on = on and true or false
+  if Slots.Native() then
+    return true -- the bag and its buttons are really shown / hidden: nothing to arm
+  end
   if InCombatLockdown and InCombatLockdown() then
     return false
   end
@@ -2043,13 +2114,15 @@ end
 
 --- Diagnostics (/bb slots): what every slot button looks like right now.
 function Slots.Diag()
-  local d = { total = 0, secure = 0, proxy = 0, placed = 0, shown = 0, mouse = 0, usable = 0, driver = false, refs = 0 }
+  local d = { total = 0, secure = 0, proxy = 0, native = 0, placed = 0, shown = 0, mouse = 0, usable = 0, driver = false, refs = 0 }
   d.driver = Slots.MH.frame ~= nil
   d.refs = Slots.MH.n or 0
   for _, btn in pairs(buttons) do
     if btn then
       d.total = d.total + 1
-      if btn._bbSecure then
+      if btn._bbNative then
+        d.native = d.native + 1
+      elseif btn._bbSecure then
         d.secure = d.secure + 1
       else
         d.proxy = d.proxy + 1
@@ -2064,9 +2137,7 @@ function Slots.Diag()
         if mouse then
           d.mouse = d.mouse + 1
         end
-        local t2 = btn.GetAttribute and btn:GetAttribute("type2")
-        local i2 = btn.GetAttribute and btn:GetAttribute("item2")
-        if shown and mouse and btn._bbSecure and t2 == "item" and type(i2) == "string" and i2:find("%d") then
+        if shown and mouse and btn._bbSecure and HasSecureUse(btn) then
           d.usable = d.usable + 1
         end
       end
@@ -2110,6 +2181,9 @@ end
 --- True when every placed button already matches the wanted state (cheap check for the regular refresh).
 function Slots.ArmedMatches(on)
   on = on and true or false
+  if Slots.Native() then
+    return true
+  end
   for _, btn in pairs(buttons) do
     if btn and btn._bbPlaced then
       local mouse = btn.IsMouseEnabled and btn:IsMouseEnabled() and true or false
@@ -2129,6 +2203,9 @@ end
 --- Visual-only buttons (created in combat or without the secure template) cannot use items; a layout out of combat
 --- replaces them with real secure buttons.
 function Slots.HasProxies()
+  if Slots.Native() then
+    return false
+  end
   for _, btn in pairs(buttons) do
     if btn and not btn._bbSecure then
       return true
@@ -2148,9 +2225,7 @@ function Slots.CountSecure()
   for _, btn in pairs(buttons) do
     if btn and btn._bbSecure then
       n = n + 1
-      local t2 = btn.GetAttribute and btn:GetAttribute("type2")
-      local i2 = btn.GetAttribute and btn:GetAttribute("item2")
-      if t2 == "item" and type(i2) == "string" and i2:find("%d") then
+      if HasSecureUse(btn) then
         attrs = attrs + 1
       end
     end
@@ -2190,7 +2265,7 @@ local function NormalizeSlotVisual(btn)
   EnsureSlotBackground(btn)
   -- Size/scale/hit-rect of a secure button are protected: never touch them in combat lockdown
   -- (cooldown refreshes call this on every SPELL_UPDATE_COOLDOWN). They are re-applied after combat.
-  if not (InCombatLockdown and InCombatLockdown()) then
+  if btn._bbNative or not (InCombatLockdown and InCombatLockdown()) then
     pcall(function()
       btn:SetScale(1)
       if btn.SetIgnoreParentScale then
@@ -2309,6 +2384,10 @@ function Slots.Place(btn, parent, x, y, shown)
   if not btn then
     return
   end
+  if Slots.Native() then
+    BetterBackpack.Modules.NativeSlots.Place(btn, parent or EnsureHost(), x, y, shown)
+    return
+  end
   local inCombat = InCombatLockdown and InCombatLockdown()
   if shown == nil then
     shown = true
@@ -2356,6 +2435,10 @@ function Slots.Place(btn, parent, x, y, shown)
 end
 
 function Slots.ParkUnused(used)
+  if Slots.Native() then
+    BetterBackpack.Modules.NativeSlots.ParkUnused(buttons, used)
+    return
+  end
   local inCombat = InCombatLockdown and InCombatLockdown()
   for _, btn in pairs(buttons) do
     if not used[btn] then

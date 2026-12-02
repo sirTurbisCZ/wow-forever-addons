@@ -6,12 +6,12 @@ A short guide for players of **World of Warcraft Forever**: what each addon does
 
 | Addon | What it does |
 |-------|--------------|
-| **BetterBackpack** 1.7.0 | Replaces the combined bags with category lanes (Junk, Consumables, Gear, ...), a Junk lane that sells, and an optional auto-destroy Trash lane. **B** and **Esc** work in combat, and `/bb combat` records what the bag did in a fight. Selling at the auction house is not supported. |
-| **Plateband** 0.10.0 | One row of aura icons above each nameplate's name: your debuffs, other players' debuffs, dispellable enemy buffs, short buffs on friends. The border shape also tells the kind (thin = debuff, thick = helpful, thick with a corner mark = enemy buff you can dispel). Option **My debuffs first** shows only your own debuffs on enemies. |
-| **Wayfarer** 0.5.0 | One minimap button and one settings window: party / raid marks on nameplates, proc icons and timers for every class (mage Arcane Blast meter), one-key fishing. |
-| **Seekwell** 0.8.0 | Item and mob finder: drops of your target, a search browser with a zone map, a wishlist with alerts, a **Quest items** page (what your quests still need and where it drops), a reminder of wishlist items when you enter a dungeon, learning from your own loot. |
-| **Seekwell_Locations** 0.3.2 | Optional data for Seekwell: original Classic mob spawn points, so map pins work for mobs you never looted. No window of its own. |
-| **ForeverErrorLog** 0.5.0 | Collects Lua errors from all addons into one window you can copy into a bug report, with a note on errors that come from Blizzard's combat restrictions and a privacy reminder. |
+| **BetterBackpack** | Replaces the combined bags with category lanes (Junk, Consumables, Gear, ...), a Junk lane that sells, and an optional auto-destroy Trash lane. The bag opens, closes and uses items in combat like the game's bags. Auctions are not posted for you. |
+| **Plateband** | One row of aura icons above each nameplate's name: your debuffs, other players' debuffs, dispellable enemy buffs, short buffs on friends. The border shape also tells the kind (thin = debuff, thick = helpful, thick with a corner mark = enemy buff you can dispel). Option **My debuffs first** shows only your own debuffs on enemies. |
+| **Wayfarer** | One minimap button and one settings window: party / raid marks on nameplates, proc icons and timers for every class (mage Arcane Blast meter), one-key fishing. |
+| **Seekwell** | Item and mob finder: drops of your target, a search browser with a zone map, a wishlist with alerts, a **Quest items** page (what your quests still need and where it drops), a reminder of wishlist items when you enter a dungeon, learning from your own loot. |
+| **Seekwell_Locations** | Optional data for Seekwell: original Classic mob spawn points, so map pins work for mobs you never looted. No window of its own. |
+| **ForeverErrorLog** | Collects Lua errors from all addons into one window you can copy into a bug report, with a note on errors that come from Blizzard's combat restrictions and a privacy reminder. |
 
 ### Which do I need?
 
@@ -77,7 +77,7 @@ Lost a minimap button? `/wf minimap reset`, `/sw minimap reset`, `/pb minimap` (
 ## Check that everything loaded
 
 1. At login each addon prints one line in chat with its version. With the current releases you should see:
-   - `[BetterBackpack] v1.7.0 · /bb`
+   - `[BetterBackpack] v1.8.0 · /bb`
    - `[Plateband] v0.10.0 · /pb`
    - `[Wayfarer] v0.5.0 · /wf`
    - `[Seekwell] v0.8.0 · /sw · Tinny data: yes` (`Tinny data not available` instead means Tnny's Mob Loot is missing)
@@ -144,14 +144,14 @@ The forever-db data is large: the loaded tables take roughly 60 to 100 MB of mem
 These notes are written from the code, the changelogs and the addons' own tests; not every step has been confirmed in the live game.
 
 - **Wayfarer procs:** the spell ids of the proc icons for every class except the tested mage ones (Clearcasting, Missile Barrage, Presence of Mind) come from a public source and are not verified on Forever. An icon may be missing; `/wf proc auras` while the buff is up shows the real id, please report it. Whether the combat icon container shows your own auras in combat is not verified either.
-- **Auction house:** BetterBackpack does not support selling there (Forever has only the new auction window). It does nothing at the auction house; use the game's own window.
-- **Bag in combat:** a bag you close in combat stays invisible but still takes clicks until the fight ends. If you log in or `/reload` in combat before the bag was built, **B** opens Blizzard's bag.
+- **Auction house:** BetterBackpack does not post auctions. A right-click there puts the item into the sell slot, as in the game's bags; you post it yourself.
+- **Bag in combat:** while the bag is open, cells keep their place until the fight ends; sorting, destroying and bulk moves wait for the end of combat. Mail, the quest mark, loot during combat and `/reload` in combat are not yet confirmed in the game. `/bb native off` and `/reload` bring back the previous bag, where a bag closed in combat still takes clicks until the fight ends.
 - **Combat restrictions:** in combat the game hides some information from addons (auras, unit identities, "secret values"). Some changes wait for the end of the fight and some things cannot be shown there; ForeverErrorLog marks such errors as a Blizzard restriction.
 - **Seekwell:** the dungeon reminder needs ForeverDungeonJournal and its chat link is not confirmed in the game; quest items are found by name, so some show "item not recognised" until you turn on the ForeverDB data (`/sw fdb on`); map positions are incomplete.
 
 ## FAQ
 
-**The bag key does nothing, or opens Blizzard's bags.** Another bag addon (for example BagShelves or CombinedBags) is probably active; disable it. `/bb bagkey` shows whether the key is BetterBackpack's. If you logged in during combat before the bag was built, **B** opens Blizzard's bag until you `/reload` out of combat.
+**The bag key does nothing, or opens Blizzard's bags.** Another bag addon (for example BagShelves or CombinedBags) is probably active; disable it. `/bb bagkey` shows whether the key is BetterBackpack's. If the bag itself misbehaves, `/bb native off` and `/reload` bring back the previous one.
 
 **I installed an addon and nothing happens.** A new addon needs a full game restart, not `/reload`. Also check that the folder is named exactly like the addon and the `.toc` file is inside it, and that the addon is enabled at character select.
 

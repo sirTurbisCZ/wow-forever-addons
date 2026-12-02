@@ -41,6 +41,7 @@ L.HELP_LINES = {
   "/bb trashtest [go/<itemID>] — check click destroy still works (destroys 1 grey stack)",
   "/bb layout [lanes/dense] — layout mode toggle",
   "/bb merge [on/off] — visual stack merge",
+  "/bb native on/off — new bag that works in combat (default) / previous bag (after /reload)",
   "/bb dump — status + errors + actionTrace tail",
   "/bb bagkey — B-key hook + onBagKey trace (diagnose)",
   "/bb safe — safe mode (release to Blizzard)",
