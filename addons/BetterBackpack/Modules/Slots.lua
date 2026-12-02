@@ -1208,9 +1208,7 @@ local function EnsureQuestBang(btn)
   end
   local tex
   pcall(function()
-    tex = btn:CreateTexture(nil, "OVERLAY", nil, 7)
-    tex:SetSize(18, 18)
-    tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    tex = btn:CreateTexture(nil, "OVERLAY", nil, 2)
     btn._bbQuestBang = tex
   end)
   return btn._bbQuestBang
@@ -1243,12 +1241,18 @@ local function SyncQuestBang(btn, bag, slot)
     -- The texture file the game's own bags use. Not SetAtlas: it does not raise for a missing atlas and then draws
     -- nothing (#104).
     tex:SetTexture(QuestBangTexturePath())
+    -- Sized like the game's IconQuestTexture (37x38 on a 37 slot, anchored TOP): the file is a whole-slot overlay
+    -- with the "!" in its corner; shrunk into a small square it shows as a tiny box.
+    local w = btn.GetWidth and tonumber((btn:GetWidth())) or 0
+    if w <= 0 then
+      w = SLOT
+    end
     if tex.ClearAllPoints then
       tex:ClearAllPoints()
-      tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+      tex:SetPoint("TOP", btn, "TOP", 0, 0)
     end
     if tex.SetSize then
-      tex:SetSize(18, 18)
+      tex:SetSize(w, w * 38 / 37)
     end
     tex:Show()
   end)

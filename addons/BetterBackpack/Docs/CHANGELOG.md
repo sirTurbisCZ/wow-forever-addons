@@ -1,5 +1,9 @@
 # BetterBackpack changelog
 
+## Release 1.8.1 — quest mark in full size (#104)
+
+- **Fix (#104):** the exclamation mark on quest-starting items is drawn like in the game's bags, over the whole slot. Before, the whole overlay was squeezed into a small square, which showed as a tiny box with a tiny mark.
+
 ## Release 1.8.0 — the bag works in combat like the game's bags (#99 #100 #101 #102 #103 #104 #105 #106 #107)
 
 **What you will notice (the new bag is the default, #107)**
