@@ -1,8 +1,10 @@
 --[[
   BetterBackpack.Context — vendor / mail / auction / bank RMB meaning.
   Never UseContainerItem from insecure OnClick.
-  Bank: keep SecureActionButton type2=item (Blizzard UseContainerItem deposits).
-  Merchant/mail/auction: clear type2 + Pickup + Sell / ClickSendMail / ClickAuctionSellItemButton (OOC only).
+  No window and bank: the secure "/use <bag> <slot>" macro (the game's own UseContainerItem; type="item" would equip
+  a wearable instead of selling or depositing it, #101, and errors on an empty slot, #99).
+  Merchant/mail/auction/modern auction house: clear type2 + Pickup + Sell / ClickSendMail / ClickAuctionSellItemButton /
+  keep on the cursor (OOC only).
   Mail detect = MailFrame:IsVisible(). Auction = classic AuctionFrame, only when ClickAuctionSellItemButton exists (#71).
 ]]
 
@@ -87,6 +89,12 @@ local function AuctionIsOpen()
   return FrameShown(AuctionFrame) and true or false
 end
 
+--- Blizzard_AuctionHouseUI (loaded on demand). Selling there is not automated (#71); the right-click must only never
+--- equip (#101). The frame is only read, never called into or written.
+local function ModernAuctionIsOpen()
+  return FrameShown(AuctionHouseFrame) and true or false
+end
+
 function Context.SpecialRmbContext()
   if MerchantIsOpen() then
     return "merchant"
@@ -97,6 +105,9 @@ function Context.SpecialRmbContext()
   if AuctionIsOpen() then
     return "auction"
   end
+  if ModernAuctionIsOpen() then
+    return "ahmodern"
+  end
   if BankIsOpen() then
     return "bank"
   end
@@ -104,12 +115,19 @@ function Context.SpecialRmbContext()
 end
 
 --[[
-  Merchant/mail/auction need insecure Pickup RMB. Bank must NOT — keep type2=item so
-  secure UseContainerItem deposits (native CombinedBags behavior).
+  Merchant/mail/auction need insecure Pickup RMB. Bank must NOT — the secure "/use <bag> <slot>"
+  deposits (native CombinedBags behavior).
 ]]
 function Context.NeedsInsecureSpecialRmb()
   local ctx = Context.SpecialRmbContext()
-  return ctx == "merchant" or ctx == "mail" or ctx == "auction"
+  return ctx == "merchant" or ctx == "mail" or ctx == "auction" or ctx == "ahmodern"
+end
+
+--- At the bank one right-click on a merged icon deposits every stack behind it (#102): the secure "/use" would move
+--- only one, so it is taken away for that button and the group goes through the bulk transfer (out of combat).
+function Context.NeedsGroupDeposit(btn)
+  return btn ~= nil and type(btn._bbMergedStacks) == "number" and btn._bbMergedStacks > 1
+    and not (InCombatLockdown and InCombatLockdown()) and Context.SpecialRmbContext() == "bank"
 end
 
 local function PickupSlotToCursor(b, s)
@@ -136,7 +154,18 @@ function Context.TrySpecialRmb(self)
   if not self or (InCombatLockdown and InCombatLockdown()) then
     return false
   end
-  -- Bank deposits via secure type2=item — never Pickup/PutItemInBag here.
+  if Slots and Slots.Native and Slots.Native() then
+    return false -- #107: the right-click is the game's own; a second move here would sell / deposit twice
+  end
+  -- Bank: a merged icon deposits its whole group; a single stack goes through the secure /use — never
+  -- Pickup/PutItemInBag here.
+  if Context.NeedsGroupDeposit(self) then
+    local BT = BetterBackpack.Modules and BetterBackpack.Modules.BulkTransfer
+    if BT and BT.TransferMergeGroup and self._bbBag and self._bbSlot then
+      return BT.TransferMergeGroup(self._bbBag, self._bbSlot, self._bbMergedFrom) and true or false
+    end
+    return false
+  end
   if not Context.NeedsInsecureSpecialRmb() then
     return false
   end
@@ -148,7 +177,7 @@ function Context.TrySpecialRmb(self)
   local shift = (IsShiftKeyDown and IsShiftKeyDown()) or self._bbShiftDown == true
   local merged = type(self._bbMergedStacks) == "number" and self._bbMergedStacks > 1
   -- Auction sell slot holds one item — never dump a merge group into it.
-  if (shift or merged) and ctx ~= "auction" then
+  if (shift or merged) and ctx ~= "auction" and ctx ~= "ahmodern" then
     local BT = BetterBackpack.Modules and BetterBackpack.Modules.BulkTransfer
     if BT and BT.TransferMergeGroup then
       local hint = merged and self._bbMergedFrom
@@ -157,6 +186,9 @@ function Context.TrySpecialRmb(self)
   end
   if not PickupSlotToCursor(b, s) then
     return false
+  end
+  if ctx == "ahmodern" then
+    return true -- stays on the cursor: the player drops it into the sell slot
   end
   if ctx == "merchant" and SellCursorItem then
     pcall(SellCursorItem)

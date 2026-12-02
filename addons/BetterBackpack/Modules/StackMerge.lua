@@ -92,11 +92,26 @@ end
 local separate = {} -- ["bag:slot"] = { id, count }
 
 --- Mark the slot where a split-off stack was put down (count is recorded on first sight).
+--- the last split events, kept in the saved variables so a failed split can be read from the file afterwards
+function StackMerge.Trace(text)
+  local db = BetterBackpackDB
+  if type(db) ~= "table" then
+    return
+  end
+  db.splitTrace = type(db.splitTrace) == "table" and db.splitTrace or {}
+  local t = db.splitTrace
+  t[#t + 1] = (date and date("%m-%d %H:%M:%S ") or "") .. tostring(text)
+  while #t > 30 do
+    table.remove(t, 1)
+  end
+end
+
 function StackMerge.MarkSeparate(bag, slot, itemID)
   if bag == nil or slot == nil or not itemID then
     return
   end
   separate[tostring(bag) .. ":" .. tostring(slot)] = { id = itemID }
+  StackMerge.Trace("kept apart: slot " .. tostring(bag) .. ":" .. tostring(slot) .. " item " .. tostring(itemID))
 end
 
 function StackMerge.ClearSeparate()
@@ -194,6 +209,24 @@ local function SumMergedGroupCount(mergedFrom)
   return total
 end
 
+--- #107, native buttons: the right-click and the split work on the clicked slot only, so a merged icon stands for the
+--- largest stack of its group (ties keep the current one).
+local function LargestAnchor(mergeKey, anchor, mergedFrom)
+  local function count(e)
+    local _, info = ResolveItemID(e.bag, e.slot)
+    return info and StackCount(e.bag, e.slot, info) or 0
+  end
+  local best, bestCount = anchor, count(anchor)
+  for i = 1, #mergedFrom do
+    local c = count(mergedFrom[i])
+    if c > bestCount then
+      best, bestCount = mergedFrom[i], c
+    end
+  end
+  mergeAnchors[mergeKey] = { bag = best.bag, slot = best.slot }
+  return best
+end
+
 --- True when a visible merged icon still points at an empty slot but siblings exist (cursor pickup).
 function StackMerge.VisibleRepaintNeeded()
   if not StackMerge.IsEnabled() or not Slots or not Slots.ForEach or not Slots.SlotOccupied then
@@ -282,6 +315,9 @@ function StackMerge.Collapse(list)
     local g = groups[key]
     if g and g.mergedFrom and #g.mergedFrom > 0 then
       local anchor = PickStableAnchor(key, g.mergedFrom)
+      if anchor and Slots.Native and Slots.Native() then
+        anchor = LargestAnchor(key, anchor, g.mergedFrom)
+      end
       if anchor then
         g.bag = anchor.bag
         g.slot = anchor.slot

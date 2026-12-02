@@ -74,8 +74,29 @@ function Mod.Run()
     end
   end)
 
+  -- #107: only listed while the native buttons are on (the first selftest line always says native=on/off)
+  Try("native item buttons", function()
+    local NS = M.NativeSlots
+    if not (NS and NS.Active()) then
+      return
+    end
+    local n, protected = NS.Count()
+    Add((n > 0 and protected == 0) and "PASS" or "FAIL", "native item buttons",
+      string.format("on: %d buttons, %d protected", n, protected))
+  end)
+
   Try("Esc handler", function()
     local Layout = M.Layout
+    if M.NativeSlots and M.NativeSlots.Active() then
+      local listed = false
+      for _, name in ipairs(UISpecialFrames or {}) do
+        listed = listed or name == "BetterBackpackFrame"
+      end
+      Add(listed and "PASS" or "FAIL", "Esc handler",
+        listed and "native buttons: the bag is in UISpecialFrames, CloseSpecialWindows is not replaced"
+        or "native buttons: BetterBackpackFrame is missing from UISpecialFrames")
+      return
+    end
     if not (Layout and Layout.EscStatus) then
       Add("SKIP", "Esc handler", "Layout not loaded")
       return

@@ -151,7 +151,11 @@ end
 local function DetectContext()
   local Context = ContextMod()
   if Context and Context.SpecialRmbContext then
-    return Context.SpecialRmbContext()
+    local ctx = Context.SpecialRmbContext()
+    if ctx == "ahmodern" then
+      return nil -- nothing is moved in bulk at the modern auction house (#71)
+    end
+    return ctx
   end
   return nil
 end

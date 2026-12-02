@@ -1,5 +1,39 @@
 # BetterBackpack changelog
 
+## Release 1.8.0 — the bag works in combat like the game's bags (#99 #100 #101 #102 #103 #104 #105 #106 #107)
+
+**What you will notice (the new bag is the default, #107)**
+
+- The bag opens, closes (**B**, bag bar, X, **Esc**), collapses lanes, searches and filters in combat. A closed bag is really closed: it takes no clicks.
+- Loot and stack counts show in the open bag during the fight (#105).
+- Right-click is the game's own: a vendor sells, the bank deposits, the mailbox attaches, the auction house puts the item into the sell slot. Nothing is equipped while such a window is open (without one, right-click equips and uses as usual). Auctions are not posted for you.
+- A merged icon (several stacks shown as one, the largest in front): right-click moves one stack, and out of combat at a vendor, mailbox or bank the other stacks follow. At a vendor, extra stacks of quest or green and better items outside the Junk lane stay; mail and bank have no such filter.
+- **Shift+left-click** splits as in the game's bags (a merged icon: its largest stack), and the split stack keeps its own icon (#103).
+- Items that start a quest show the yellow exclamation mark again (#104).
+
+**What is different**
+
+- Dropping an item onto another item swaps them, as in the game's bags. To teach a lane, drop the item on the lane **header** (this also works in combat).
+- **Shift+right-click** no longer moves all merged stacks; a plain right-click does.
+- Nothing is reshuffled during a fight: a used-up cell stays as an empty well and a new item goes to the end of its lane (or into a well). The bag is compact again after combat.
+- Sorting, Trash destroying, the bulk header actions and the **Sell** button work only out of combat.
+- `/bb native off` and `/reload` return the previous bag; `/bb native on` and `/reload` bring the new one back. The choice is saved; **Reset to defaults** (`/bb reset`) turns the new bag on again.
+
+**Fixes for the previous bag (`/bb native off`)**
+
+- **#101:** a right-click with a vendor or bank window open no longer equips a wearable item first; at the auction house it only picks the item up.
+- **#99:** no more Lua errors when right-clicking an empty or just emptied slot.
+- **#102:** a right-click on a merged icon at the bank deposits all its stacks, as many as the bank takes.
+- **#103:** Shift+left-click on a merged icon splits the largest stack behind it; a split stack dropped into a free slot keeps its own icon.
+- **#104:** the quest mark is back.
+- **#106:** with the bag closed in combat, dragging or left-clicking where it was no longer picks up or drops items. A right-click there can still use the item until combat ends.
+- **#100:** opening the bag in combat no longer tries to resize it; the size is corrected after combat.
+
+**Known / unverified**
+
+- Not yet confirmed in game with the new bag: mail, the quest mark, loot appearing during combat and `/reload` in combat.
+- Previous bag: if the auction house is opened during combat, the right-click keeps its normal use until combat ends.
+
 ## Release 1.7.2 — bank slots can be bought again (#95)
 
 - **Fix (#95):** with BetterBackpack enabled you could not buy further bank slots: the game blocked `PurchaseBankTab()`. Cause (game taint log): BetterBackpack replaced the Blizzard functions `OpenAllBags`, `CloseBackpack`, `ToggleBackpack`, `ToggleAllBags`, `ToggleBag`, `OpenBag`, `OpenBackpack` and `ToggleKeyRing`; the bank window's `OnShow` reads `OpenAllBags`, so everything it did afterwards, including the purchase popup, counted as tainted. **No Blizzard global is replaced any more.** The bank, vendor and mail windows are no longer tainted by BetterBackpack.

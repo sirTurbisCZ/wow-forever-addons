@@ -205,7 +205,7 @@ for i = 1, #bagQ.delays do
       return
     end
     bagQ.pending[i] = false
-    if InCombatLockdown and InCombatLockdown() then
+    if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
       return
     end
     if BetterBackpack._sortSuppressRefresh then
@@ -251,7 +251,7 @@ do
 end
 
 local function QueueBagRefresh()
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     local CL = CombatLog()
     if CL then
       CL.Count("combatRefresh")
@@ -380,7 +380,7 @@ local function CloseIfOpenedByInteraction()
   if byWindow ~= true then
     return
   end
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     return
   end
   OpenClose = OC() or OpenClose
@@ -394,6 +394,10 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     local name = ...
     if name == addonName then
       EnsureDB()
+      local NS = BetterBackpack.Modules.NativeSlots
+      if NS then
+        SafeCall("native", NS.Init) -- the button mode is fixed for the session (#107)
+      end
       SessionLog = BetterBackpack.Modules.SessionLog or SessionLog
       if SessionLog and SessionLog.BeginSession then
         SafeCall("session:begin", SessionLog.BeginSession)
@@ -500,7 +504,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
       SafeCall("charLanes", CC.OnCharacterActive)
     end
     -- /reload or a zone change in combat: PLAYER_REGEN_DISABLED was never seen (or its ENABLED twin will not come).
-    BetterBackpack._combatFrozen = (InCombatLockdown and InCombatLockdown()) and true or false
+    BetterBackpack._combatFrozen = not Slots.Native() and InCombatLockdown and InCombatLockdown() and true or false
     return
   end
 
@@ -598,12 +602,16 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     NoteInteractionOpened()
     if Context then
       Context.SyncSpecialMode()
+      -- the auction house window is loaded on demand and may only be shown after this event (#101)
+      if event == "AUCTION_HOUSE_SHOW" and C_Timer and C_Timer.After then
+        C_Timer.After(0, Context.SyncSpecialMode)
+      end
     end
     return
   end
 
   if event == "PLAYER_REGEN_DISABLED" then
-    BetterBackpack._combatFrozen = true
+    BetterBackpack._combatFrozen = not Slots.Native() -- native buttons (#107) keep refreshing in combat
     local CL = CombatLog()
     if CL then
       CL.combats = CL.combats + 1
@@ -656,7 +664,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     blockedQuietUntil = t + 3.0
     local db = EnsureDB()
     db.lastBlocked = { func = tostring(func or ""), t = Now() }
-    if InCombatLockdown and InCombatLockdown() then
+    if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
       BetterBackpack._combatFrozen = true
     end
     local p = Config.GetProfile()
@@ -958,13 +966,21 @@ SlashCmdList.BETTERBACKPACK = function(msg)
     return
   end
 
+  if cmd == "native" then
+    local NS = BetterBackpack.Modules.NativeSlots
+    if NS then
+      SafeCall("native", NS.Command, rest)
+    end
+    return
+  end
+
   if cmd == "slots" then
     local d = Slots.Diag and Slots.Diag() or {}
     local escState = Layout.EscStatus and Layout.EscStatus() or "?"
     local CL = CombatLog()
     Print(string.format(
-      "slots: total=%s secure=%s proxy=%s placed=%s shown=%s mouse=%s usable=%s driver=%s refs=%s combat=%s bagVisible=%s esc=%s blocked=%s",
-      tostring(d.total), tostring(d.secure), tostring(d.proxy), tostring(d.placed), tostring(d.shown),
+      "slots: total=%s secure=%s proxy=%s native=%s placed=%s shown=%s mouse=%s usable=%s driver=%s refs=%s combat=%s bagVisible=%s esc=%s blocked=%s",
+      tostring(d.total), tostring(d.secure), tostring(d.proxy), tostring(d.native), tostring(d.placed), tostring(d.shown),
       tostring(d.mouse), tostring(d.usable), tostring(d.driver), tostring(d.refs),
       tostring(InCombatLockdown and InCombatLockdown() and true or false),
       tostring(Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() and true or false),

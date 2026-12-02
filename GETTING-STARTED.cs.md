@@ -6,12 +6,12 @@ Krátký průvodce pro hráče **World of Warcraft Forever**: co který addon d�
 
 | Addon | Co dělá |
 |-------|---------|
-| **BetterBackpack** 1.7.0 | Nahrazuje společné tašky taškami s kategoriemi (Junk, Consumables, Gear, ...), s kategorií Junk, ze které se prodává, a volitelným košem na automatické ničení. **B** a **Esc** fungují i v boji a `/bb combat` zaznamená, co taška v souboji dělala. Prodej v aukci není podporován. |
-| **Plateband** 0.10.0 | Jedna řada ikon aur nad jménem na každém nameplatu: tvoje debuffy, debuffy ostatních hráčů, buffy nepřátel k dispelu, krátké buffy na přátelích. Druh efektu poznáš i z tvaru okraje (tenký = debuff, tlustý = přínosný, tlustý se značkou v rohu = buff nepřítele k rozptýlení). Volba **My debuffs first** ukáže na nepřátelích jen tvé vlastní debuffy. |
-| **Wayfarer** 0.5.0 | Jedno tlačítko na minimapě a jedno okno nastavení: značky party a raidu na nameplatech, ikony procků a časovače pro každou třídu (ukazatel Arcane Blast pro mága), rybaření jedním tlačítkem. |
-| **Seekwell** 0.8.0 | Hledání předmětů a mobů: co padá z tvého cíle, prohlížeč s hledáním a mapou zóny, seznam přání s upozorněními, stránka **Quest items** (co tvé questy ještě chtějí a kde to padá), připomínka předmětů ze seznamu přání při vstupu do dungeonu, učení z tvé vlastní kořisti. |
-| **Seekwell_Locations** 0.3.2 | Volitelná data pro Seekwell: původní spawny mobů z Classicu, aby měly piny na mapě i moby, které jsi nikdy neokradl. Nemá vlastní okno. |
-| **ForeverErrorLog** 0.5.0 | Sbírá Lua chyby ze všech addonů do jednoho okna, které zkopíruješ do hlášení chyby; označí chyby z bojových omezení Blizzardu a připomene soukromí. |
+| **BetterBackpack** | Nahrazuje společné tašky taškami s kategoriemi (Junk, Consumables, Gear, ...), s kategorií Junk, ze které se prodává, a volitelným košem na automatické ničení. Taška se v boji otevírá, zavírá a používá předměty jako tašky hry. Aukce se za tebe nezakládají. |
+| **Plateband** | Jedna řada ikon aur nad jménem na každém nameplatu: tvoje debuffy, debuffy ostatních hráčů, buffy nepřátel k dispelu, krátké buffy na přátelích. Druh efektu poznáš i z tvaru okraje (tenký = debuff, tlustý = přínosný, tlustý se značkou v rohu = buff nepřítele k rozptýlení). Volba **My debuffs first** ukáže na nepřátelích jen tvé vlastní debuffy. |
+| **Wayfarer** | Jedno tlačítko na minimapě a jedno okno nastavení: značky party a raidu na nameplatech, ikony procků a časovače pro každou třídu (ukazatel Arcane Blast pro mága), rybaření jedním tlačítkem. |
+| **Seekwell** | Hledání předmětů a mobů: co padá z tvého cíle, prohlížeč s hledáním a mapou zóny, seznam přání s upozorněními, stránka **Quest items** (co tvé questy ještě chtějí a kde to padá), připomínka předmětů ze seznamu přání při vstupu do dungeonu, učení z tvé vlastní kořisti. |
+| **Seekwell_Locations** | Volitelná data pro Seekwell: původní spawny mobů z Classicu, aby měly piny na mapě i moby, které jsi nikdy neokradl. Nemá vlastní okno. |
+| **ForeverErrorLog** | Sbírá Lua chyby ze všech addonů do jednoho okna, které zkopíruješ do hlášení chyby; označí chyby z bojových omezení Blizzardu a připomene soukromí. |
 
 ### Který potřebuji?
 
@@ -77,7 +77,7 @@ Ztratilo se tlačítko na minimapě? `/wf minimap reset`, `/sw minimap reset`, `
 ## Zkontroluj, že se všechno načetlo
 
 1. Po přihlášení vypíše každý addon do chatu jeden řádek se svou verzí. U současných vydání uvidíš:
-   - `[BetterBackpack] v1.7.0 · /bb`
+   - `[BetterBackpack] v1.8.0 · /bb`
    - `[Plateband] v0.10.0 · /pb`
    - `[Wayfarer] v0.5.0 · /wf`
    - `[Seekwell] v0.8.0 · /sw · Tinny data: yes` (`Tinny data not available` znamená, že chybí Tnny's Mob Loot)
@@ -144,14 +144,14 @@ Data forever-db jsou velká: načtené tabulky zabírají zhruba 60 až 100 MB p
 Tyto poznámky vznikly z kódu, changelogů a vlastních testů addonů; ne každý krok byl potvrzen v živé hře.
 
 - **Procky Wayfarer:** id kouzel pro proc ikony všech tříd kromě otestovaných mágových (Clearcasting, Missile Barrage, Presence of Mind) pocházejí z veřejného zdroje a na Forever nejsou ověřená. Ikona může chybět; `/wf proc auras` při aktivním buffu ukáže skutečné id, nahlas ho prosím. Ani to, zda kontejner ikon v boji ukáže tvé vlastní aury, není ověřeno.
-- **Aukce:** BetterBackpack tam prodej nepodporuje (Forever má jen nové okno aukce). V aukci nic nedělá; použij okno hry.
-- **Taška v boji:** taška zavřená v boji zůstane neviditelná, ale do konce souboje dál přijímá kliky. Když se přihlásíš nebo uděláš `/reload` v boji dřív, než se taška postavila, **B** otevře tašku Blizzardu.
+- **Aukce:** BetterBackpack aukce nezakládá. Pravý klik tam dá předmět do prodejního políčka, jako v taškách hry; aukci založíš sám.
+- **Taška v boji:** dokud je taška otevřená, políčka zůstávají do konce souboje na místě; třídění, ničení a hromadné přesuny počkají na konec boje. Pošta, značka úkolu, loot během boje a `/reload` v boji zatím nejsou ve hře potvrzené. `/bb native off` a `/reload` vrátí předchozí tašku, u které taška zavřená v boji dál přijímá kliky do konce souboje.
 - **Bojová omezení:** v boji hra před addony skrývá část informací (aury, identity jednotek, „secret values“). Některé změny počkají na konec souboje a něco se tam ukázat nedá; ForeverErrorLog takové chyby označí jako omezení Blizzardu.
 - **Seekwell:** připomínka dungeonu potřebuje ForeverDungeonJournal a její odkaz v chatu není ve hře potvrzený; předměty z questů se hledají podle jména, takže některé ukážou „item not recognised“, dokud nezapneš data ForeverDB (`/sw fdb on`); polohy na mapě jsou neúplné.
 
 ## Časté otázky
 
-**Klávesa pro tašky nic nedělá, nebo otevírá tašky Blizzardu.** Pravděpodobně je aktivní jiný addon na tašky (například BagShelves nebo CombinedBags); vypni ho. `/bb bagkey` ukáže, jestli je klávesa BetterBackpacku. Když ses přihlásil v boji dřív, než se taška postavila, **B** otevře tašku Blizzardu, dokud neuděláš `/reload` mimo boj.
+**Klávesa pro tašky nic nedělá, nebo otevírá tašky Blizzardu.** Pravděpodobně je aktivní jiný addon na tašky (například BagShelves nebo CombinedBags); vypni ho. `/bb bagkey` ukáže, jestli je klávesa BetterBackpacku. Když zlobí sama taška, `/bb native off` a `/reload` vrátí předchozí.
 
 **Nainstaloval jsem addon a nic se neděje.** Nový addon potřebuje úplný restart hry, ne `/reload`. Zkontroluj taky, že se složka jmenuje přesně jako addon, soubor `.toc` je v ní a addon je zapnutý na výběru postavy.
 

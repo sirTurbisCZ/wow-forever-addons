@@ -228,6 +228,10 @@ function Footer.ReportText()
   for _, line in ipairs(ReportKit.AddonLines("BetterBackpack", Config.VERSION)) do
     out[#out + 1] = line
   end
+  local NS = Mod("NativeSlots")
+  if NS and NS.Describe then
+    out[#out + 1] = NS.Describe()
+  end
   out[#out + 1] = ""
   -- #70: the combat timeline (events, bag / slot state, blocked actions); no item, lane or character names
   local CL = Mod("CombatLog")

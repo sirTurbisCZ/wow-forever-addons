@@ -772,6 +772,7 @@ function Layout.PlaceCursorInFreeSlot()
     heldID = SafeNum(id)
   end)
   local reagentBag = Slots.ReagentBagIndex and Slots.ReagentBagIndex() or 5
+  local splitItem = Slots._bbSplitItem -- read now: CURSOR_CHANGED can arrive inside the pickup below
   for i = 1, #order do
     local bag = order[i].bag
     if Layout.BagMayHold(bag, heldID, reagentBag) then
@@ -780,10 +781,10 @@ function Layout.PlaceCursorInFreeSlot()
           pcall(C_Container.PickupContainerItem, bag, slot)
           if not CursorHoldingItem() then
             -- A stack the player split off stays its own icon (see StackMerge.MarkSeparate).
-            if Slots._bbSplitItem and heldID and Slots._bbSplitItem == heldID then
+            if splitItem and (not heldID or splitItem == heldID) then
               local SM = Feat("StackMerge")
               if SM and SM.MarkSeparate then
-                SM.MarkSeparate(bag, slot, heldID)
+                SM.MarkSeparate(bag, slot, splitItem)
               end
               Slots._bbSplitItem = nil
             end
@@ -913,7 +914,19 @@ cursorWatch:SetScript("OnEvent", function()
     if Slots.ClearDragSource then
       Slots.ClearDragSource()
     end
-    Slots._bbSplitItem = nil -- a cancelled split must not mark a later normal drop as separate
+    -- A cancelled split must not mark a later normal drop; cleared a moment later, because the event of a drop
+    -- arrives before the drop handlers have used the note.
+    local noted = Slots._bbSplitItem
+    if noted and C_Timer and C_Timer.After then
+      C_Timer.After(0.5, function()
+        local okNow, now = pcall(GetCursorInfo)
+        if Slots._bbSplitItem == noted and not (okNow and now == "item") then
+          Slots._bbSplitItem = nil
+        end
+      end)
+    else
+      Slots._bbSplitItem = nil
+    end
     Layout.SetDropHints(false)
   end
   pcall(UpdateFreeDrop)
@@ -1778,6 +1791,10 @@ local laneOrder = {}
 
 function Layout.ResetLaneOrder()
   laneOrder = {}
+  local NS = Feat("NativeStable")
+  if NS then
+    NS.Reset()
+  end
 end
 
 local function EntryKey(e, nth)
@@ -1846,8 +1863,8 @@ local function DoLayout(occ, sig)
     return
   end
   -- Slots.Place mutates secure buttons (parent/points/size): never in combat lockdown.
-  -- Defer: Layout.Refresh runs the layout on PLAYER_REGEN_ENABLED.
-  if InCombatLockdown and InCombatLockdown() then
+  -- Defer: Layout.Refresh runs the layout on PLAYER_REGEN_ENABLED. Native buttons (#107) are laid out in combat too.
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     if not BetterBackpack._bbLayoutPending then
       Layout.CombatNote("layout-deferred", "")
     end
@@ -1901,6 +1918,14 @@ local function DoLayout(occ, sig)
     -- only change what is drawn inside; the window never resizes for them.
     local filtering = IsFiltering()
     local sizing = filtering and MergedLists(CollectBuckets(true)) or lists
+    -- #107: in combat the lanes of the open bag keep their cells (see NativeStable)
+    local Stable, stableCols = Slots.Native() and Feat("NativeStable") or nil, nil
+    if Stable then
+      order, lists, stableCols = Stable.Apply(order, lists, filtering)
+      if not filtering then
+        sizing = lists
+      end
+    end
     -- Custom lanes, Trash and Junk are drop targets: drawn even when empty (header + "(0)"),
     -- except while a search / filter hides lanes without matches.
     local function IsCustom(key)
@@ -1932,6 +1957,10 @@ local function DoLayout(occ, sig)
     if stickyCols and stickyCols > cols then
       cols = math.min(stickyCols, maxCols)
     end
+    if Stable then
+      cols = stableCols or cols
+      Stable.Remember(order, lists, cols, IsCustom, filtering)
+    end
     local contentW = cols * SLOT + (cols - 1) * PAD
 
     local lanesH = 0
@@ -1958,11 +1987,12 @@ local function DoLayout(occ, sig)
           sf:SetWidth(contentW)
           sf:Show()
           local collapsed = IsCollapsed(key)
-          local shownCount = #list
+          local shownCount = Stable and Stable.CountItems(list) or #list
           if key == TRASH and not filtering then
             shownCount = #ghostIDs
           end
-          SetHeaderState(sf.header, Layout.GetCategoryLabel(key), shownCount, collapsed, #list == 0)
+          SetHeaderState(sf.header, Layout.GetCategoryLabel(key), shownCount, collapsed,
+            (Stable and Stable.CountItems(list) or #list) == 0)
           y = y + HEADER_H + HEADER_PAD
           if not collapsed and #list > 0 then
             local col, row = 0, 0
@@ -1978,6 +2008,8 @@ local function DoLayout(occ, sig)
                   TrashMod.PlaceGhost(entry.ghost, parentFrame, px, py)
                   ghostUsed[entry.ghost] = true
                 end
+              elseif entry.blank then
+                Stable.PlaceBlank(parentFrame, px, py)
               else
                 local btn = Slots.Acquire(entry.bag, entry.slot)
                 if btn then
@@ -2039,6 +2071,9 @@ local function DoLayout(occ, sig)
     end
 
     Slots.ParkUnused(used)
+    if Stable then
+      Stable.EndBlanks()
+    end
 
     if emptyLabel then
       if any then
@@ -2090,6 +2125,9 @@ local function DoLayout(occ, sig)
       end
     end)
     content:SetFrameLevel(mainLvl + 40)
+    if Stable then
+      Stable.Pin(main, height)
+    end
     main:SetSize(width, height)
     if main.footer then
       main.footer:ClearAllPoints()
@@ -3066,7 +3104,7 @@ EnsureTitleChrome = function(frame)
   if not frame then
     return
   end
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     return
   end
   local ok, err = pcall(function()
@@ -3139,7 +3177,7 @@ function Layout.EnsureMain()
     end)
     return main
   end
-  local inCombat = InCombatLockdown and InCombatLockdown()
+  local inCombat = not Slots.Native() and InCombatLockdown and InCombatLockdown()
   if inCombat then
     local orphan = _G.BetterBackpackFrame
     if orphan and orphan._bbBuilt and orphan._bbContent then
@@ -3441,6 +3479,9 @@ local function ShellMouse(frame, on, depth)
 end
 
 function Layout.SyncShellMouse(visible)
+  if Slots.Native() then
+    return -- a closed bag is really hidden
+  end
   local f = main or _G.BetterBackpackFrame
   if f then
     if visible and f.EnableMouse and not (InCombatLockdown and InCombatLockdown()) then
@@ -3505,7 +3546,7 @@ function Layout.IsBagFrameVisible()
   if FrameAlpha(f) < 0.05 then
     return false
   end
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     return f._bbBuilt and FrameAlpha(f) >= 0.05 and true or false
   end
   if not f.IsShown or not f:IsShown() then
@@ -3604,6 +3645,13 @@ end
 
 function Layout.SyncBagUISpecialFrame()
   if not UISpecialFrames then
+    return
+  end
+  if Slots.Native() then
+    -- #107: Esc closes the bag the standard way. The entry is added once and stays (a hidden frame is skipped).
+    if not BagFrameListedInUISpecial() then
+      table.insert(UISpecialFrames, BAG_SPECIAL_FRAME)
+    end
     return
   end
   local f = main or _G.BetterBackpackFrame
@@ -3728,7 +3776,8 @@ function Layout.EscRun(orig, st, ...)
 end
 
 function Layout.InstallEscGuard()
-  if Layout._escGuardInstalled then
+  -- #107: no CloseSpecialWindows replacement with native buttons (it taints UIParentPanelManager)
+  if Slots.Native() or Layout._escGuardInstalled then
     return
   end
   if type(CloseSpecialWindows) ~= "function" then
@@ -3800,6 +3849,13 @@ end
 -- ESC: user-visible ↔ UISpecialFrames; parked uses transient Hide in CloseSpecialWindows (1.1.8).
 function Layout.EnsureCombatShell()
   if InCombatLockdown and InCombatLockdown() then
+    return false
+  end
+  if Slots.Native() then
+    -- #107: no parked shell. Only build the (hidden) bag and its buttons ahead of the first opening.
+    pcall(Slots.PreCreate)
+    pcall(Layout.EnsureMain)
+    Layout.SyncBagUISpecialFrame()
     return false
   end
   if Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() then
@@ -3927,7 +3983,13 @@ local function CombatPresentFrame(frame)
     content = frame._bbContent
   end
   combatVisuallyHidden = false
+  -- A bag frame carrying protected buttons refuses parent, level, scale and size writes in combat (#70, #100).
+  -- Skipped then; Layout.RegenResync lays the bag out again after combat.
+  local locked = InCombatLockdown and InCombatLockdown() and (not frame.IsProtected or frame:IsProtected())
   pcall(function()
+    if locked then
+      return
+    end
     if frame.GetParent and frame:GetParent() ~= UIParent then
       frame:SetParent(UIParent)
     end
@@ -3941,6 +4003,9 @@ local function CombatPresentFrame(frame)
   end)
   CombatPlaceFrame(frame)
   pcall(function()
+    if locked then
+      return
+    end
     local fw = frame:GetWidth() or 0
     local fh = frame:GetHeight() or 0
     local targetW = (stickyH and stickyCols) and (INSET_X * 2 + stickyCols * SLOT + math.max(0, stickyCols - 1) * PAD) or nil
@@ -3988,7 +4053,7 @@ local function CombatPresentFrame(frame)
   if left ~= nil and left < -200 then
     CombatPlaceFrame(frame)
     pcall(function()
-      if (frame:GetWidth() or 0) < 100 then
+      if not locked and (frame:GetWidth() or 0) < 100 then
         frame:SetSize(456, 360)
       end
     end)
@@ -3999,6 +4064,9 @@ end
 
 -- Combat open: alpha 1 (no DoLayout in lockdown).
 function Layout.CombatShow()
+  if Slots.Native() then
+    return Layout.Show()
+  end
   local frame = Layout.CombatAttachMain() or _G.BetterBackpackFrame
   local res
   if not frame or not frame._bbBuilt then
@@ -4012,6 +4080,10 @@ end
 
 -- Combat close: alpha 0 only (never Hide in lockdown).
 function Layout.CombatHide()
+  if Slots.Native() then
+    Layout.Hide()
+    return not Layout.IsBagFrameVisible()
+  end
   combatVisuallyHidden = true
   local frame = main or _G.BetterBackpackFrame
   if not frame then
@@ -4039,6 +4111,9 @@ function Layout.ForceCombatShow()
 end
 
 function Layout.ShowCombatMinimal()
+  if Slots.Native() then
+    return Layout.Show()
+  end
   local p = Profile()
   if not p.enabled or p.safeMode then
     local OC = BetterBackpack.Modules and BetterBackpack.Modules.OpenClose
@@ -4063,7 +4138,7 @@ function Layout.Show()
     Layout.ResetLaneOrder() -- opening the bag: start from the bag order again
   end
   local inCombat = InCombatLockdown and InCombatLockdown()
-  if inCombat then
+  if inCombat and not Slots.Native() then
     return Layout.ShowCombatMinimal()
   end
 
@@ -4147,9 +4222,12 @@ function Layout.Hide()
   if S and S.Hide then
     S.Hide()
   end
-  if BetterBackpack._bbKeepShown or (InCombatLockdown and InCombatLockdown()) then
+  if not Slots.Native() and (BetterBackpack._bbKeepShown or (InCombatLockdown and InCombatLockdown())) then
     Layout.CombatHide()
     return
+  end
+  if Slots.Native() then
+    Layout.ClearSearchFocus()
   end
   combatVisuallyHidden = false
   BetterBackpack._bbKeepShown = false
@@ -4328,7 +4406,7 @@ local function GridState()
 end
 
 local function RefreshBody()
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     Layout.RefreshCooldowns()
     return
   end
@@ -4370,7 +4448,7 @@ end
 --- out. Keep its layout current while it is parked (bag events), otherwise an item looted since the last layout is
 --- missing - or not clickable - when the bag is opened in combat (#53). Never in combat.
 function Layout.RefreshWarm()
-  if InCombatLockdown and InCombatLockdown() then
+  if Slots.Native() or (InCombatLockdown and InCombatLockdown()) then
     return false
   end
   if not (main and content and main._bbBuilt and BetterBackpack._bbLayoutWarm) then
@@ -4464,7 +4542,7 @@ function Layout.UpdateMoney()
 end
 
 function Layout.Raise()
-  if not main or (InCombatLockdown and InCombatLockdown()) then
+  if not main or (not Slots.Native() and InCombatLockdown and InCombatLockdown()) then
     return -- Raise / SetParent on the bag frame are refused in combat (#70); the level was set when it was shown
   end
   -- Forever: no SetToplevel / SetFrameStrata on our frame — level only.
@@ -4485,7 +4563,7 @@ function Layout.ResetPosition()
   local p = Profile()
   p.userMoved = false
   p.pos = nil
-  if InCombatLockdown and InCombatLockdown() then
+  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
     -- the bag frame carries protected slot buttons: it cannot be moved in combat, Layout.RegenResync does it (#70)
     Layout._bbPlacePending = true
     return false
@@ -4575,8 +4653,14 @@ function Layout.RunSelfTest()
   end
   local secureN, attrN = Slots.CountSecure()
   ok(Config.VERSION ~= nil, "no version")
-  ok(secureN >= 36, "secure slots < 36")
-  ok(attrN >= 36 or (InCombatLockdown and InCombatLockdown()), "attrs < 36")
+  if Slots.Native() then
+    local made, protected = Feat("NativeSlots").Count()
+    ok(made > 0, "no native item button")
+    ok(protected == 0, "a native item button is protected")
+  else
+    ok(secureN >= 36, "secure slots < 36")
+    ok(attrN >= 36 or (InCombatLockdown and InCombatLockdown()), "attrs < 36")
+  end
   local d = Layout.DebugState()
   ok(d.exists, "main frame missing")
   ok(type(InventoryOccupiedCount) == "function", "InventoryOccupiedCount missing")
@@ -4621,7 +4705,7 @@ function Layout.RunSelfTest()
   end
   local combat = (InCombatLockdown and InCombatLockdown()) and 1 or 0
   local card = string.format(
-    "BETTERBACKPACK_SELFTEST ver=%s pass=%d fail=%d combat=%d secure=%d attrs=%d shown=%s w=%s h=%s strata=%s",
+    "BETTERBACKPACK_SELFTEST ver=%s pass=%d fail=%d combat=%d secure=%d attrs=%d shown=%s w=%s h=%s strata=%s native=%s",
     tostring(Config.VERSION),
     pass,
     fail,
@@ -4631,7 +4715,8 @@ function Layout.RunSelfTest()
     tostring(d.shown),
     tostring(d.w),
     tostring(d.h),
-    tostring(d.strata)
+    tostring(d.strata),
+    Slots.Native() and "on" or "off"
   )
   local db = Config.EnsureDB()
   db.lastSelftest = {
