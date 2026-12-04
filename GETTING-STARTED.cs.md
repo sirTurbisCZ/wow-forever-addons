@@ -12,6 +12,7 @@ Krátký průvodce pro hráče **World of Warcraft Forever**: co který addon d�
 | **Seekwell** | Hledání předmětů a mobů: co padá z tvého cíle, prohlížeč s hledáním a mapou zóny, seznam přání s upozorněními, stránka **Quest items** (co tvé questy ještě chtějí a kde to padá), připomínka předmětů ze seznamu přání při vstupu do dungeonu, učení z tvé vlastní kořisti. |
 | **Seekwell_Locations** | Volitelná data pro Seekwell: původní spawny mobů z Classicu, aby měly piny na mapě i moby, které jsi nikdy neokradl. Nemá vlastní okno. |
 | **ForeverErrorLog** | Sbírá Lua chyby ze všech addonů do jednoho okna, které zkopíruješ do hlášení chyby; označí chyby z bojových omezení Blizzardu a připomene soukromí. |
+| **Auctionwell** | Aukční okno: hledání, nákup, prodej a rušení na tvá kliknutí, historie a trend cen, dno bez ztráty, sniper, který jen upozorní, zisk a ztráta. |
 
 ### Který potřebuji?
 
@@ -24,6 +25,7 @@ Krátký průvodce pro hráče **World of Warcraft Forever**: co který addon d�
 | vědět, co padá z mobu nebo kde padá předmět | Seekwell (a Tnny's Mob Loot pro data) |
 | vidět polohu mobů na mapě, i když jsem je neokradl | Seekwell + Seekwell_Locations |
 | poslat užitečné hlášení chyby | ForeverErrorLog |
+| obchodovat na aukci a vědět, jestli se to vyplatí | Auctionwell |
 
 Addony jsou nezávislé: nainstaluj jen to, co chceš. ForeverErrorLog není pro žádný z nich povinný, ale hlášení chyb hodně usnadní.
 
@@ -54,6 +56,7 @@ Zavři hru a smaž složku addonu z `Interface/AddOns/`. Jeho uložené nastaven
 | Seekwell | Zaměř moba a použij `/sw target` (nebo nastav klávesu tlačítkem **Set key** v `/sw settings`). `/sw` otevře prohlížeč. |
 | Seekwell_Locations | Nic: Seekwell ho načte, když ho potřebuje. |
 | ForeverErrorLog | `/felog` otevře okno s chybami. |
+| Auctionwell | Otevři aukci: okno se otevře vedle okna hry. `/aw` otevře nastavení. |
 
 ## Kde najdeš nastavení
 
@@ -71,6 +74,7 @@ Ke každému addonu vedou tři cesty. Vyber, která se ti hodí.
 | Seekwell | lupa na minimapě (levý klik prohlížeč, pravý nastavení) | `/sw settings` |
 | ForeverErrorLog | tlačítko na minimapě | `/felog` (nastavení nemá: **Open settings** otevře okno s chybami, volby jsou příkazy) |
 | Seekwell_Locations | žádné | `/sw locations on` / `off` / `status` |
+| Auctionwell | tlačítko s mincí u minimapy | `/aw` |
 
 Ztratilo se tlačítko na minimapě? `/wf minimap reset`, `/sw minimap reset`, `/pb minimap` (přepíná), `/felog minimap` (přepíná).
 
@@ -121,6 +125,7 @@ Každý addon má návod s postupy krok za krokem, anglicky i česky:
 | Seekwell | [GUIDE.md](addons/Seekwell/Docs/GUIDE.md) | [GUIDE.cs.md](addons/Seekwell/Docs/GUIDE.cs.md) |
 | Seekwell_Locations | [README](addons/Seekwell_Locations/Docs/README.md) | (stejný) |
 | ForeverErrorLog | [GUIDE.md](addons/ForeverErrorLog/Docs/GUIDE.md) | [GUIDE.cs.md](addons/ForeverErrorLog/Docs/GUIDE.cs.md) |
+| Auctionwell | [GUIDE.md](addons/Auctionwell/Docs/GUIDE.md) | [GUIDE.cs.md](addons/Auctionwell/Docs/GUIDE.cs.md) |
 
 ## Volitelné doplňky
 
