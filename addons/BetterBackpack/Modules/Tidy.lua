@@ -8,7 +8,6 @@ BetterBackpack.Modules = BetterBackpack.Modules or {}
 local Tidy = {}
 BetterBackpack.Modules.Tidy = Tidy
 
-local Config = BetterBackpack.Config
 local Slots = BetterBackpack.Modules.Slots
 local Layout = BetterBackpack.Modules.Layout
 local L = BetterBackpack.L or {}

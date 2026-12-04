@@ -10,7 +10,7 @@ It does not play for you: it never hooks a fish, never casts your rotation and n
 
 ## First five minutes
 
-1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.5.1 · /wf` in chat and a small round button at the minimap.
+1. Check the install: at character select, Wayfarer must be enabled. A newly installed addon needs a full game restart (`/reload` is not enough the first time). After login you see `[Wayfarer] v0.5.2 · /wf` in chat and a small round button at the minimap.
 2. Open the settings: left-click the minimap button or type `/wf`. Sections on the left: General, Party marks, Procs, Fishing. Hover any option for a one-line explanation.
 3. Worth changing now: in Party marks pick the colour mode; in Fishing choose your key; in Procs tick the buffs you want as icons.
 4. Check it works: join a group and look at the nameplates of your party; for procs use `/wf proc test` (out of combat).

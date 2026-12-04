@@ -11,7 +11,7 @@ It does not skin nameplates, does not recolour health bars, does not move the na
 ## First five minutes
 
 1. Check the install: the folder must be exactly `World of Warcraft/_forever_/Interface/AddOns/Plateband/`, and Plateband must be enabled at character select. A NEW install needs a full game restart (`/reload` is not enough).
-2. At login you should see `[Plateband] v0.10.1 · /pb` in chat. A brand-new install also says "First time with Plateband? Settings: the minimap button or /pb."
+2. At login you should see `[Plateband] v0.10.2 · /pb` in chat. A brand-new install also says "First time with Plateband? Settings: the minimap button or /pb."
 3. Open the settings window with `/pb` or a left-click on the minimap button.
 4. Worth a look now: **Friendly plates** (do you want the row on party members?), **Enemy buffs row** and **Most icons per row**. The defaults suit most players.
 5. Check it works: enable nameplates, target an enemy, apply a debuff. A small icon with a red border appears above the name.

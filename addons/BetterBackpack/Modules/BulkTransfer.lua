@@ -845,7 +845,10 @@ function BulkTransfer.TransferLane(laneKey)
   end
   if ctx == "merchant" then
     local first = slots[1]
-    local fb, fs = first and ContainerAPI(first.bag, first.slot)
+    local fb, fs
+    if first then
+      fb, fs = ContainerAPI(first.bag, first.slot)
+    end
     BulkPrint(string.format(
       "merchant=%s CanMerchantRepair=%s first=%s:%s",
       tostring(mOpen),

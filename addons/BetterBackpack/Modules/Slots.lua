@@ -264,10 +264,6 @@ end
 -- Footer + Materials: player bags 0..NUM_BAG_SLOTS + reagent. Never keyring invent.
 function Slots.InventoryBagRanges()
   local ranges = Slots.PlayerBagRanges()
-  local seen = {}
-  for i = 1, #ranges do
-    seen[ranges[i].bag] = true
-  end
   local reb = Slots.ReagentBagIndex()
   local already = false
   for i = 1, #ranges do

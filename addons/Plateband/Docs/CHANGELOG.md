@@ -1,5 +1,9 @@
 # Plateband changelog
 
+## Release 0.10.2 — unused code removed (#114)
+
+- **Internal (#114):** two never-called functions and unused locals removed; no change in behaviour.
+
 ## Release 0.10.1 — login error fix and shared code (#88 #89 #91)
 
 - **Fix (#89):** errors recorded while the addon loads are no longer wiped at login; only leftovers from earlier sessions are cleared.

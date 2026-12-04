@@ -1,5 +1,9 @@
 # Wayfarer changelog
 
+## Release 0.5.2 — unused code removed (#115)
+
+- **Internal (#115):** unused proc HUD code removed; no change in behaviour.
+
 ## Release 0.5.1 — Cooldown Manager probe and shared code (#88 #90)
 
 - **New (#90):** read-only `/wf probe cdm` (and `/wf probe cdm arm` to sample in combat) reports what the client lets the addon see of the Cooldown Manager. Diagnostics moved to `Modules/ProcDiag.lua`.

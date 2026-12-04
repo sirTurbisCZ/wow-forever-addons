@@ -27,7 +27,6 @@ local AB_WINDOW_DEFAULT = 18 -- seconds; an earlier addon used 18 s, SoD tooltip
 local AB_REFRESH_ON_CAST_DEFAULT = false -- earlier addon: "window from first application, not refreshed"
 local TICK = 0.1
 local UNLOCK_MAX_SEC = 90 -- unlocked HUD locks itself again
-local ABSENT_SEC = 3 -- aura missing this long (in combat) = stacks are gone
 local TEST_MAX_SEC = 30 -- test mode switches itself off
 local TEST_STEP = 1.2 -- seconds per fake stack in test mode
 local ICON_SIZE, PIP_W, PIP_H, PIP_GAP = 28, 18, 10, 3
@@ -230,7 +229,6 @@ local buttonCache = {} -- { { cx, cy, size, ids = {[spellID]=true}, name = spell
 local buttonsDirty = true
 local test = { on = false, start = 0 }
 local ab = { stacks = 0, expires = 0, source = "none", auraExp = nil, auraStacks = nil, pendingCheck = nil }
-local seenAuraInCombat = false
 local debugOn = false
 local dbg = { casts = 0, matched = 0, lastId = nil, lastName = nil, auraSeen = false, starts = 0, startMatched = 0,
   startUnreadable = 0, lastStartName = nil }
@@ -707,9 +705,6 @@ local function SyncAB()
   if data then
     ab.absentSince = nil
     dbg.auraSeen = true
-    if combat then
-      seenAuraInCombat = true
-    end
     local apps = Num(data.applications)
     local exp = Num(data.expirationTime)
     local dur = Num(data.duration)
@@ -1425,7 +1420,6 @@ local function OnEvent(_, event, a1, a2, a3)
       SafeUpdate()
     end
   elseif event == "PLAYER_REGEN_DISABLED" then
-    seenAuraInCombat = false
     MaybeScan()
     if test.on then
       test.on = false
@@ -1433,7 +1427,6 @@ local function OnEvent(_, event, a1, a2, a3)
     end
     SafeUpdate()
   elseif event == "PLAYER_REGEN_ENABLED" then
-    seenAuraInCombat = false
     local pcm = PCm()
     if pcm then
       pcm.Flush() -- ids added during combat

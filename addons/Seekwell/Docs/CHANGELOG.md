@@ -1,5 +1,9 @@
 # Seekwell changelog
 
+## Release 0.8.2 — latency in /sw perf (#111)
+
+- **Fix (#111):** `/sw perf` shows the home and world latency instead of `nil`.
+
 ## Release 0.8.1 — shared code (#88)
 
 - **Internal (#88):** language, first-run flag, reset and tooltip code unified with the other addons; the language lookup no longer fails when the Czech table is missing; the first-run line is no longer shown again to users who upgrade.

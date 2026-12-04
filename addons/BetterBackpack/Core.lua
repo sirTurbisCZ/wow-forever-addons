@@ -667,7 +667,6 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
       BetterBackpack._combatFrozen = true
     end
-    local p = Config.GetProfile()
     BetterBackpack.TraceAction("BLOCKED soft " .. tostring(func or "?"))
     return
   end

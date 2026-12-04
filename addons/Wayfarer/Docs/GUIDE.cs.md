@@ -10,7 +10,7 @@ Nehraje za tebe: nikdy za tebe neseká rybu, neseslá rotaci a nemění zdravotn
 
 ## Prvních pět minut
 
-1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.5.1 · /wf` a malé kulaté tlačítko u minimapy.
+1. Zkontroluj instalaci: na výběru postavy musí být Wayfarer zapnutý. Nově nainstalovaný doplněk vyžaduje úplný restart hry (`/reload` poprvé nestačí). Po přihlášení uvidíš v chatu `[Wayfarer] v0.5.2 · /wf` a malé kulaté tlačítko u minimapy.
 2. Otevři nastavení: levý klik na tlačítko u minimapy nebo `/wf`. Vlevo jsou sekce Obecné (General), Značky skupiny (Party marks), Procs a Rybaření (Fishing). Po najetí myší na volbu se zobrazí vysvětlení.
 3. Co stojí za změnu hned: v Značky skupiny vyber barvy, v Rybaření klávesu, v Procs zaškrtni buffy, které chceš jako ikony.
 4. Ověř, že to funguje: vstup do skupiny a podívej se na nameplaty spoluhráčů; procs vyzkoušíš příkazem `/wf proc test` (mimo boj).
