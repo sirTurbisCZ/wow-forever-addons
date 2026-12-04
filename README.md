@@ -16,6 +16,7 @@ Install from [Releases](https://github.com/sirTurbisCZ/wow-forever-addons/releas
 | [Seekwell](addons/Seekwell/Docs/README.md) | `/sw` | Find items and mobs: drop tables of your target (hotkey), a browser with search and a zone map, silver map pins, wishlist with alerts and a reminder when you enter a dungeon, a Quest items page, learning from your loot. Reads Tnny's Mob Loot and, optionally, the forever-db data. | [guide](addons/Seekwell/Docs/GUIDE.md) · [česky](addons/Seekwell/Docs/GUIDE.cs.md) |
 | [Seekwell_Locations](addons/Seekwell_Locations/Docs/README.md) | — | Optional data for Seekwell: original Classic mob spawn points (GPL-3.0), loaded on demand. | — |
 | [Wayfarer](addons/Wayfarer/Docs/README.md) | `/wf` | One minimap button and one settings window: party / raid nameplate marks, procs and timers for every class (mage Arcane Blast meter; proc ids other than the tested mage ones are unverified), one-key fishing. | [guide](addons/Wayfarer/Docs/GUIDE.md) · [česky](addons/Wayfarer/Docs/GUIDE.cs.md) |
+| [Auctionwell](addons/Auctionwell/Docs/README.md) | `/aw` | Auction house window: search, buy, sell and cancel on your clicks only, price history and trend, break-even floor price, sniper that only alerts, profit ledger. | [guide](addons/Auctionwell/Docs/GUIDE.md) · [česky](addons/Auctionwell/Docs/GUIDE.cs.md) |
 
 Each addon has its player documentation in `Docs/README.md` (reference) and `Docs/GUIDE.md` / `Docs/GUIDE.cs.md` (task-first guide) and its history in `Docs/CHANGELOG.md`. Each addon also has a read-only check for bug reports: `/bb selftest`, `/pb selftest`, `/wf selftest`, `/sw selftest`, `/felog selftest` (and `/bb combat` for the bag in combat); [Getting started](GETTING-STARTED.md) explains what to paste into an issue.
 
@@ -25,7 +26,7 @@ Found a bug or have an idea? Open an [issue](https://github.com/sirTurbisCZ/wow-
 
 ## Release tags
 
-`felog-v<version>`, `plateband-v<version>`, `betterbackpack-v<version>`, `wayfarer-v<version>`, `seekwell-v<version>`, `seekwell-locations-v<version>` — for example `plateband-v0.8.1`. The version must equal the `## Version` in the addon's `.toc`. A tag builds a zip whose root is the addon folder and publishes it as a GitHub Release with the newest changelog section as its notes (the workflow also syntax-checks every Lua file first, and only accepts tags on commits that are on `main`).
+`felog-v<version>`, `plateband-v<version>`, `betterbackpack-v<version>`, `wayfarer-v<version>`, `auctionwell-v<version>`, `seekwell-v<version>`, `seekwell-locations-v<version>` — for example `plateband-v0.8.1`. The version must equal the `## Version` in the addon's `.toc`. A tag builds a zip whose root is the addon folder and publishes it as a GitHub Release with the newest changelog section as its notes (the workflow also syntax-checks every Lua file first, and only accepts tags on commits that are on `main`).
 
 ## License
 

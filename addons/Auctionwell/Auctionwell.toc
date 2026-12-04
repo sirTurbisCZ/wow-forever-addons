@@ -1,0 +1,60 @@
+## Interface: 16001
+## Title: Auctionwell
+## Notes: Auction house window: buy and sell on your clicks, price history and trend, break-even floor, sniper that only alerts.
+## Author: tuma
+## Version: 1.0.0
+## SavedVariables: AuctionwellDB
+## SavedVariablesPerCharacter: AuctionwellCharDB
+## OptionalDeps: ForeverErrorLog
+## DefaultState: enabled
+## Category: Utility
+## X-Website: https://github.com/sirTurbisCZ/wow-forever-addons
+## X-License: MIT
+## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## AddonCompartmentFunc: Auctionwell_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: Auctionwell_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: Auctionwell_OnCompartmentLeave
+
+Locale/Lang.lua
+Locale/enUS.lua
+Locale/csCZ.lua
+Config.lua
+Util/Money.lua
+Data/ItemKey.lua
+Data/Scope.lua
+Data/Market.lua
+Data/History.lua
+Data/Ledger.lua
+Data/Liquidity.lua
+Data/Trend.lua
+Data/Series.lua
+Data/Deals.lua
+Data/Mail.lua
+AH/Requests.lua
+AH/Search.lua
+AH/FullScan.lua
+AH/Buy.lua
+AH/BuyItem.lua
+AH/Owned.lua
+AH/Sell.lua
+AH/Sniper.lua
+Data/Foreign.lua
+Data/ToSell.lua
+UI/Tooltip.lua
+UI/TrendIcon.lua
+UI/Percent.lua
+UI/Chart.lua
+UI/Book.lua
+UI/Categories.lua
+UI/SellTab.lua
+UI/AuctionsTab.lua
+UI/SniperTab.lua
+Action/Queue.lua
+Action/Key.lua
+UI/Window.lua
+Modules/Minimap.lua
+Diag/Probe.lua
+UI/Settings.lua
+Modules/Compartment.lua
+Modules/SelfTest.lua
+Core.lua

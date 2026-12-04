@@ -12,6 +12,7 @@ A short guide for players of **World of Warcraft Forever**: what each addon does
 | **Seekwell** | Item and mob finder: drops of your target, a search browser with a zone map, a wishlist with alerts, a **Quest items** page (what your quests still need and where it drops), a reminder of wishlist items when you enter a dungeon, learning from your own loot. |
 | **Seekwell_Locations** | Optional data for Seekwell: original Classic mob spawn points, so map pins work for mobs you never looted. No window of its own. |
 | **ForeverErrorLog** | Collects Lua errors from all addons into one window you can copy into a bug report, with a note on errors that come from Blizzard's combat restrictions and a privacy reminder. |
+| **Auctionwell** | Auction house window: search, buy, sell and cancel on your clicks, price history and trend, break-even floor price, a sniper that only alerts, profit and loss. |
 
 ### Which do I need?
 
@@ -24,6 +25,7 @@ A short guide for players of **World of Warcraft Forever**: what each addon does
 | know what drops from a mob, or where an item drops | Seekwell (plus Tnny's Mob Loot for data) |
 | see mob positions on the map without looting them first | Seekwell + Seekwell_Locations |
 | send a useful bug report | ForeverErrorLog |
+| trade at the auction house and see whether it pays | Auctionwell |
 
 The addons are independent: install only what you want. ForeverErrorLog is optional for all of them but makes bug reports much easier.
 
@@ -54,6 +56,7 @@ Close the game and delete the addon's folder from `Interface/AddOns/`. Its saved
 | Seekwell | Target a mob and use `/sw target` (or set a key with **Set key** in `/sw settings`). `/sw` opens the browser. |
 | Seekwell_Locations | Nothing: Seekwell loads it when needed. |
 | ForeverErrorLog | `/felog` opens the error window. |
+| Auctionwell | Open the auction house: the window opens beside the game's one. `/aw` opens the settings. |
 
 ## Where to find the settings
 
@@ -71,6 +74,7 @@ Every addon can be reached in three ways. Pick whichever is handy.
 | Seekwell | minimap spyglass (left-click browser, right-click settings) | `/sw settings` |
 | ForeverErrorLog | minimap button | `/felog` (it has no settings window: **Open settings** opens the error window, options are commands) |
 | Seekwell_Locations | none | `/sw locations on` / `off` / `status` |
+| Auctionwell | coin button at the minimap | `/aw` |
 
 Lost a minimap button? `/wf minimap reset`, `/sw minimap reset`, `/pb minimap` (toggle), `/felog minimap` (toggle).
 
@@ -121,6 +125,7 @@ Each addon has a guide with step-by-step recipes, in English and Czech:
 | Seekwell | [GUIDE.md](addons/Seekwell/Docs/GUIDE.md) | [GUIDE.cs.md](addons/Seekwell/Docs/GUIDE.cs.md) |
 | Seekwell_Locations | [README](addons/Seekwell_Locations/Docs/README.md) | (same) |
 | ForeverErrorLog | [GUIDE.md](addons/ForeverErrorLog/Docs/GUIDE.md) | [GUIDE.cs.md](addons/ForeverErrorLog/Docs/GUIDE.cs.md) |
+| Auctionwell | [GUIDE.md](addons/Auctionwell/Docs/GUIDE.md) | [GUIDE.cs.md](addons/Auctionwell/Docs/GUIDE.cs.md) |
 
 ## Optional companions
 

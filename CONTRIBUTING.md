@@ -36,4 +36,4 @@ find addons -name '*.lua' -type f -exec luac5.1 -p {} \;
 
 ## Releases
 
-A release is a tag named `<addon>-v<version>`: `felog`, `plateband`, `betterbackpack`, `wayfarer`, `seekwell` or `seekwell-locations`, for example `plateband-v0.8.1`. The version must equal the `## Version` in the addon's `.toc`. Push tags one at a time. The workflow checks the version, syntax-checks the Lua files, builds the zip and publishes a GitHub Release using the newest section of the addon's `Docs/CHANGELOG.md`.
+A release is a tag named `<addon>-v<version>`: `felog`, `plateband`, `betterbackpack`, `wayfarer`, `auctionwell`, `seekwell` or `seekwell-locations`, for example `plateband-v0.8.1`. The version must equal the `## Version` in the addon's `.toc`. Push tags one at a time. The workflow checks the version, syntax-checks the Lua files, builds the zip and publishes a GitHub Release using the newest section of the addon's `Docs/CHANGELOG.md`.
