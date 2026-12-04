@@ -34,7 +34,7 @@ end
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.5.1"
+Config.VERSION = "0.5.2"
 
 local function ProfileDefaults()
   return {

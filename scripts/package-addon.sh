@@ -58,6 +58,7 @@ rsync -a \
   --exclude 'Docs/loops.md' \
   --exclude 'Docs/merge-design.md' \
   --exclude 'Docs/testing.md' \
+  --exclude 'Docs/SPEC.md' \
   "$SRC/" "$DEST/"
 
 missing=0

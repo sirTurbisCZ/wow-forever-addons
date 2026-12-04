@@ -33,7 +33,6 @@ local BOT_CHROME = 30 -- footer strip inside bottom border
 local FOOTER_H = 20
 -- Narrowest grid that still fits title|broom|gear|X, search box and N/M + money footer.
 local MIN_COLS = 6
-local CHROME_BTN = 32
 local CLASSIC_BORDER = {
   "BotLeftCorner", "BotRightCorner", "BottomBorder", "LeftBorder", "RightBorder",
   "TopRightCorner", "TopLeftCorner", "TopBorder",

@@ -307,7 +307,6 @@ if not plate then
   end
   local friendAuraN = friendPlate and D.CountFriendAuraSlots and D.CountFriendAuraSlots(paintAuraTok)
     or (friendPlate and D.CountHarmfulAuraSlots(paintAuraTok)) or 0
-  local friendHarmN = friendAuraN
   D.lastPaintDebug.helpfulN = stats.helpful or 0
   if friendPlate and friendAuraN > 0 and #missing == 0 and type(paintAuraTok) == "string" then
     local skip = D.CopyKeySet(D.NativeShownKeySet(plate))
@@ -662,7 +661,7 @@ if not plate then
   if painted == 0 then
     if friendPlate and #missing > 0 and type(auraUnit) == "string" then
       pcall(function()
-        local n, _cdn = D.RefreshHeldGapFallback(unit, plate, fb, missing, auraUnit)
+        local n = D.RefreshHeldGapFallback(unit, plate, fb, missing, auraUnit)
         if (n or 0) > 0 then
           painted = n
         end
@@ -678,7 +677,7 @@ if not plate then
           end
         end
         if #liveSticky > 0 then
-          local n, _cdn = D.RefreshHeldGapFallback(unit, plate, fb, liveSticky, auraUnit)
+          local n = D.RefreshHeldGapFallback(unit, plate, fb, liveSticky, auraUnit)
           if (n or 0) > 0 then
             painted = n
             D.SilentTracePaint("paint_hold", unit, plate)

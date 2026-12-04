@@ -456,7 +456,11 @@ function ST.Perf()
     P("perf: CPU is not measured. Type /console scriptProfile 1, then /reload, loot a few mobs and run /sw perf again (turn it off with /console scriptProfile 0).")
   end
   local fps = GetFramerate and GetFramerate() or 0
-  local _, _, home, world = GetNetStats and GetNetStats()
+  local home, world
+  if GetNetStats then
+    local _
+    _, _, home, world = GetNetStats()
+  end
   P(string.format("perf: %.0f fps, latency home %s ms / world %s ms", tonumber(fps) or 0, tostring(home), tostring(world)))
 end
 

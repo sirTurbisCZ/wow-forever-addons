@@ -1,5 +1,10 @@
 # BetterBackpack changelog
 
+## Release 1.8.2 — vendor diagnostic (#112)
+
+- **Fix (#112):** the vendor diagnostic prints the slot of the first item instead of `nil`.
+- **Internal (#112):** unused code removed.
+
 ## Release 1.8.1 — quest mark in full size (#104)
 
 - **Fix (#104):** the exclamation mark on quest-starting items is drawn like in the game's bags, over the whole slot. Before, the whole overlay was squeezed into a small square, which showed as a tiny box with a tiny mark.

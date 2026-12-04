@@ -21,11 +21,6 @@ local function Char()
   return Config.GetCharProfile()
 end
 
-local function IsCustomLaneId(id)
-  return type(id) == "string" and id:find("^custom_", 1) ~= nil
-end
-
-
 local function EnsureCharTables()
   local c = Char()
   if type(c.customCategories) ~= "table" then

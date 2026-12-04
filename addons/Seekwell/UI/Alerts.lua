@@ -64,7 +64,7 @@ local mobsGen = 0
 local LEARNED_REFRESH = 120 -- seconds between rebuilds caused by newly learned data only
 
 local function IndexKey()
-  local W, Ld = Seekwell.Wish, Seekwell.Learned
+  local W = Seekwell.Wish
   -- Learned.generation is deliberately not part of the key: it changes with every loot, and rebuilding the
   -- index (item sources of every wished item) right while the loot window opens made looting lag. New learned
   -- data is picked up by the timed refresh in A.WantedItems instead.

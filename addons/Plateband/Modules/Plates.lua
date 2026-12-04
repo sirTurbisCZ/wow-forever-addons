@@ -111,7 +111,6 @@ local ButtonAuraIcon
 local ClearFallback
 local ClearOverlay
 local CollectAuraSlotsGaps
-local CollectAuraTextures
 local CollectForeignAuraGaps
 local CollectPersonalAuraGaps
 local CollectPlateDebuffButtons
@@ -137,7 +136,6 @@ local ApplyGapAuraVisual
 local EnrichGapAuraEntry
 local GapAuraLive
 local PruneInactiveGapRows
-local CreateBandContainer
 local CreateGapAuraButton
 local CanonicalGapKey
 local EnsureTargetHarmfulParity
@@ -1203,7 +1201,6 @@ GetTargetAuraContainer = function()
   return c
 end
 
-
 --- Forever TF auras live in auraPools — GetChildren() alone often yields tf=0.
 HarvestAuraPoolButtons = function(pools, out, maxN)
   if type(pools) ~= "table" or not out then
@@ -2116,89 +2113,6 @@ InitAuraButton = function(button, size)
   end
 end
 
-CreateBandContainer = function(parent, size)
-  if acCreateFailed then
-    return nil
-  end
-  local container
-  for _, tpl in ipairs({ "CustomAuraContainerTemplate", "ManagedAuraContainerTemplate" }) do
-    -- Try AuraContainer type first, then Frame+template (Forever variance).
-    for _, ftype in ipairs({ "AuraContainer", "Frame" }) do
-      local ok, c = pcall(CreateFrame, ftype, nil, parent, tpl)
-      if ok and c and c.AddAuraGroup then
-        container = c
-        break
-      end
-    end
-    if container then
-      break
-    end
-  end
-  if not container then
-    acCreateFailed = true
-    return nil
-  end
-
-  local maxN = MaxIcons()
-  container:Hide()
-  container:EnableMouse(false)
-  container:SetSize(math.max(1, maxN * (size + PB.OVERLAY_PAD)), size)
-
-  if container.SetFlowLayoutAxis and AnchorUtil and AnchorUtil.FlowLayoutAxis then
-    pcall(container.SetFlowLayoutAxis, container, AnchorUtil.FlowLayoutAxis.Horizontal)
-    pcall(container.SetFlowLayoutAnchorPoint, container, "BOTTOMLEFT")
-    if AnchorUtil.FlowDirection then
-      pcall(container.SetFlowLayoutGrowthDirection, container,
-        AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Up)
-    end
-  end
-  pcall(container.SetFlowLayoutPadding, container, 0, 0, 0, 0)
-
-  -- Solo personal DoTs first (party-share path later).
-  local function makeOpts(withPlayerFilter)
-    return {
-      maxFrameCount = maxN,
-      candidateFilters = withPlayerFilter and { isFromPlayerOrPlayerPet = true } or nil,
-      sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or nil,
-      sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or nil,
-      initializeFrame = function(button)
-        pcall(InitAuraButton, button, size)
-      end,
-      layout = {
-        elementWidth = size,
-        elementHeight = size,
-        elementSpacing = PB.OVERLAY_PAD,
-      },
-    }
-  end
-
-  local okAdd = false
-  local tries = {
-    { "HARMFUL|PLAYER", true },
-    { "HARMFUL|PLAYER", false },
-    { "HARMFUL", true },
-    { "HARMFUL", false },
-  }
-  for i = 1, #tries do
-    local filter, withPf = tries[i][1], tries[i][2]
-    okAdd = pcall(container.AddAuraGroup, container, PB.AC_GROUP, filter, makeOpts(withPf))
-    if okAdd then
-      container._pbFilter = filter
-      break
-    end
-  end
-  if not okAdd then
-    acCreateFailed = true
-    pcall(container.Hide, container)
-    return nil
-  end
-
-  pcall(container.SetAuraGroupMaxFrameCount, container, PB.AC_GROUP, maxN)
-  container._plateband = true
-  container._iconSize = size
-  return container
-end
-
 --- Always keep native DebuffList fully visible (solo native-first).
 --- Never ClearAllPoints on DebuffList — 0.1.8 orphaned icons when SetPoint FORBIDDEN.
 EnsureNativeVisible = function(plate)
@@ -2293,7 +2207,6 @@ RestoreNameShift = function(unit, plate)
     nameShifts[unit] = nil
   end
 end
-
 
 local function LayoutGapIconsInFallback(mergeFb, painted, sz, pad)
   painted = tonumber(painted) or 0
@@ -2756,44 +2669,6 @@ EnsureFallback = function(unit, plate)
   fb._pbPlate = plate
   fallbacks[unit] = fb
   return fb
-end
-
---- Collect aura icon textures from a frame tree (native DebuffList / TF).
---- Pass textures straight into SetTexture — never compare secret FileIDs.
---- Direct aura buttons only — no deep recurse (nested Icon frames caused dup stacks).
-CollectAuraTextures = function(root, out, maxN)
-  if not root or #out >= maxN then
-    return
-  end
-  local ok, kids = pcall(function()
-    return { root:GetChildren() }
-  end)
-  if not ok or type(kids) ~= "table" then
-    return
-  end
-  for i = 1, #kids do
-    if #out >= maxN then
-      return
-    end
-    local child = kids[i]
-    if child and SafeShown(child) then
-      local iconTex = child.Icon or child.icon
-      if iconTex then
-        local file
-        pcall(function()
-          if iconTex.GetTexture then
-            file = iconTex:GetTexture()
-          end
-        end)
-        -- Secret FileIDs are SetTexture-safe.
-        if file ~= nil then
-          out[#out + 1] = file
-        else
-          out[#out + 1] = iconTex
-        end
-      end
-    end
-  end
 end
 
 --- Public texture key for dedupe — nil when secret / unkeyable (skip paint to avoid dups).
@@ -3715,7 +3590,6 @@ RefreshHeldGapFallback = function(unit, plate, fb, icons, auraUnit)
   if #live == 0 then
     return 0, 0
   end
-  icons = live
   local maxN = MaxIcons()
   local sz, pad = MergeRowIconSize(plate, fb)
   fb._pbPlate = plate
