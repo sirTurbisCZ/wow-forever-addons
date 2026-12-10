@@ -773,6 +773,14 @@ local function Build()
     langBtn:SetText(string.format(T("Language: %s"), Lang.ModeLabel(Lang.Mode())))
   end
   y = y - 34
+  Check(g, T("Highlight quest items and gathering nodes"), y, function()
+    return Profile().highlight.enabled
+  end, function(on)
+    if Wayfarer.Modules.Highlight then
+      Wayfarer.Modules.Highlight.SetEnabled(on)
+    end
+  end, T("Quest items sparkle and a herb or ore node you can gather gets gold sparkles; changes game settings, which are put back when you switch it off."))
+  y = y - 34
   Note(g, T("Left-click the minimap button for this window, right-click to switch the marks on or off, drag it to move it. Chat commands: /wf help."), y)
   g.height = -y + 40
 

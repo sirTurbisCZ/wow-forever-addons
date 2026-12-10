@@ -14,6 +14,7 @@ L.HELP_LINES = {
   "/wf minimap on/off/reset — the minimap button",
   "/wf proc — procs and timers: on/off/test/unlock/lock/reset",
   "/wf fish — one-key fishing: on/off/key <KEY>/clear",
+  "/wf highlight on/off — quest items and gathering nodes",
   "/wf status — what is enabled",
   "/wf selftest — check the pieces in the running game (PASS / FAIL / SKIP)",
   "/wf reset — restore default settings",

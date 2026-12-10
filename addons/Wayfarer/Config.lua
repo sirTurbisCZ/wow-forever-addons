@@ -34,7 +34,7 @@ end
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "0.5.3"
+Config.VERSION = "0.5.4"
 
 local function ProfileDefaults()
   return {
@@ -71,6 +71,9 @@ local function ProfileDefaults()
       reach = true, -- raise the soft-interact reach while a cast runs (put back after it)
       loud = false, -- sound effects at full volume while a cast runs (put back after it)
       -- easyFish.restore (runtime): CVars a session changed, put back at the next login after a crash
+    },
+    highlight = { -- owned by Modules/Highlight.lua
+      enabled = false, -- quest item sparkle and an effect over gathering nodes; changes game settings, so off by default
     },
   }
 end
@@ -132,7 +135,7 @@ function Config.GetProfile()
   if type(db) == "table" and type(db.schemaVersion) == "number" and db.schemaVersion >= CURRENT_SCHEMA and type(db.profile) == "table" then
     local p = db.profile
     if type(p.minimap) == "table" and type(p.partyMarks) == "table" and type(p.procHUD) == "table"
-      and type(p.easyFish) == "table" then
+      and type(p.easyFish) == "table" and type(p.highlight) == "table" then
       return p
     end
   end
@@ -144,6 +147,9 @@ function Config.Reset()
   local language = type(WayfarerDB) == "table" and type(WayfarerDB.profile) == "table" and WayfarerDB.profile.language or nil
   WayfarerDB = Defaults()
   Config.KeepWelcome(old, WayfarerDB) -- the one-time first-run line is never shown again, not even after a reset
+  if type(old) == "table" then
+    WayfarerDB.highlightRestore = old.highlightRestore -- the game settings still to be put back (Highlight, #123)
+  end
   if language == "en" or language == "cs" then
     WayfarerDB.profile.language = language -- the chosen interface language is not a setting to reset
   end

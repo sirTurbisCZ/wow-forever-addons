@@ -177,6 +177,16 @@ function Mod.Run()
     end
   end)
 
+  Try("highlight", function()
+    local H = M.Highlight
+    if not H then
+      Add("SKIP", "highlight", "Highlight not loaded")
+      return
+    end
+    local status, detail = H.SelfCheck()
+    Add(status, "highlight", detail)
+  end)
+
   Add(blocked == 0 and "PASS" or "FAIL", "blocked actions",
     blocked == 0 and "0 ADDON_ACTION_BLOCKED / FORBIDDEN naming Wayfarer since login"
       or string.format("%d since login, last: %s", blocked, tostring(lastBlocked)))
