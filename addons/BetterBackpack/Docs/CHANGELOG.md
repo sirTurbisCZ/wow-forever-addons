@@ -1,5 +1,12 @@
 # BetterBackpack changelog
 
+## Release 1.9.0 — the previous bag removed (#107)
+
+- **Removed (#107):** the previous bag and the `/bb native on|off` command. The bag built from the game's own item buttons, the default since 1.8.0, is now the only one. A saved "off" is ignored. To go back, install 1.8.2 from the releases.
+- **Removed (#107):** with it the secure slot buttons, the combat state driver, the transparent "parked" bag and the replacement of `CloseSpecialWindows`; Esc closes the bag through the game's own list.
+- **Internal (#107):** `/bb slots`, `/bb combat` and `/bb selftest` no longer report the parts that do not exist.
+- Confirmed in game before the removal: loot shows in the open bag during combat, the bag opens after `/reload` in a fight, a closed bag takes no clicks.
+
 ## Release 1.8.2 — vendor diagnostic (#112)
 
 - **Fix (#112):** the vendor diagnostic prints the slot of the first item instead of `nil`.

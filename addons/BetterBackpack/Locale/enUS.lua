@@ -41,7 +41,6 @@ L.HELP_LINES = {
   "/bb trashtest [go/<itemID>] — check click destroy still works (destroys 1 grey stack)",
   "/bb layout [lanes/dense] — layout mode toggle",
   "/bb merge [on/off] — visual stack merge",
-  "/bb native on/off — new bag that works in combat (default) / previous bag (after /reload)",
   "/bb dump — status + errors + actionTrace tail",
   "/bb bagkey — B-key hook + onBagKey trace (diagnose)",
   "/bb safe — safe mode (release to Blizzard)",
@@ -50,7 +49,7 @@ L.HELP_LINES = {
   "/bb selftest — CS-RMB wiring card (still need 1× manual combat RMB)",
   "/bb bags — reagent/free-space probe (no secret print)",
   "/bb slots — slot button counters (placed / shown / mouse / usable, secure driver) for combat diagnosis",
-  "/bb combat [copy/clear] — timeline of the last combat events (bag visible / parked, slots armed, blocked actions); copy = text window",
+  "/bb combat [copy/clear] — timeline of the last combat events (bag visible, slot buttons, blocked actions); copy = text window",
   "/bb frame [open] — print frame shown/size/strata (debug)",
 }
 L.STATUS_LINE = "enabled=%s · safe=%s · replace=%s · schema=%s · ver=%s · open=%s"

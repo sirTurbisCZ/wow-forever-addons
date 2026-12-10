@@ -40,7 +40,7 @@ end
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
 Config.MAX_ERRORS = MAX_ERRORS
 Config.MAX_MSG = MAX_MSG
-Config.VERSION = "1.8.2"
+Config.VERSION = "1.9.0"
 
 local function CharVendorDefaults()
   return {
@@ -90,7 +90,6 @@ local function ProfileDefaults()
     fillEmptyWells = false, -- opt-in: empty slot wells in space freed by collapse / search
     pins = {}, -- { [itemID] = true } red ghost when not owned
     layoutMode = "lanes", -- "lanes" | "dense"
-    nativeButtons = true, -- #107: the game's own unprotected item buttons; a saved false (/bb native off) is kept; /reload
     autoSellJunk = false, -- vendor: auto-sell poor (grey) quality items
     autoSellJunkLane = false, -- vendor: also sell non-grey items in Junk lane (opt-in)
     pos = nil, -- { point, relPoint, x, y } when user-moved

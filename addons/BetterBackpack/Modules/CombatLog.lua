@@ -1,8 +1,8 @@
 --[[
   BetterBackpack.CombatLog — combat timeline for /bb combat (#70).
-  A fixed ring of the last 40 combat-related events (combat start / end, bag open / close, ESC, blocked actions, the
-  after-combat re-sync). One entry is a snapshot of the bag at that moment: in combat?, bag visible?, parked?, slot
-  buttons placed / shown / mouse-enabled, pending deferred work, blocked-action count, state-driver state.
+  A fixed ring of the last 40 combat-related events (combat start / end, bag open / close, blocked actions, the
+  after-combat re-sync). One entry is a snapshot of the bag at that moment: in combat?, bag visible?, slot
+  buttons placed / shown / mouse-enabled, pending deferred work, blocked-action count.
   Cost: nothing runs per frame and nothing is allocated per event (the 40 entries are reused); an event costs one pass
   over the slot buttons, and only the few events listed above call it. Nothing here touches a protected frame.
   The text contains no item, lane or character names, so it is safe to paste into a bug report.
@@ -39,11 +39,9 @@ local function Snapshot(e)
   local Layout, Slots = Mod("Layout"), Mod("Slots")
   e.combat = (InCombatLockdown and InCombatLockdown()) and true or false
   e.vis = (Layout and Layout.IsBagFrameVisible and Layout.IsBagFrameVisible()) and true or false
-  e.park = (Layout and Layout.IsParked and Layout.IsParked()) and true or false
   if Slots and Slots.CombatCounts then
     e.placed, e.shown, e.mouse = Slots.CombatCounts()
   end
-  e.drv = Slots and Slots.DriverState and Slots.DriverState() or "-"
   local n = 0
   if CL.pendingFn then
     local ok, v = pcall(CL.pendingFn)
@@ -122,9 +120,9 @@ function CL.Lines(limit)
   local lines = {}
   for i = 1, #list do
     local e = list[i]
-    lines[i] = string.format("-%.1fs %s%s cb=%s vis=%s park=%s mouse=%d/%d shown=%d pend=%d blk=%d drv=%s",
+    lines[i] = string.format("-%.1fs %s%s cb=%s vis=%s mouse=%d/%d shown=%d pend=%d blk=%d",
       math.max(0, now - e.t), e.ev, (e.d ~= nil and e.d ~= "") and (" " .. tostring(e.d)) or "",
-      B(e.combat), B(e.vis), B(e.park), e.mouse, e.placed, e.shown, e.pend, e.blk, tostring(e.drv))
+      B(e.combat), B(e.vis), e.mouse, e.placed, e.shown, e.pend, e.blk)
   end
   return lines
 end
@@ -141,11 +139,6 @@ function CL.Summary()
   for i = 1, #names do
     parts[i] = names[i] .. "=" .. CL.blockedBy[names[i]]
   end
-  local esc = "?"
-  if Layout and Layout.EscStatus then
-    local state, calls, cc, errs = Layout.EscStatus()
-    esc = string.format("%s calls=%d combat=%d err=%d", tostring(state), calls or 0, cc or 0, errs or 0)
-  end
   local st = Slots and Slots.Stats or {}
   local extra = {}
   local keys = {}
@@ -156,8 +149,8 @@ function CL.Summary()
   for i = 1, #keys do
     extra[i] = keys[i] .. "=" .. CL.counts[keys[i]]
   end
-  return string.format("combats=%d blocked=%d%s esc=[%s] secretCd=%d/%d%s",
-    CL.combats, CL.blocked, #parts > 0 and (" (" .. table.concat(parts, ",") .. ")") or "", esc,
+  return string.format("combats=%d blocked=%d%s secretCd=%d/%d%s",
+    CL.combats, CL.blocked, #parts > 0 and (" (" .. table.concat(parts, ",") .. ")") or "",
     st.cdSecretSet or 0, st.cdSecretFail or 0, #extra > 0 and (" " .. table.concat(extra, " ")) or "")
 end
 

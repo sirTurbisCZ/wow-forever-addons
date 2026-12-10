@@ -209,7 +209,7 @@ local function SumMergedGroupCount(mergedFrom)
   return total
 end
 
---- #107, native buttons: the right-click and the split work on the clicked slot only, so a merged icon stands for the
+--- #107: the right-click and the split work on the clicked slot only, so a merged icon stands for the
 --- largest stack of its group (ties keep the current one).
 local function LargestAnchor(mergeKey, anchor, mergedFrom)
   local function count(e)
@@ -315,7 +315,7 @@ function StackMerge.Collapse(list)
     local g = groups[key]
     if g and g.mergedFrom and #g.mergedFrom > 0 then
       local anchor = PickStableAnchor(key, g.mergedFrom)
-      if anchor and Slots.Native and Slots.Native() then
+      if anchor then
         anchor = LargestAnchor(key, anchor, g.mergedFrom)
       end
       if anchor then
