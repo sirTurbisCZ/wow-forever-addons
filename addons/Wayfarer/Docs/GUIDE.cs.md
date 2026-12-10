@@ -97,7 +97,7 @@ Když ikona chybí: spusť `/wf proc auras`, dokud buff trvá, a nahlas id a jm�
 1. Nastavení > Rybaření: Rybařit jednou klávesou je výchozí zapnuté, ale nic se nepřiřadí, dokud nezvolíš klávesu.
 2. Klikni na tlačítko Klávesa rybaření, stiskni klávesu (nebo prostřední či boční tlačítko myši). Escape nebo levý/pravý klik zruší. Nebo `/wf fish key F` (`ALT-F`, `BUTTON4`). Smazat ji odebere.
 3. Nasaď rybářský prut (klávesa se standardně použije jen s ním).
-4. Stiskni klávesu: hodí udici. Když uvidíš nebo uslyšíš šplouchnutí, stiskni znovu: vytáhne. S vypnutým automatickým lootem další stisk vezme kořist. Jeden stisk je jedna akce.
+4. Stiskni klávesu: nahodí. Až splávek zabere (uvidíš nebo uslyšíš), stiskni tutéž klávesu znovu: chytí rybu. Dokud je vlasec ve vodě, klávesa znovu nenahazuje. Při vypnutém automatickém lootu další stisk sebere kořist. Jeden stisk je jedna akce.
 5. Tvoje vlastní klávesy se nemění; Wayfarer klávesu přebíjí, dokud je rybaření zapnuto, a řekne ti, když přebije některou z tvých.
 
 Když to nefunguje: SKTools Easy Fishing a jiné doplňky s rybařením jednou klávesou se překrývají. Na jedné klávese používej jen jeden; nastavení i `/wf fish status` upozorní, že je aktivní jiný.
@@ -166,7 +166,7 @@ Nastavení > Obnovit výchozí (Reset to defaults; dva kliky, první změní tex
 | Klávesa rybaření / Smazat | nenastaveno | Zvolí nebo odebere klávesu |
 | Jen s nasazeným rybářským prutem | zapnuto | Klávesa jen s prutem |
 | Dosáhnout na splávek klávesou | zapnuto | Zvětší dosah interakce při hodu, poté vrátí |
-| Hlasitější šplouchnutí | vypnuto | Zvukové efekty naplno při hodu, poté vrátí |
+| Jen šplouchnutí | vypnuto | Dokud je vlasec ve vodě: zvuk zapnutý (i když jinak hraješ bez něj), efekty a hlavní hlasitost naplno, hudba, okolí a dialogy ztlumené. Po hodu se vše vrátí. Naplno budou i ostatní herní efekty v okolí |
 
 ## Příkazy
 

@@ -30,10 +30,10 @@ Friendly **player nameplates must be enabled** in the game options (Options > Na
 Pick a key in **Settings → Fishing** (click the button, press the key; **Clear** removes it) or with `/wf fish key F`. Each press does **one** thing:
 
 1. a fishing loot window is open (Auto Loot off): take the loot,
-2. your bobber is the soft-interact target: reel in (the game's Interact Key),
+2. your line is in the water: the key is the game's **Interact** key and catches the fish (it never casts again over a waiting bobber),
 3. otherwise: cast Fishing (not in combat, swimming, mounted or in a vehicle).
 
-Wayfarer never hooks the fish for you: press the key when you see or hear the splash. The key is a temporary override binding; your own key bindings are not changed, and the override is released when you turn the module off or clear the key. Binding changes wait until combat ends. By default the key is taken only while a fishing pole is equipped. While a cast runs, Wayfarer can raise the interact reach to the bobber and (optional **Louder splash**) play sound effects at full volume; both are put back when the cast ends. If another addon with its own one-key fishing is active, the settings and `/wf fish status` warn that the two may conflict; turn the other one off. EasyFish overlaps with SKTools Easy Fishing and with dedicated fishing addons: use only one of them on the same key.
+Wayfarer never hooks the fish for you: press the key when you see or hear the splash. The key is a temporary override binding; your own key bindings are not changed, and the override is released when you turn the module off or clear the key. Binding changes wait until combat ends. By default the key is taken only while a fishing pole is equipped. While a cast runs, Wayfarer can raise the interact reach to the bobber and (optional **Splash only**) turn sound on at full volume with music, ambience and dialog silent; everything is put back when the cast ends. If another addon with its own one-key fishing is active, the settings and `/wf fish status` warn that the two may conflict; turn the other one off. EasyFish overlaps with SKTools Easy Fishing and with dedicated fishing addons: use only one of them on the same key.
 
 ### Procs and timers (all classes)
 

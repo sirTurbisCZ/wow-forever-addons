@@ -1,5 +1,11 @@
 # Wayfarer changelog
 
+## Release 0.5.3 — one-key fishing that catches, and only the splash to hear (#118 #120)
+
+- **Fix:** while the line is in the water the fishing key is the game's **Interact** key for the whole cast. Before, it became that only when the addon recognised the bobber, otherwise a second press cast again.
+- **New (#120):** **Splash only** (was "Louder splash"): while the line is out the game sound is turned on even if you play with it off, effects and master volume are at full, music, ambience and dialog are silent. Everything is put back afterwards.
+- What the client reports while fishing is kept in the saved variables (last 30 lines) for diagnosis.
+
 ## Release 0.5.2 — unused code removed (#115)
 
 - **Internal (#115):** unused proc HUD code removed; no change in behaviour.
