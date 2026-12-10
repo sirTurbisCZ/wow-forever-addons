@@ -2,6 +2,14 @@
 
 Nastavení: tlačítko u minimapy nebo `/aw`. Obchodní okno se otevře u aukce (`/aw show`).
 
+## Co s tímhle předmětem?
+Najeď na zelenou, modrou nebo epickou zbraň či armor. Odpoví tři řádky:
+- **Průměr z rozčarování:** kolik rozčarování vynese v průměru. Dole je každý materiál s množstvím, šancí a průměrnou hodnotou, když padne.
+- **Aukce** a **Obchodník:** kolik vynese vystavení (po provizi a s rizikem ztráty zálohy) a kolik dá obchodník.
+- **Nejlepší:** Obchodník, Aukce, nebo Rozčarovat. Aukce nebo rozčarování musí porazit obchodníka i druhou možnost o 15 % a 10 stříbrných; když obě porazí obchodníka a jsou si blízko, řekne, že je to nastejno. Rozčarování doporučí jen enchanterovi, aukci nikdy u svázaného kusu.
+
+Pod doporučením jsou vypsané všechny materiály s ikonkou, šancí a množstvím. `?` znamená, že cena chybí nebo je starší než 7 dní: vyhledej na aukci ten předmět nebo vypsaný materiál (materiály doplní i **Celý sken**) a najeď znovu. Tabulka rozčarování je z Classicu a na Forever není ověřená. Řádky vypneš v nastavení (**Rada: prodat, nebo rozčarovat**).
+
 ## Hledání
 Vyber kategorii nebo napiš název a stiskni Enter. **Filtr** omezí úroveň a kvalitu. Klik na záhlaví řadí, posouvá kolečko nebo posuvník. Hvězdička na konci řádku přidá nebo odebere oblíbené; tlačítko s hvězdou nahoře je ukáže. **Celý sken** uloží ceny všeho skládatelného zboží (zhruba jednou za 15 minut, může trvat minuty).
 

@@ -37,6 +37,13 @@ local function Scope()
   return s
 end
 
+--- The scope's tables for reading, or nil: looking up a price never creates anything in the saved data.
+local function Peek()
+  local db = AuctionwellDB
+  local s = type(db) == "table" and type(db.scopes) == "table" and db.scopes[Auctionwell.Scope.Name()]
+  return type(s) == "table" and s or nil
+end
+
 --- A line that does not parse gives an empty list: only that item starts again.
 function History.Parse(line)
   local days = {}
@@ -101,7 +108,8 @@ end
 
 --- { average, days, low, last, lastDay } or nil when the item was never searched.
 function History.Get(key)
-  local days = History.Parse(Scope().h[key])
+  local scope = Peek()
+  local days = History.Parse(scope and type(scope.h) == "table" and scope.h[key])
   if not days[1] then
     return nil
   end
@@ -111,7 +119,8 @@ function History.Get(key)
 end
 
 function History.Rate(key)
-  return Auctionwell.Liquidity.Rate(Scope().v, key)
+  local scope = Peek()
+  return Auctionwell.Liquidity.Rate(scope and type(scope.v) == "table" and scope.v or nil, key)
 end
 
 function History.Bought(key, qty)
