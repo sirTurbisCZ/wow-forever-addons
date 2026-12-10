@@ -34,7 +34,7 @@ end
 
 local CURRENT_SCHEMA = 1
 Config.CURRENT_SCHEMA = CURRENT_SCHEMA
-Config.VERSION = "1.0.0"
+Config.VERSION = "1.1.0"
 Config.PROBE_LOG_MAX = 200
 
 local function ProfileDefaults()
@@ -42,7 +42,7 @@ local function ProfileDefaults()
     language = "auto",
     minimap = { show = true, angle = 235 },
     history = { enabled = true, days = 14, forgetDays = 30 },
-    tooltip = { enabled = true },
+    tooltip = { enabled = true, advice = true }, -- advice: vendor, auction or disenchant
     sniper = { enabled = false, sound = true }, -- off until the player turns it on
     sell = { strategy = "undercut" },
     buy = { pct = 0.80, minProfit = 0, minProfitPct = 0.05, sellDays = 0 },

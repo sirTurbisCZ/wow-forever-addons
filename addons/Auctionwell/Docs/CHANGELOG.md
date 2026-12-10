@@ -1,5 +1,12 @@
 # Changelog
 
+## Release 1.1.0
+
+- What to do with a piece of gear: the tooltip of a green, blue or epic weapon or armor shows the expected disenchant value, the auction value next to the vendor price, and which of the three is best (#122). Every material is listed with its icon, chance and quantity.
+- Disenchant is recommended only to a character that can disenchant, the auction house never for a soulbound piece, and nothing is recommended while a needed price is missing or older than 7 days. auxForever's prices fill in missing materials when it is installed.
+- New checkbox in settings: **Sell or disenchant advice** (on).
+- The disenchant table is a Classic one and is not verified on Forever.
+
 ## Release 1.0.0
 
 First public release (#110). Everything that spends money or moves goods happens only on your click or key press.

@@ -22,6 +22,9 @@ function Mod.Run()
   Add(market == 100, "market price math", "bait listing ignored: " .. tostring(market))
   local tip = Auctionwell.Tooltip
   Add(tip.mode ~= nil, "tooltip hook", tostring(tip.mode) .. ", price lines added " .. tip.shown .. " times since login")
+  local advice = Auctionwell.Config.GetProfile().tooltip.advice ~= false
+  Add(true, "disenchant advice", (advice and "on" or "off") .. ", this character can disenchant: "
+    .. (Auctionwell.Advice.CanDisenchant() and "yes" or "no"))
   local sc = Auctionwell.Scope.Letter()
   Add(true, "auction house", string.format("%s, cut %.1f %%", Auctionwell.Scope.Name(), Auctionwell.Scope.Cut(sc) * 100))
   local pending = Auctionwell.Ledger.DB().pendingBid or Auctionwell.Ledger.DB().pendingBuy

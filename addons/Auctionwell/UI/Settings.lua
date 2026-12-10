@@ -72,7 +72,7 @@ end
 
 local function Build()
   local f = CreateFrame("Frame", "AuctionwellSettings", UIParent, "BasicFrameTemplateWithInset")
-  f:SetSize(380, 315)
+  f:SetSize(380, 345)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   f:SetFrameStrata("DIALOG")
   f:SetMovable(true)
@@ -95,7 +95,7 @@ local function Build()
   end
 
   local capturing = false
-  local keyButton, clearButton, minimapButton, langButton, tooltipButton
+  local keyButton, clearButton, minimapButton, langButton, tooltipButton, adviceCheck, adviceLabel
 
   local function StopCapture()
     capturing = false
@@ -163,11 +163,21 @@ local function Build()
     Mod.Refresh()
   end)
 
+  adviceCheck = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+  adviceCheck:SetSize(24, 24)
+  adviceCheck:SetPoint("TOPLEFT", 28, -198)
+  adviceCheck:SetScript("OnClick", function(self)
+    Cfg().tooltip.advice = self:GetChecked() and true or false
+  end)
+  Tip(adviceCheck, T("Tooltip of green to epic gear: vendor, auction or disenchant. Hold Shift for the materials."))
+  adviceLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  adviceLabel:SetPoint("LEFT", adviceCheck, "RIGHT", 4, 0)
+
   local limitLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  limitLabel:SetPoint("TOPLEFT", 30, -206)
+  limitLabel:SetPoint("TOPLEFT", 30, -236)
   local limit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
   limit:SetSize(90, 20)
-  limit:SetPoint("TOPRIGHT", -34, -200)
+  limit:SetPoint("TOPRIGHT", -34, -230)
   limit:SetAutoFocus(false)
   limit:SetNumeric(true)
   limit:SetMaxLetters(7)
@@ -185,10 +195,10 @@ local function Build()
   Tip(limit, T("The most this character may have invested in goods bought here. 0 means no limit."))
 
   local pctLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  pctLabel:SetPoint("TOPLEFT", 30, -232)
+  pctLabel:SetPoint("TOPLEFT", 30, -262)
   local pct = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
   pct:SetSize(40, 20)
-  pct:SetPoint("TOPRIGHT", -34, -226)
+  pct:SetPoint("TOPRIGHT", -34, -256)
   pct:SetAutoFocus(false)
   pct:SetNumeric(true)
   pct:SetMaxLetters(2)
@@ -203,10 +213,10 @@ local function Build()
   Tip(pct, T("A good is bought only at or below this share of its average price (10-99). 80 means about 19 % profit."))
 
   local daysLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  daysLabel:SetPoint("TOPLEFT", 30, -258)
+  daysLabel:SetPoint("TOPLEFT", 30, -288)
   local days = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
   days:SetSize(40, 20)
-  days:SetPoint("TOPRIGHT", -34, -252)
+  days:SetPoint("TOPRIGHT", -34, -282)
   days:SetAutoFocus(false)
   days:SetNumeric(true)
   days:SetMaxLetters(2)
@@ -227,6 +237,8 @@ local function Build()
     limitLabel:SetText(T("Trading limit in gold (0 = none)"))
     limit:SetText(tostring(math.floor(Auctionwell.Ledger.DB().tradeLimit / 10000)))
     tooltipButton:SetText(T(Cfg().tooltip.enabled == false and "Tooltip prices: off" or "Tooltip prices: on"))
+    adviceCheck:SetChecked(Cfg().tooltip.advice ~= false)
+    adviceLabel:SetText(T("Sell or disenchant advice"))
     title:SetText(T("Auctionwell \226\128\148 Settings"))
     if not capturing then
       keyButton:SetText(string.format(T("Action key: %s"), Cfg().key.next or T("not set")))
