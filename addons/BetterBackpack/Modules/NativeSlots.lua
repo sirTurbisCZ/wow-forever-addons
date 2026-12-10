@@ -1,13 +1,11 @@
 --[[
-  BetterBackpack.NativeSlots (#107: profile.nativeButtons, default on) — the slots are the game's own,
-  UNPROTECTED item buttons (ContainerFrameItemButtonTemplate), so the bag can be shown, hidden and laid out in combat.
+  BetterBackpack.NativeSlots (#107) — the slots are the game's own, UNPROTECTED item buttons
+  (ContainerFrameItemButtonTemplate), so the bag can be shown, hidden and laid out in combat.
 
   One plain holder frame per bag (SetID(bag)); every button is a child of its bag's holder (SetID(slot)), the template
   reads both. The click, drag and tooltip handlers are the template's: HookScript only, never SetScript, never
   RegisterForClicks, and no field the template reads is written here (ours start with _bb). The one exception is the
   state the template's own setters keep (SetHasItem, SetItemButtonCount): the native split reads that count.
-
-  The mode is latched at ADDON_LOADED: /bb native on|off takes effect after /reload.
 ]]
 
 BetterBackpack = BetterBackpack or {}
@@ -16,7 +14,6 @@ BetterBackpack.Modules = BetterBackpack.Modules or {}
 local Native = {}
 BetterBackpack.Modules.NativeSlots = Native
 
-local Config = BetterBackpack.Config
 local Slots = BetterBackpack.Modules.Slots
 local T = BetterBackpack.Lang.T
 
@@ -25,7 +22,7 @@ local TEMPLATE = "ContainerFrameItemButtonTemplate"
 -- template decorations only Blizzard's own container update would switch on
 local DECOR = { "NewItemTexture", "BattlepayItemTexture", "JunkIcon", "UpgradeIcon", "flash" }
 
-local active -- nil until Init, then fixed for the session
+local hooked -- Init ran
 local holders = {} -- bag id -> holder frame
 local made = {} -- every native button
 
@@ -54,29 +51,21 @@ local function Modified()
     or (IsAltKeyDown and IsAltKeyDown()) or false
 end
 
-function Native.Active()
-  return active == true
-end
-
---- A split made by the game's own split window: remember the item, so its new stack keeps its own icon (see the drop).
 local function OnSplit(bag, slot)
-  if active then
-    Slots._bbSplitItem = Slots.ItemIDForBagSlot(bag, slot)
-    Slots.ClearDragSource()
-    local SM = Mod("StackMerge")
-    if SM and SM.Trace then
-      SM.Trace("split from slot " .. tostring(bag) .. ":" .. tostring(slot) .. " item " .. tostring(Slots._bbSplitItem))
-    end
+  Slots._bbSplitItem = Slots.ItemIDForBagSlot(bag, slot)
+  Slots.ClearDragSource()
+  local SM = Mod("StackMerge")
+  if SM and SM.Trace then
+    SM.Trace("split from slot " .. tostring(bag) .. ":" .. tostring(slot) .. " item " .. tostring(Slots._bbSplitItem))
   end
 end
 
 function Native.Init()
-  if active ~= nil then
+  if hooked then
     return
   end
-  local p = Config.GetProfile()
-  active = p and p.nativeButtons == true or false
-  if active and hooksecurefunc and C_Container and C_Container.SplitContainerItem then
+  hooked = true
+  if hooksecurefunc and C_Container and C_Container.SplitContainerItem then
     pcall(hooksecurefunc, C_Container, "SplitContainerItem", OnSplit)
   end
 end
@@ -282,9 +271,7 @@ function Native.Create(bag, slot, key)
     end
     return nil
   end
-  btn._bbNative = true
   btn._bbNativeBag = b
-  btn._bbSecure = false
   btn._bbBag, btn._bbSlot = bag, slot
   btn:Hide()
   btn:SetID(s)
@@ -352,7 +339,7 @@ function Native.ParkUnused(buttons, used)
   end
 end
 
--- ---------------------------------------------------------------- command, diagnostics
+-- ---------------------------------------------------------------- diagnostics
 
 function Native.Count()
   local protected = 0
@@ -363,29 +350,4 @@ function Native.Count()
     end
   end
   return #made, protected
-end
-
---- One English line for the report and /bb dump-like diagnostics.
-function Native.Describe()
-  local n, protected = Native.Count()
-  return string.format("Native item buttons (#107): active=%s saved=%s buttons=%d protected=%d",
-    Native.Active() and "on" or "off", Config.GetProfile().nativeButtons and "on" or "off", n, protected)
-end
-
---- /bb native [on|off]
-function Native.Command(rest)
-  local P = BetterBackpack.Print
-  local arg = ((rest or ""):match("^(%S+)") or ""):lower()
-  local p = Config.GetProfile()
-  if arg == "on" or arg == "off" then
-    p.nativeButtons = arg == "on"
-    if p.nativeButtons then
-      P(T("Native item buttons: on. Type /reload to apply; /bb native off switches back."))
-    else
-      P(T("Native item buttons: off. Type /reload to apply; /bb native on switches back."))
-    end
-    return
-  end
-  P(string.format(T("Native item buttons: %s now, %s after /reload. Usage: /bb native on or /bb native off"),
-    T(Native.Active() and "enabled" or "disabled"), T(p.nativeButtons and "enabled" or "disabled")))
 end

@@ -61,63 +61,31 @@ function Mod.Run()
     else
       local d = Slots.Diag()
       local visible = Layout and Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() and true or false
-      local armed = not Slots.ArmedMatches or Slots.ArmedMatches(visible)
       local detail = string.format("total=%d placed=%d mouse=%d shown=%d bag %s", d.total, d.placed, d.mouse, d.shown,
         visible and "open" or "closed")
       if d.total == 0 then
         Add("SKIP", "slot buttons", "no slot buttons built yet")
-      elseif d.mouse == d.placed and armed then
+      elseif d.mouse == d.placed then
         Add("PASS", "slot buttons", detail .. ": every placed button takes clicks")
       else
-        Add("FAIL", "slot buttons", detail .. (armed and ": a placed button does not take clicks" or ": the buttons do not match the bag state"))
+        Add("FAIL", "slot buttons", detail .. ": a placed button does not take clicks")
       end
     end
   end)
 
-  -- #107: only listed while the native buttons are on (the first selftest line always says native=on/off)
   Try("native item buttons", function()
-    local NS = M.NativeSlots
-    if not (NS and NS.Active()) then
-      return
-    end
-    local n, protected = NS.Count()
+    local n, protected = M.NativeSlots.Count()
     Add((n > 0 and protected == 0) and "PASS" or "FAIL", "native item buttons",
-      string.format("on: %d buttons, %d protected", n, protected))
+      string.format("%d buttons, %d protected", n, protected))
   end)
 
   Try("Esc handler", function()
-    local Layout = M.Layout
-    if M.NativeSlots and M.NativeSlots.Active() then
-      local listed = false
-      for _, name in ipairs(UISpecialFrames or {}) do
-        listed = listed or name == "BetterBackpackFrame"
-      end
-      Add(listed and "PASS" or "FAIL", "Esc handler",
-        listed and "native buttons: the bag is in UISpecialFrames, CloseSpecialWindows is not replaced"
-        or "native buttons: BetterBackpackFrame is missing from UISpecialFrames")
-      return
+    local listed = false
+    for _, name in ipairs(UISpecialFrames or {}) do
+      listed = listed or name == "BetterBackpackFrame"
     end
-    if not (Layout and Layout.EscStatus) then
-      Add("SKIP", "Esc handler", "Layout not loaded")
-      return
-    end
-    local state, calls, _, errs = Layout.EscStatus()
-    if state == "ok" then
-      Add("PASS", "Esc handler", string.format("CloseSpecialWindows is still our wrapper (esc=ok, %d calls, %d errors)", tonumber(calls) or 0, tonumber(errs) or 0))
-    elseif state == "replaced" then
-      local who
-      if issecurevariable then
-        local _, by = issecurevariable("CloseSpecialWindows")
-        who = by
-      end
-      if (tonumber(calls) or 0) > 0 and (tonumber(errs) or 0) == 0 then
-        Add("PASS", "Esc handler", string.format("esc=replaced: %s wraps CloseSpecialWindows after us, but our part was still called %d times without errors", tostring(who or "another addon"), tonumber(calls) or 0))
-      else
-        Add("SKIP", "Esc handler", string.format("esc=replaced by %s and our part was not called yet: press Esc once with the bag open and run the selftest again", tostring(who or "another addon")))
-      end
-    else
-      Add("SKIP", "Esc handler", "esc=none: the wrapper is not installed (module off, or before login)")
-    end
+    Add(listed and "PASS" or "FAIL", "Esc handler",
+      listed and "the bag is in UISpecialFrames" or "BetterBackpackFrame is missing from UISpecialFrames")
   end)
 
   -- #95: a Blizzard bag global written by an addon is "tainted": every Blizzard function reading it is tainted too (the bank's

@@ -75,14 +75,6 @@ Never destroys quest items, green or better items or the Hearthstone. Works out 
 4. While the bag stays open nothing is reshuffled: a used-up cell stays as an empty well, new loot goes to the end of its lane (or into a well). The bag is compact again after the fight.
 5. Not in combat: sorting (`/bb sort`), destroying in Trash, the bulk header actions, the Sell button, Reset to defaults, dragging the bag window.
 
-If it does not work: switch to the previous bag, see the next recipe.
-
-### I want the previous bag back
-1. Type `/bb native off`, then `/reload`.
-2. `/bb native on` and `/reload` switch to the new bag again; `/bb native` shows which one is on.
-3. The choice is saved. **Reset to defaults** (`/bb reset`) turns the new bag on again.
-4. The previous bag is limited in combat: no collapsing, new loot appears after the fight, a closed bag still takes clicks until the fight ends. **Shift+right-click** moves all merged stacks, and at the auction house a right-click only picks the item up.
-
 ### I want to see what the bag did in combat
 Use this when the bag acted oddly during a fight (it did not open, a click did nothing, the game said "Interface action failed").
 1. After the fight type `/bb combat`. Chat prints a timeline of the last 40 combat events: combat start and end, bag opened or closed, Esc, the re-check after combat and any action the game blocked. Each line shows the state of the bag and the slot buttons at that moment.
@@ -95,7 +87,7 @@ Use this when the bag acted oddly during a fight (it did not open, a click did n
 1. Out of combat (some checks are skipped in combat) type `/bb selftest`.
 2. It prints the wiring checks and then one PASS, FAIL or SKIP line each for: slot buttons after combat, the item buttons of the new bag, the Esc handler, blocked actions (0), whether Blizzard's bag functions are untainted (**Blizzard bag globals**, **bank-open path untainted**: a FAIL names the addon that replaced one), and the game functions the bag needs (`DeleteCursorItem`, `C_Container.PickupContainerItem`, readable item fields). The last line is a summary.
 3. It only reads: it does not sell, move or destroy anything.
-4. If a line says FAIL, paste the whole output into an issue. With the previous bag, `esc=replaced` or an Esc FAIL means another addon wraps Esc after ours: press Esc once and run `/bb selftest` again.
+4. If a line says FAIL, paste the whole output into an issue.
 
 ### I want to move many items to bank, mail or auction
 1. Open the bank, a mailbox or the auction house. A right-click deposits, attaches or puts the item into the sell slot, as in the game's bags; nothing is equipped.
@@ -154,7 +146,6 @@ Features also has a drop area for items that are always sold at a vendor (this c
 | `/bb sort` or `/bb tidy` | Tidy (out of combat) |
 | `/bb layout [lanes or dense]` | Layout mode |
 | `/bb resetpos` | Put the bag window back at its default position |
-| `/bb native on` / `/bb native off` | New bag (default) or the previous one, after `/reload` |
 | `/bb combat` / `/bb combat copy` / `/bb combat clear` | Combat timeline (diagnostics): print, show in a copy window, empty |
 | `/bb selftest` | Check that the bag works in this game (diagnostics, read-only) |
 | `/bb lang auto/en/cs` | Language |
@@ -176,7 +167,7 @@ Diagnostics only: `/bb combat` and `/bb selftest` (see the recipes above), `/bb 
 
 ## Limits and good to know
 
-- Not yet confirmed in game with the new bag: mail, the quest mark, loot appearing during combat and `/reload` in combat.
+- Not yet confirmed in game: mail and the quest mark.
 - While the bag is open in combat its cells stay where they are; it is compacted after the fight.
 - Item level and BoE labels for new items appear after combat.
 - Auctions are not posted for you; a right-click at the auction house only puts the item into the sell slot.
@@ -188,8 +179,8 @@ Diagnostics only: `/bb combat` and `/bb selftest` (see the recipes above), `/bb 
 
 - **B opens Blizzard's bag:** another bag addon is active (BagShelves, CombinedBags). Disable it, `/bb bagkey` (`override keys=`), then `/reload` out of combat.
 - **No window at all after `/bb safe`:** `/bb on` resumes.
-- **Bag misbehaves:** `/bb combat copy`, paste the text into an issue and run `/bb selftest`. Meanwhile `/bb native off` and `/reload` bring back the previous bag.
-- **Esc does not close the bag:** run `/bb selftest` and look at the **Esc handler** line. With the previous bag, `/bb slots` shows `esc=`; `replaced` means another addon took over Esc.
+- **Bag misbehaves:** `/bb combat copy`, paste the text into an issue and run `/bb selftest`. Meanwhile `/bb safe` gives the bags back to Blizzard.
+- **Esc does not close the bag:** run `/bb selftest` and look at the **Esc handler** line.
 - **Item missing or in the wrong lane:** `/bb assign <itemID> clear`, or Settings > **Lane rules** > **Remove**.
 - **Item not sold with Ctrl+Shift lane click:** outside the Junk lane quest and green or better items are protected; drag it into Junk first.
 - **Right-click does not post at the auction house:** by design; it puts the item into the sell slot, you post it.

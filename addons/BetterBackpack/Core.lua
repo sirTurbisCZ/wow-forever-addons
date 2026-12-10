@@ -13,7 +13,6 @@ local T = BetterBackpack.Lang.T
 local Config = BetterBackpack.Config
 local Slots = BetterBackpack.Modules.Slots
 local Layout = BetterBackpack.Modules.Layout
-local Context = BetterBackpack.Modules.Context
 local BulkTransfer = BetterBackpack.Modules.BulkTransfer
 -- Resolve modules at call time too — load errors must not leave a nil upvalue forever.
 local function OC()
@@ -147,50 +146,16 @@ local function CombatLog()
   return BetterBackpack.Modules and BetterBackpack.Modules.CombatLog
 end
 
-local function WarmCombatShell(tag)
+local function Prebuild(tag)
   if not ModuleWanted() then
     return
   end
-  if InCombatLockdown and InCombatLockdown() then
-    return
-  end
-  if Layout and Layout.EnsureCombatShell then
-    SafeCall("shell:" .. tostring(tag or "?"), Layout.EnsureCombatShell)
-    return
-  end
-  SafeCall("precreate:" .. tostring(tag or "?"), Slots.PreCreate)
-  SafeCall("ensure:" .. tostring(tag or "?"), Layout.EnsureMain)
+  SafeCall("prebuild:" .. tostring(tag or "?"), Layout.Prebuild)
 end
 
--- After combat (#53): re-assert the bag for its real visibility - secure slot buttons armed / parked, attributes
--- current, visual-only proxies replaced, pending layout done, warm layout current. If the client still reports
--- combat lockdown when the event runs, retry (bounded); a second light check follows after the dust settled.
-local function ResyncAfterCombat(attempt)
-  if InCombatLockdown and InCombatLockdown() then
-    local CL = CombatLog()
-    if CL then
-      CL.Note("resync-retry", attempt)
-    end
-    if attempt < 12 and C_Timer and C_Timer.After then
-      C_Timer.After(0.5, function()
-        ResyncAfterCombat(attempt + 1)
-      end)
-    end
-    return
-  end
-  BetterBackpack._combatFrozen = false
-  SafeCall("regen:precreate", Slots.PreCreate)
-  SafeCall("regen:attrs", Slots.SyncAllAttrs)
-  WarmCombatShell("regen")
+local function ResyncAfterCombat()
   if Layout and Layout.RegenResync then
     SafeCall("regen:resync", Layout.RegenResync)
-  end
-  if attempt == 0 and C_Timer and C_Timer.After then
-    C_Timer.After(0.5, function()
-      if Layout and Layout.EnsureArmed and not (InCombatLockdown and InCombatLockdown()) then
-        SafeCall("regen:armed", Layout.EnsureArmed)
-      end
-    end)
   end
 end
 
@@ -205,18 +170,11 @@ for i = 1, #bagQ.delays do
       return
     end
     bagQ.pending[i] = false
-    if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
-      return
-    end
     if BetterBackpack._sortSuppressRefresh then
       return
     end
     if not (Layout.IsShown and Layout.IsShown()) then
-      -- Parked bag: keep the warm layout current so a bag opened in combat shows (and can use) the new items (#53).
-      if Layout and Layout.RefreshWarm then
-        SafeCall("warm", Layout.RefreshWarm)
-      end
-      return
+      return -- a closed bag is laid out when it opens
     end
     -- Always Layout.Refresh (it picks DoLayout vs RefreshLight via occ/sig);
     -- RefreshLight-only left emptied sell cells lit.
@@ -239,35 +197,16 @@ do
           n = n + 1
         end
       end
-      if BetterBackpack._bbLayoutPending then
-        n = n + 1
-      end
-      if Layout and Layout._bbPlacePending then
-        n = n + 1
-      end
       return n
     end
   end
 end
 
 local function QueueBagRefresh()
-  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
-    local CL = CombatLog()
-    if CL then
-      CL.Count("combatRefresh")
-    end
-    if Layout and Layout.IsShown and Layout.IsShown() and Layout.RefreshCooldowns then
-      Layout.RefreshCooldowns()
-    end
-    return
-  end
-  if BetterBackpack._combatFrozen then
-    return
-  end
   if BetterBackpack._sortSuppressRefresh then
     return
   end
-  if not (Layout and Layout.IsShown and Layout.IsShown()) and not (Layout and Layout.RefreshWarm) then
+  if not (Layout and Layout.IsShown and Layout.IsShown()) then
     return
   end
   if not (C_Timer and C_Timer.After) then
@@ -380,9 +319,6 @@ local function CloseIfOpenedByInteraction()
   if byWindow ~= true then
     return
   end
-  if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
-    return
-  end
   OpenClose = OC() or OpenClose
   if Layout and Layout.IsShown and Layout.IsShown() and OpenClose and OpenClose.CloseOurs then
     SafeCall("closeWithWindow", OpenClose.CloseOurs)
@@ -396,7 +332,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
       EnsureDB()
       local NS = BetterBackpack.Modules.NativeSlots
       if NS then
-        SafeCall("native", NS.Init) -- the button mode is fixed for the session (#107)
+        SafeCall("native", NS.Init)
       end
       SessionLog = BetterBackpack.Modules.SessionLog or SessionLog
       if SessionLog and SessionLog.BeginSession then
@@ -455,12 +391,9 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
           SafeCall("conflict", OpenClose.WarnBagConflicts)
         end
       end
-      if Layout and Layout.InstallEscGuard then
-        SafeCall("esc", Layout.InstallEscGuard)
-      end
       if C_Timer and C_Timer.After then
         C_Timer.After(0, function()
-          WarmCombatShell("login")
+          Prebuild("login")
         end)
         C_Timer.After(0.1, function()
           if Layout and Layout.SyncBagUISpecialFrame then
@@ -475,7 +408,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
           end)
         end
       else
-        WarmCombatShell("login")
+        Prebuild("login")
       end
     end
     Print(string.format(L.LOADED or "v%s · /bb", tostring(Config.VERSION)))
@@ -503,8 +436,6 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     if CC and CC.OnCharacterActive then
       SafeCall("charLanes", CC.OnCharacterActive)
     end
-    -- /reload or a zone change in combat: PLAYER_REGEN_DISABLED was never seen (or its ENABLED twin will not come).
-    BetterBackpack._combatFrozen = not Slots.Native() and InCombatLockdown and InCombatLockdown() and true or false
     return
   end
 
@@ -567,9 +498,6 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
 
   if event == "MERCHANT_SHOW" then
     NoteInteractionOpened()
-    if Context then
-      Context.SyncSpecialMode()
-    end
     OpenClose = OC() or OpenClose
     if OpenClose and OpenClose.OnMerchantShow then
       SafeCall("merchantBags", OpenClose.OnMerchantShow)
@@ -585,9 +513,6 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
   end
 
   if event == "MERCHANT_CLOSED" or event == "MAIL_CLOSED" or event == "AUCTION_HOUSE_CLOSED" or event == "BANKFRAME_CLOSED" then
-    if Context and Context.ForceRestoreDeferred then
-      Context.ForceRestoreDeferred()
-    end
     CloseIfOpenedByInteraction()
     if event == "MERCHANT_CLOSED" then
       local VJ = BetterBackpack.Modules.VendorJunk
@@ -600,34 +525,20 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
 
   if event == "MAIL_SHOW" or event == "AUCTION_HOUSE_SHOW" or event == "BANKFRAME_OPENED" then
     NoteInteractionOpened()
-    if Context then
-      Context.SyncSpecialMode()
-      -- the auction house window is loaded on demand and may only be shown after this event (#101)
-      if event == "AUCTION_HOUSE_SHOW" and C_Timer and C_Timer.After then
-        C_Timer.After(0, Context.SyncSpecialMode)
-      end
-    end
     return
   end
 
   if event == "PLAYER_REGEN_DISABLED" then
-    BetterBackpack._combatFrozen = not Slots.Native() -- native buttons (#107) keep refreshing in combat
     local CL = CombatLog()
     if CL then
       CL.combats = CL.combats + 1
       CL.Note("regen-off", "combat start")
       CL.NoteLater("arm-check", "+0.3s", 0.3)
     end
-    -- Slot buttons are armed by the secure state driver (Slots.MH); this covers a client that has not set the
-    -- lockdown yet at this event (a no-op otherwise).
-    if Layout and Layout.ArmForCombat then
-      SafeCall("regen:arm", Layout.ArmForCombat)
-    end
     return
   end
 
   if event == "PLAYER_REGEN_ENABLED" then
-    BetterBackpack._combatFrozen = false
     local CL = CombatLog()
     if CL then
       CL.Note("regen-on", "combat end")
@@ -640,7 +551,7 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     if OpenClose and OpenClose.OnRegenEnabled then
       SafeCall("regen:native", OpenClose.OnRegenEnabled)
     end
-    ResyncAfterCombat(0)
+    ResyncAfterCombat()
     return
   end
 
@@ -664,9 +575,6 @@ bootFrame:SetScript("OnEvent", function(_, event, ...)
     blockedQuietUntil = t + 3.0
     local db = EnsureDB()
     db.lastBlocked = { func = tostring(func or ""), t = Now() }
-    if not Slots.Native() and InCombatLockdown and InCombatLockdown() then
-      BetterBackpack._combatFrozen = true
-    end
     BetterBackpack.TraceAction("BLOCKED soft " .. tostring(func or "?"))
     return
   end
@@ -965,25 +873,15 @@ SlashCmdList.BETTERBACKPACK = function(msg)
     return
   end
 
-  if cmd == "native" then
-    local NS = BetterBackpack.Modules.NativeSlots
-    if NS then
-      SafeCall("native", NS.Command, rest)
-    end
-    return
-  end
-
   if cmd == "slots" then
     local d = Slots.Diag and Slots.Diag() or {}
-    local escState = Layout.EscStatus and Layout.EscStatus() or "?"
     local CL = CombatLog()
     Print(string.format(
-      "slots: total=%s secure=%s proxy=%s native=%s placed=%s shown=%s mouse=%s usable=%s driver=%s refs=%s combat=%s bagVisible=%s esc=%s blocked=%s",
-      tostring(d.total), tostring(d.secure), tostring(d.proxy), tostring(d.native), tostring(d.placed), tostring(d.shown),
-      tostring(d.mouse), tostring(d.usable), tostring(d.driver), tostring(d.refs),
+      "slots: total=%s placed=%s shown=%s mouse=%s combat=%s bagVisible=%s blocked=%s",
+      tostring(d.total), tostring(d.placed), tostring(d.shown), tostring(d.mouse),
       tostring(InCombatLockdown and InCombatLockdown() and true or false),
       tostring(Layout.IsBagFrameVisible and Layout.IsBagFrameVisible() and true or false),
-      tostring(escState), tostring(CL and CL.blocked or "?")
+      tostring(CL and CL.blocked or "?")
     ))
     return
   end

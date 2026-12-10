@@ -71,19 +71,11 @@ At the bottom of the settings window: the addon version, **Reset to defaults** (
 - Bags opened by a vendor, mailbox, auction house or bank close with that window if they were closed before.
 - Out of combat only: sorting and tidy, destroying in the Trash lane, the bulk header actions, the **Sell** button, the extra stacks of a merged icon, dragging the bag window.
 - Item level and BoE labels of new items appear after combat.
-- Not yet confirmed in game: mail, the quest mark, loot appearing during combat and `/reload` in combat.
+- Not yet confirmed in game: mail and the quest mark.
 
-## The new bag and the previous one
+## Notes
 
-The bag is built from the game's own item buttons. The previous bag is still included for now: type `/bb native off`, then `/reload`. `/bb native on` and `/reload` switch back, `/bb native` shows the state. The choice is saved; **Reset to defaults** (`/bb reset`) turns the new bag on again. If the bag does not work at all, `/bb safe` gives the bags back to Blizzard.
-
-The previous bag behaves differently:
-
-- Right-click at a vendor or mailbox is done by the addon, **Shift+right-click** moves all merged stacks, and at the auction house a right-click only picks the item up.
-- Dropping an item onto an item of another lane teaches that lane; in combat that waits for the end of the fight.
-- In combat the bag is only shown and hidden by transparency: lanes cannot be collapsed and new loot appears after the fight. A bag closed during combat still takes clicks where it was drawn (a right-click can use the item) until combat ends.
-- A log in or `/reload` in combat before the bag was built makes **B** open Blizzard's bag.
-- The bank bulk deposit moves gear, bags and items with an on-use effect with the cursor instead of "use item", and stops at the first slot that did not change (the same in the new bag).
+The bag is built from the game's own item buttons (the previous bag and `/bb native` were removed in 1.9.0; an older version from the releases brings them back). If the bag does not work at all, `/bb safe` gives the bags back to Blizzard. The bank bulk deposit moves gear, bags and items with an on-use effect with the cursor instead of "use item", and stops at the first slot that did not change.
 
 ## Slash commands
 
@@ -91,13 +83,12 @@ The previous bag behaves differently:
 |---------|--------|
 | `/bb` | Toggle bags |
 | `/bb on` / `/bb off` | Enable, or restore Blizzard's bags |
-| `/bb native on` / `/bb native off` | The new bag, which works in combat (default), or the previous one; applies after `/reload` (`/bb native` shows the state) |
-| `/bb slots` | Slot button counters for diagnosing combat use (placed / shown / mouse), the state of the Esc wrapper of the previous bag (`esc=`, `none` with the new bag) and the blocked-action count |
-| `/bb combat` | Timeline of the last 40 combat events: bag visible or parked, slot buttons shown / mouse-enabled, pending work, blocked actions, state-driver state; `/bb combat copy` opens it in a window to copy, `/bb combat clear` empties it. The same text is part of **Report a problem**. |
+| `/bb slots` | Slot button counters for diagnosing combat use (placed / shown / mouse) and the blocked-action count |
+| `/bb combat` | Timeline of the last 40 combat events: bag visible or not, slot buttons shown / mouse-enabled, pending work, blocked actions; `/bb combat copy` opens it in a window to copy, `/bb combat clear` empties it. The same text is part of **Report a problem**. |
 | `/bb sort` / `/bb tidy` | Out-of-combat tidy (`SortBags` plus stack merge) |
 | `/bb settings` | Settings panel |
 | `/bb stack` | Merge partial stacks in the bags (out of combat) |
-| `/bb resetpos` | Put the bag window back at its default position (previous bag: after combat when used in combat) |
+| `/bb resetpos` | Put the bag window back at its default position |
 | `/bb bagkey` | Diagnostic: the hooks, the keys bound to our bag and `issecurevariable` of the Blizzard bag functions (`OpenAllBags: secure (PASS)`; a function another addon replaced is `TAINTED by <addon>`) |
 | `/bb bags` | Diagnostic: reagent bag and free-slot counts |
 | `/bb frame` / `/bb frame open` | Diagnostic: state of the bag frame (and open it) |
@@ -140,7 +131,7 @@ The interface is available in English and Czech (Čeština). The setting `langua
 
 | Symptom | What to try |
 |---------|-------------|
-| The bag itself misbehaves | `/bb native off`, then `/reload`: the previous bag (see above) |
+| The bag itself misbehaves | `/bb safe` gives the bags back to Blizzard; `/bb combat copy` and `/bb selftest` for the report |
 | **B** opens Blizzard's bags | `/bb bagkey` (`override keys=0`: rebind or `/reload` out of combat); another bag addon is probably active |
 | Item not sold with Ctrl+Shift lane click | Items outside the Junk lane are protected (quest / green+); drag the item into Junk first |
 | An item disappears | `/bb assign <itemID> clear`; check Settings → Lane rules |

@@ -142,7 +142,7 @@ local function BagCombatDiag(phase)
     return
   end
   local f = _G.BetterBackpackFrame
-  local a, sh, built, keep = "?", "?", "?", tostring(BetterBackpack._bbKeepShown)
+  local a, sh, built = "?", "?", "?"
   if f then
     pcall(function()
       a = string.format("%.2f", f:GetAlpha() or 0)
@@ -153,15 +153,13 @@ local function BagCombatDiag(phase)
   local ic = InCombat() and "1" or "0"
   local vis = OursVisible() and "1" or "0"
   BagKeyTrace("combat-diag", string.format(
-    "%s ic=%s vis=%s a=%s shown=%s built=%s keep=%s path=%s",
+    "%s ic=%s vis=%s a=%s shown=%s built=%s",
     tostring(phase or "?"),
     ic,
     vis,
     a,
     sh,
-    built,
-    keep,
-    InCombat() and "alpha" or "show-hide"
+    built
   ))
 end
 
@@ -359,12 +357,7 @@ local function OpenOurs()
     if Layout and Layout.CombatNote then
       Layout.CombatNote("open", "in combat")
     end
-    local shown = false
-    if Layout and Layout.CombatShow then
-      shown = Layout.CombatShow() and true or false
-    elseif Layout and Layout.ShowCombatMinimal then
-      shown = Layout.ShowCombatMinimal() and true or false
-    end
+    local shown = Layout and Layout.Show and Layout.Show() and true or false
     openBusy = false
     OpenClose._openBusy = false
     local visible = OursVisible()
@@ -468,8 +461,8 @@ function OpenClose.CloseOurs(opts)
     end
     BetterBackpack._bbClosing = false
     ResetOverlaySessionState()
-    if not InCombat() and Layout and Layout.EnsureCombatShell then
-      pcall(Layout.EnsureCombatShell)
+    if not InCombat() and Layout and Layout.Prebuild then
+      pcall(Layout.Prebuild)
     end
     BagCombatDiag("CloseOurs-done")
   end)
@@ -485,48 +478,8 @@ function OpenClose.ResetBagSession()
   OpenClose.ClearReplaceSuppress()
 end
 
-function OpenClose.CloseFromEsc()
-  BetterBackpack._bbClosing = true
-  bagsOpen = false
-  openBusy = false
-  OpenClose._openBusy = false
-  pcall(function()
-    if Layout and Layout.CombatHide then
-      Layout.CombatHide()
-    elseif Layout and Layout.Hide then
-      Layout.Hide()
-    end
-    if not InCombat() and Layout and Layout.EnsureCombatShell then
-      Layout.EnsureCombatShell()
-    end
-    if Layout and Layout.SyncBagUISpecialFrame then
-      Layout.SyncBagUISpecialFrame()
-    end
-  end)
-  BetterBackpack._bbClosing = false
-  return not OursVisible()
-end
-
 function OpenClose.NotifyHidden()
-  if BetterBackpack._bbClosing or BetterBackpack._bbEscRearm then
-    return
-  end
-  if BetterBackpack._bbEscPass then
-    bagsOpen = false
-    openBusy = false
-    OpenClose._openBusy = false
-    if Layout and Layout.SyncBagUISpecialFrame then
-      pcall(Layout.SyncBagUISpecialFrame)
-    end
-    if not InCombat() and Layout and Layout.EnsureCombatShell then
-      pcall(Layout.EnsureCombatShell)
-    end
-    return
-  end
-  if BetterBackpack._bbKeepShown and Layout and Layout.IsBagFrameVisible and not Layout.IsBagFrameVisible() then
-    if Layout and Layout.SyncBagUISpecialFrame then
-      pcall(Layout.SyncBagUISpecialFrame)
-    end
+  if BetterBackpack._bbClosing then
     return
   end
   if OursVisible() then
@@ -898,17 +851,6 @@ function OpenClose.DiagnoseBagKey()
     )
   end
   local db = (Config and Config.EnsureDB and Config.EnsureDB()) or BetterBackpackDB
-  local esc = db and db.bagEsc
-  if esc then
-    lines[#lines + 1] = string.format(
-      "bagEsc alpha=%.2f inUISF=%s wantEsc=%s combatHide=%s keepShown=%s",
-      tonumber(esc.alpha) or -1,
-      tostring(esc.inUISpecialFrames),
-      tostring(esc.wantEscClose),
-      tostring(esc.combatHide),
-      tostring(esc.keepShown)
-    )
-  end
   local tr = db and db.bagKeyTrace
   if tr and #tr > 0 then
     local from = math.max(1, #tr - 7)

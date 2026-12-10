@@ -77,14 +77,6 @@ Nikdy neničí úkolové předměty, zelené a lepší předměty ani Hearthston
 4. Dokud je taška otevřená, nic se nepřeskládává: po spotřebovaném předmětu zůstane prázdné místo, nový loot jde na konec své sekce (nebo na prázdné místo). Po boji se taška zase srovná.
 5. Jen mimo boj: třídění (`/bb sort`), ničení v Koši, hromadné akce na záhlaví, tlačítko Sell, Reset to defaults, přetahování okna tašky.
 
-Když to nejde: přepni na předchozí tašku, viz další postup.
-
-### Chci zpět předchozí tašku
-1. Napiš `/bb native off` a pak `/reload`.
-2. `/bb native on` a `/reload` přepnou zpět na novou tašku; `/bb native` ukáže, která je zapnutá.
-3. Volba se ukládá. **Reset to defaults** (`/bb reset`) znovu zapne novou tašku.
-4. Předchozí taška je v boji omezená: sekce nejdou sbalit, nový loot se ukáže až po boji a zavřená taška do konce boje dál přijímá kliky. **Shift+pravý klik** přesune všechny sloučené stacky a v aukci pravý klik předmět jen vezme do ruky.
-
 ### Chci zjistit, co taška dělala v boji
 Použij to, když se taška v souboji chovala divně (neotevřela se, klik nic neudělal, hra napsala „Interface action failed“).
 1. Po souboji napiš `/bb combat`. Chat vypíše časovou osu posledních 40 událostí v boji: začátek a konec boje, otevření a zavření tašky, Esc, kontrolu po boji a každou akci, kterou hra zablokovala. Každý řádek ukazuje stav tašky a slot tlačítek v tu chvíli.
@@ -96,7 +88,7 @@ Použij to, když se taška v souboji chovala divně (neotevřela se, klik nic n
 1. Mimo boj (v boji se část kontrol přeskočí) napiš `/bb selftest`.
 2. Vypíše kontroly zapojení a pak po jednom řádku PASS, FAIL nebo SKIP pro: slot tlačítka po boji, tlačítka předmětů nové tašky, obsluhu Esc, blokované akce (0), jestli jsou funkce tašek Blizzardu nezkažené (**Blizzard bag globals**, **bank-open path untainted**: FAIL jmenuje addon, který některou nahradil) a herní funkce, které taška potřebuje (`DeleteCursorItem`, `C_Container.PickupContainerItem`, čitelná pole předmětu). Poslední řádek je souhrn.
 3. Jen čte: nic neprodává, nepřesouvá ani neničí.
-4. Pokud některý řádek říká FAIL, vlož celý výpis do issue. U předchozí tašky znamená `esc=replaced` nebo FAIL u Esc, že jiný addon obalil Esc až po nás: stiskni jednou Esc a spusť `/bb selftest` znovu.
+4. Pokud některý řádek říká FAIL, vlož celý výpis do issue.
 
 ### Chci hromadně přesunout předměty do banky, pošty nebo aukce
 1. Otevři banku, poštu nebo aukci. Pravý klik uloží, přiloží nebo dá předmět do prodejního políčka, jako v taškách hry; nic se nenasadí.
@@ -155,7 +147,6 @@ Features má i plochu, kam přetáhneš předměty, které se u obchodníka prod
 | `/bb sort` nebo `/bb tidy` | Úklid (mimo boj) |
 | `/bb layout [lanes nebo dense]` | Režim rozložení |
 | `/bb resetpos` | Vrátí okno tašky na výchozí místo |
-| `/bb native on` / `/bb native off` | Nová taška (výchozí) nebo předchozí, po `/reload` |
 | `/bb combat` / `/bb combat copy` / `/bb combat clear` | Časová osa boje (diagnostika): vypsat, ukázat v okně ke kopírování, vymazat |
 | `/bb selftest` | Zkontroluje, že taška v této hře funguje (diagnostika, jen čte) |
 | `/bb lang auto/en/cs` | Jazyk |
@@ -177,7 +168,7 @@ Jen diagnostika: `/bb combat` a `/bb selftest` (viz postupy výše), `/bb dump`,
 
 ## Omezení a dobré vědět
 
-- Ve hře zatím s novou taškou nepotvrzeno: pošta, značka úkolu, loot zobrazený během boje a `/reload` v boji.
+- Ve hře zatím nepotvrzeno: pošta a značka úkolu.
 - Dokud je taška otevřená v boji, políčka zůstávají na místě; po boji se srovnají.
 - Úroveň předmětu a BoE u nových předmětů se ukážou po boji.
 - Aukce se za tebe nezakládají; pravý klik v aukci jen dá předmět do prodejního políčka.
@@ -189,8 +180,8 @@ Jen diagnostika: `/bb combat` a `/bb selftest` (viz postupy výše), `/bb dump`,
 
 - **B otevře tašku Blizzardu:** běží jiný addon na tašky (BagShelves, CombinedBags). Vypni ho, zkus `/bb bagkey` (`override keys=`) a pak `/reload` mimo boj.
 - **Po `/bb safe` žádné okno:** `/bb on` to obnoví.
-- **Taška zlobí:** `/bb combat copy`, vlož text do issue a spusť `/bb selftest`. Mezitím `/bb native off` a `/reload` vrátí předchozí tašku.
-- **Esc tašku nezavře:** spusť `/bb selftest` a podívej se na řádek **Esc handler**. U předchozí tašky ukáže `/bb slots` hodnotu `esc=`; `replaced` znamená, že Esc převzal jiný addon.
+- **Taška zlobí:** `/bb combat copy`, vlož text do issue a spusť `/bb selftest`. Mezitím `/bb safe` vrátí tašky Blizzardu.
+- **Esc tašku nezavře:** spusť `/bb selftest` a podívej se na řádek **Esc handler**.
 - **Předmět chybí nebo je v jiné sekci:** `/bb assign <itemID> clear`, nebo Settings > **Lane rules** > **Remove**.
 - **Předmět se nepřodá Ctrl+Shift klikem na sekci:** mimo Odpad jsou úkolové a zelené či lepší předměty chráněné; přetáhni ho nejdřív do Odpadu.
 - **Pravý klik v aukci aukci nezaloží:** záměrně; dá předmět do prodejního políčka, založíš ji ty.
