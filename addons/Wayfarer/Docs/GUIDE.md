@@ -97,7 +97,7 @@ If an icon is missing: run `/wf proc auras` while the buff is up and report the 
 1. Settings > Fishing: Fish with one key is on by default, but nothing is bound until you choose a key.
 2. Click the Fishing key button, press a key (or a middle or side mouse button). Escape or left/right click cancels. Or `/wf fish key F` (`ALT-F`, `BUTTON4`). Clear removes it.
 3. Equip a fishing pole (by default the key is taken only then).
-4. Press the key: it casts. When you see or hear the splash, press again: it reels in. With Auto Loot off, the next press takes the loot. One press is one action.
+4. Press the key: it casts. When you see or hear the splash, press the same key again: it catches the fish. While the line is in the water the key does not cast again. With Auto Loot off, the next press takes the loot. One press is one action.
 5. Your own key bindings are not changed; Wayfarer overrides the key while fishing is on and tells you if it replaces one of yours.
 
 If it does not work: SKTools Easy Fishing and other one-key fishing addons overlap with this. Use only one of them on the same key; the settings and `/wf fish status` warn when another is active.
@@ -166,7 +166,7 @@ None of the settings needs a `/reload`.
 | Fishing key / Clear | not set | Choose or remove the key |
 | Only while a fishing pole is equipped | on | Take the key only with a pole |
 | Reach the bobber with the key | on | Raises interact range during a cast, put back after |
-| Louder splash | off | Sound effects at full volume during a cast, put back after |
+| Splash only | off | While the line is out: sound on (also if you play without it), effects and master volume at full, music, ambience and dialog silent. Everything is put back when the cast ends. Other game effects near you are loud too |
 
 ## Commands
 

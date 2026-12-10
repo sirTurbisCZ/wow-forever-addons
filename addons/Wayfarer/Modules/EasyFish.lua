@@ -3,7 +3,8 @@
   game is in at the time of the press (nothing here acts on its own: the client gives addons no "a fish
   bit" signal, and hooking by sound or animation would be botting). First match wins:
     loot  a fishing loot window is open (Auto Loot off): our loot button takes every slot
-    reel  the soft-interact target is our bobber: the key is INTERACTTARGET (Blizzard's Interact Key)
+    reel  our fishing channel runs: the key is INTERACTTARGET (Blizzard's Interact Key), never a new cast (the
+          client does not reliably report the bobber as the soft-interact unit, so that is not required)
     cast  otherwise: our SecureActionButton with "/cast [conditions] <Fishing>"
   The key is an override binding owned by our own frame (the player's keybinds are never written) and is
   changed only out of combat; a change wanted in combat waits for PLAYER_REGEN_ENABLED. Turning the module
@@ -358,9 +359,15 @@ local function BeginSession()
     Change("SoftTargetInteractRange", AtLeast(REACH))
   end
   if cfg.loud then
+    -- only the splash (#120): other sound to silence first, then sound on even when the player plays with it off
+    Change("Sound_MusicVolume", Exactly(0))
+    Change("Sound_AmbienceVolume", Exactly(0))
+    Change("Sound_DialogVolume", Exactly(0))
     Change("Sound_EnableSFX", Exactly(1))
     Change("Sound_SFXVolume", Exactly(1))
+    Change("Sound_MasterVolume", Exactly(1))
     Change("Sound_EnableSoundWhenGameIsInBG", Exactly(1))
+    Change("Sound_EnableAllSound", Exactly(1))
   end
   Mirror()
 end
@@ -461,8 +468,8 @@ local function Wanted()
   if lootOpen then
     return "loot", key
   end
-  if channeling and inReach then
-    return "reel", key
+  if channeling then
+    return "reel", key -- also when the bobber is not reported: a press must never recast over a waiting line
   end
   if cfg.poleOnly ~= false and not PoleEquipped() then
     return nil
@@ -531,7 +538,28 @@ end
 -- Events
 -------------------------------------------------------------------------------
 
+--- what the client told us while fishing, kept in the saved variables (last 30 lines) to diagnose a catch that fails
+local function Trace(text)
+  pcall(function()
+    local cfg = Cfg()
+    cfg.trace = type(cfg.trace) == "table" and cfg.trace or {}
+    local t = cfg.trace
+    t[#t + 1] = (date and date("%m-%d %H:%M:%S ") or "") .. text
+    while #t > 30 do
+      table.remove(t, 1)
+    end
+  end)
+end
+
+local function Plain(v)
+  if IsSecret(v) then
+    return "secret"
+  end
+  return tostring(v)
+end
+
 local function SetReach(guid)
+  Trace("soft target " .. Plain(guid) .. ", key=" .. tostring(applied))
   inReach = channeling and IsBobber(guid) or false
   Rebind("reach")
 end
@@ -539,6 +567,9 @@ end
 local function OnEvent(_, event, ...)
   if event == "UNIT_SPELLCAST_CHANNEL_START" then
     local unit, _, spellID = ...
+    if unit == "player" then
+      Trace("channel start " .. Plain(spellID) .. ", fishing=" .. tostring(IsFishingChannel(spellID)))
+    end
     if unit == "player" and IsFishingChannel(spellID) then
       channeling = true
       inReach = false
@@ -551,6 +582,7 @@ local function OnEvent(_, event, ...)
     if unit == "player" and channeling and (IsFishingChannel(spellID) or IsSecret(spellID)) then
       channeling, inReach = false, false
       lastChannelEnd = Now()
+      Trace("channel stop")
       pcall(ev.UnregisterEvent, ev, "PLAYER_SOFT_INTERACT_CHANGED")
       Rebind("channel stop")
       EndSession()
@@ -964,7 +996,7 @@ function Mod.BuildSettings(sec, H)
     Cfg().reach = on
   end, T("Raise the interact range so the key reaches the bobber while a cast runs; it is put back when the cast ends."))
   y = y - 28
-  H.Check(sec, T("Louder splash (sound effects at full volume while fishing)"), y, function()
+  H.Check(sec, T("Splash only (full volume while fishing, also when sound is off)"), y, function()
     return Cfg().loud and true or false
   end, function(on)
     Cfg().loud = on
