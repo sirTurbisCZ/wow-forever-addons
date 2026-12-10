@@ -1,5 +1,13 @@
 # Wayfarer changelog
 
+## Release 0.5.4 — highlight quest items and gathering nodes (#123)
+
+- **New (#123):** one setting, **Highlight quest items and gathering nodes** (Settings > General or `/wf highlight on`), off by default.
+  - Quest items keep the game's loot sparkle; it is put back after a graphics preset turns it off.
+  - A herb or ore node of a gathering profession you have gets gold sparkles rising from it, under the game's own pick or herb icon, while the game picks it as the nearby object (about 20 yards, one at a time, English client names, hidden in combat).
+  - It changes a few game settings (loot sparkle and soft targeting) and puts yours back when switched off.
+- What the client reports about nearby objects is kept in the saved variables (last 30 lines) for diagnosis. Not tried in the game yet.
+
 ## Release 0.5.3 — one-key fishing that catches, and only the splash to hear (#118 #120)
 
 - **Fix:** while the line is in the water the fishing key is the game's **Interact** key for the whole cast. Before, it became that only when the addon recognised the bobber, otherwise a second press cast again.

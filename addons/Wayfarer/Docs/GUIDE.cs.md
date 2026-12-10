@@ -102,6 +102,14 @@ Když ikona chybí: spusť `/wf proc auras`, dokud buff trvá, a nahlas id a jm�
 
 Když to nefunguje: SKTools Easy Fishing a jiné doplňky s rybařením jednou klávesou se překrývají. Na jedné klávese používej jen jeden; nastavení i `/wf fish status` upozorní, že je aktivní jiný.
 
+### Chci vidět questové předměty a místa sběru
+1. Nastavení > Obecné: zaškrtni **Zvýraznit questové předměty a místa sběru** (Highlight quest items and gathering nodes), nebo napiš `/wf highlight on`. Ve výchozím stavu je to vypnuté.
+2. Questové předměty ve světě jiskří.
+3. S bylinkářstvím nebo těžbou dojdi k bylině nebo rudě a otoč se k ní (asi 20 yardů). Stoupají z ní zlaté jiskry a nad nimi je herní ikona krumpáče nebo byliny. Hra vybírá vždy jeden objekt, takže označený je jen nejbližší před tebou; v boji se nic neukazuje.
+4. Mění se tím nastavení hry (jiskření kořisti a cílení interakce), takže hra může vybírat i jiné objekty kolem tebe. Odškrtnutím se vrátí tvoje hodnoty; udělej to, než Wayfarer odebereš.
+
+Když to nefunguje: názvy bylin a rud se poznají jen na anglickém klientu hry. `/wf highlight` ukáže nalezené profese.
+
 ### Chci zjistit, co se děje
 `/wf status` ukáže, co je zapnuto. `/wf proc status` řekne, proč procs HUD běží či ne. `/wf proc diag` (v boji s aktivním procem) ukáže, co klient doplňku dovolí číst. `/wf probe cdm` (jen čte) vypíše řádky PASS / INFO o tom, co klient doplňku dovolí vidět z Cooldown Manageru; `/wf probe cdm arm` udělá stejný odběr 2 s po začátku příštího boje a na jeho konci a oba výpisy zobrazí až po boji. `/wf fish status` ukáže klávesu a konflikty. `/wf selftest` zkontroluje části v běžící hře (id spellů procs, kontejner ikon v boji, nastavení a zrušení klávesy rybaření, překryv se SKTools Easy Fishing, blokované akce) a vypíše řádek PASS / FAIL / SKIP na každou; při potížích ho vlož do issue.
 
@@ -131,6 +139,7 @@ Nastavení > Obnovit výchozí (Reset to defaults; dva kliky, první změní tex
 | Volba | Výchozí | Co dělá |
 |---|---|---|
 | Zobrazit tlačítko u minimapy | zapnuto | Ukáže nebo skryje kulaté tlačítko |
+| Zvýraznit questové předměty a místa sběru | vypnuto | Questové předměty jiskří; tvoje byliny a rudy dostanou zlaté jiskry |
 | Jazyk | Automaticky | Automaticky, English nebo Čeština |
 
 **Značky skupiny** (Party marks)
@@ -183,6 +192,7 @@ Také `/wayfarer`.
 | `/wf proc auras` | Vypíše buffy a debuffy na tobě i s id (na kontrolu nebo nahlášení id procu) |
 | `/wf proc container on` / `off` / `refresh` | Kontejner pro ikony v boji, nebo jen staré ikony |
 | `/wf fish on` / `off` / `key <KEY>` / `clear` | Rybaření jednou klávesou |
+| `/wf highlight on` / `off` | Questové předměty a místa sběru |
 | `/wf lang auto` / `en` / `cs` | Jazyk |
 | `/wf reset` | Výchozí nastavení |
 | `/wf help` | Seznam příkazů |

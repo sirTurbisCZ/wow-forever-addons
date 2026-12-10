@@ -347,6 +347,28 @@ local function RestoreCVars()
   Mirror()
 end
 
+--- A CVar a cast holds now (or a crashed one still holds): the value it puts back and the value it set. (Highlight, #123)
+function Mod.Held(cvar)
+  local restore = Cfg().restore
+  local e = saved[cvar] or (type(restore) == "table" and restore[cvar])
+  if type(e) == "table" then
+    return e.o, e.s
+  end
+end
+
+--- The value the cast puts back for a CVar it holds becomes `value`.
+function Mod.Rebase(cvar, value)
+  if saved[cvar] then
+    saved[cvar].o = value
+    Mirror()
+  else
+    local restore = Cfg().restore
+    if type(restore) == "table" and type(restore[cvar]) == "table" then
+      restore[cvar].o = value
+    end
+  end
+end
+
 local function BeginSession()
   sessionToken = sessionToken + 1
   if sessionOn or InCombat() then

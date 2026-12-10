@@ -1,6 +1,6 @@
 --[[
   Wayfarer — one addon, one minimap button, one settings window.
-  /wayfarer or /wf: help|settings|marks|minimap|status|reset
+  /wayfarer or /wf: help|settings|marks|minimap|highlight|status|reset
 ]]
 
 local addonName = ...
@@ -59,6 +59,9 @@ local function Boot()
   if M.EasyFish and M.EasyFish.Start then
     SafeCall("easyfish", M.EasyFish.Start)
   end
+  if M.Highlight then -- after EasyFish: a crashed cast is put back first
+    SafeCall("highlight", M.Highlight.Start)
+  end
   Print(string.format(T(L.LOADED or "v%s · /wf"), tostring(Config.VERSION)))
   -- one-time hint, only on the very first login (the flag survives /wf reset)
   if Config.TakeWelcome(Config.EnsureDB()) then
@@ -81,6 +84,9 @@ function Wayfarer.ResetAll()
   end
   if M.EasyFish and M.EasyFish.Apply then
     M.EasyFish.Apply()
+  end
+  if M.Highlight then
+    M.Highlight.Apply()
   end
   if Wayfarer.Settings then
     Wayfarer.Settings.Refresh()
@@ -149,7 +155,7 @@ SlashCmdList.WAYFARER = function(msg)
     return
   end
   -- Module slash commands: Mod.Slash(rest) prints its own output.
-  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish", selftest = "SelfTest", probe = "ProcDiag" }
+  local slashMods = { proc = "ProcHUD", procs = "ProcHUD", fish = "EasyFish", highlight = "Highlight", selftest = "SelfTest", probe = "ProcDiag" }
   if slashMods[cmd] then
     local mod = M[slashMods[cmd]]
     if mod and mod.Slash then
@@ -170,6 +176,9 @@ SlashCmdList.WAYFARER = function(msg)
     end
     if M.EasyFish and M.EasyFish.Status then
       Print("fishing: " .. M.EasyFish.Status())
+    end
+    if M.Highlight then
+      Print("highlight: " .. M.Highlight.Status())
     end
     return
   end

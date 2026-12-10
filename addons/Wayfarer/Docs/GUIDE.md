@@ -102,6 +102,14 @@ If an icon is missing: run `/wf proc auras` while the buff is up and report the 
 
 If it does not work: SKTools Easy Fishing and other one-key fishing addons overlap with this. Use only one of them on the same key; the settings and `/wf fish status` warn when another is active.
 
+### I want to see quest items and gathering nodes
+1. Settings > General: tick **Highlight quest items and gathering nodes**, or type `/wf highlight on`. It is off by default.
+2. Quest items in the world sparkle.
+3. With Herbalism or Mining, walk up to a herb or ore node and face it (about 20 yards). Gold sparkles rise from it, under the game's own pick or herb icon. The game picks one object at a time, so only the nearest one in front of you is marked; nothing shows in combat.
+4. This changes game settings (loot sparkle and interact targeting), so the game may also pick other objects near you. Untick to get your own values back; do that before you remove Wayfarer.
+
+If it does not work: node names are recognised on an English game client only. `/wf highlight` shows the professions found.
+
 ### I want to check what is going on
 `/wf status` shows what is enabled. `/wf proc status` says why the procs HUD runs or not. `/wf proc diag` (in combat with a proc up) shows what the client lets the addon read. `/wf probe cdm` (read-only) lists as PASS / INFO lines what the client lets the addon see of the Cooldown Manager; `/wf probe cdm arm` takes the same sample 2 s into the next combat and when it ends, and prints both after combat. `/wf fish status` shows the key and conflicts. `/wf selftest` checks the pieces in the running game (proc spell ids, the combat icon container, the fishing key binding round trip, an overlapping SKTools Easy Fishing, blocked actions) and prints one PASS / FAIL / SKIP line each; paste it into an issue if something is off.
 
@@ -131,6 +139,7 @@ None of the settings needs a `/reload`.
 | Option | Default | What it does |
 |---|---|---|
 | Show the minimap button | on | Shows or hides the round button |
+| Highlight quest items and gathering nodes | off | Quest items sparkle; your herb and ore nodes get gold sparkles |
 | Language | Auto | Auto, English or Čeština |
 
 **Party marks**
@@ -183,6 +192,7 @@ Also `/wayfarer`.
 | `/wf proc auras` | List the buffs and debuffs on you with their ids (use it to check or report a proc id) |
 | `/wf proc container on` / `off` / `refresh` | Combat icon container or old icons only |
 | `/wf fish on` / `off` / `key <KEY>` / `clear` | One-key fishing |
+| `/wf highlight on` / `off` | Quest items and gathering nodes |
 | `/wf lang auto` / `en` / `cs` | Language |
 | `/wf reset` | Default settings |
 | `/wf help` | Command list |

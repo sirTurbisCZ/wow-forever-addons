@@ -35,6 +35,17 @@ Pick a key in **Settings → Fishing** (click the button, press the key; **Clear
 
 Wayfarer never hooks the fish for you: press the key when you see or hear the splash. The key is a temporary override binding; your own key bindings are not changed, and the override is released when you turn the module off or clear the key. Binding changes wait until combat ends. By default the key is taken only while a fishing pole is equipped. While a cast runs, Wayfarer can raise the interact reach to the bobber and (optional **Splash only**) turn sound on at full volume with music, ambience and dialog silent; everything is put back when the cast ends. If another addon with its own one-key fishing is active, the settings and `/wf fish status` warn that the two may conflict; turn the other one off. EasyFish overlaps with SKTools Easy Fishing and with dedicated fishing addons: use only one of them on the same key.
 
+### Quest items and gathering nodes
+
+Off by default: tick **Highlight quest items and gathering nodes** in **Settings → General**, or `/wf highlight on`.
+
+- **Quest items** keep the game's loot sparkle. A graphics preset turns the sparkle off again; Wayfarer puts it back a second later.
+- **Herb and ore nodes** of a gathering profession you have get gold sparkles rising from them under the game's own pick or herb icon. It shows only for the one node the game picks as your nearby interact object (in front of you, about 20 yards), and only out of combat. Nothing else (quest givers, mailboxes, chests) gets it.
+- Nodes are told by name, from a list of Classic herb names and ore names ending in `Vein` or `Deposit`, so it needs an English game client.
+- It changes game settings: `outlineModeShowLootEffectWhenDisabled`, `SoftTargetInteract`, `SoftTargetIconGameObject`, `SoftTargetNameplateInteract` and `SoftTargetInteractRange` (at least 20). Interact targeting can then also pick other objects near you. While the setting is on they are set again after login and zoning. Switching the setting off puts your values back (only those that still hold Wayfarer's value); do that before you remove the addon. Nothing is changed in combat. It works alongside one-key fishing.
+- Diagnosis: `WayfarerDB.highlightTrace` holds the last 30 lines (professions found, each nearby object: id, name, recognised, nameplate).
+- **Not verified in the game yet:** the profession detection, that nodes get a nameplate and how the effect looks.
+
 ### Procs and timers (all classes)
 
 A small HUD of its own (it never attaches to Blizzard frames):
@@ -76,6 +87,7 @@ A small HUD of its own (it never attaches to Blizzard frames):
 | `/wf fish on` / `off` | One-key fishing |
 | `/wf fish key` / `key <KEY>` / `clear` | Show, set (e.g. `F`, `ALT-F`, `BUTTON4`) or remove the fishing key |
 | `/wf fish status` | Fishing key, current binding, conflict note |
+| `/wf highlight on` / `off` | Quest item sparkle and the effect over gathering nodes |
 | `/wf proc on` / `off` | Procs and timers |
 | `/wf proc test` / `unlock` / `lock` / `reset` | Place the HUD (fake stacks, drag, fix, default position) |
 | `/wf proc status` | Why the procs HUD runs or not, stacks, learned timer |
@@ -123,6 +135,7 @@ Stored in `WayfarerDB.profile`:
 | `easyFish.enabled` / `easyFish.key` | true / not set | One-key fishing; nothing is bound until a key is set |
 | `easyFish.poleOnly` | true | Take the key only while a fishing pole is equipped |
 | `easyFish.reach` / `easyFish.loud` | true / false | Raise the interact reach / sound effects at full volume while a cast runs |
+| `highlight.enabled` | false | Quest item sparkle and the effect over gathering nodes |
 
 ## Notes
 
